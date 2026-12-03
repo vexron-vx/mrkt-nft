@@ -151,13 +151,9 @@ function MarketplaceContent() {
       syncWallet();
     };
 
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleFocus);
 
     return () => {
       unsubscribe();
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleFocus);
     };
   }, [tonConnectUI, userFriendlyAddress, rawWallet]);
 
@@ -330,7 +326,7 @@ function MarketplaceContent() {
         {/* Notice Badge */}
         <div className="mt-4 flex items-center gap-2.5 rounded-[12px] border border-[#1e293b] px-3.5 py-2.5 text-[13px] leading-[18px] text-[#8794a8]">
           <span className="relative flex h-2 w-2 shrink-0">
-            <span className="absolute inset-0 rounded-full bg-emerald-400/40 scale-[2] animate-ping"></span>
+            <span className="absolute inset-0 rounded-full bg-emerald-400/40 scale-[2]"></span>
             <span className="rounded-full h-2 w-2 bg-emerald-400"></span>
           </span>
           <span>{currentCategory.notice}</span>
@@ -459,8 +455,8 @@ function MarketplaceContent() {
 
       {/* Hamburger Side Drawer / Modal */}
       {showSideMenu && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end">
-          <div className="w-[280px] h-full bg-[#161d28] border-l border-[#1e293b] p-5 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200">
+        <div className="fixed inset-0 z-50 bg-black/75 flex justify-end">
+          <div className="w-[280px] h-full bg-[#161d28] border-l border-[#1e293b] p-5 flex flex-col justify-between shadow-2xl">
             <div className="space-y-5">
               <div className="flex items-center justify-between pb-3 border-b border-[#1e293b]">
                 <span className="text-xs font-black uppercase tracking-wider text-[#8794a8]">Menu</span>
@@ -506,7 +502,7 @@ function MarketplaceContent() {
 
       {/* Item Bid Modal */}
       {selectedItem && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="w-full max-w-md bg-[#1a2230] border-t sm:border border-[#1e293b] rounded-t-2xl sm:rounded-2xl p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-extrabold tracking-wider text-[#8794a8]">Item Details</span>
