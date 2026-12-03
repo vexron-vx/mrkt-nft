@@ -1,0 +1,49 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+:root {
+  --bg: #121820;
+  --surface: #1a2230;
+  --line: #1e293b;
+  --accent: #2481cc;
+  --cyan: #3eb8f5;
+  --muted: #8794a8;
+  --r: 14px;
+  font-family: 'Inter', sans-serif;
+  background-color: #121820 !important;
+  color: #ffffff;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent !important;
+  outline: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: #121820 !important;
+  color: #ffffff;
+  font-family: 'Inter', sans-serif;
+  overscroll-behavior: none;
+}
+
+#root {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: #121820;
+}
+
+/* پنهان کردن کامل خط اسکرول افقی و عمودی */
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+* {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
