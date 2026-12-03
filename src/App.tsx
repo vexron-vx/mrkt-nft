@@ -562,7 +562,6 @@ function MarketplaceContent() {
 export default function App() {
   return (
     <TonConnectUIProvider manifestUrl="https://ton-connect.github.io/demo-dapp-with-react-ui/tonconnect-manifest.json">
-      uiPreferences={{ theme: "DARK" as any }}
       <MarketplaceContent />
     </TonConnectUIProvider>
   );
