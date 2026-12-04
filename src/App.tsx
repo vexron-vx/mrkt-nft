@@ -498,7 +498,7 @@ function MarketplaceContent() {
       {/* Hamburger Side Drawer / Modal */}
       {showSideMenu && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end">
-          <div className="w-[280px] h-full bg-[#161d28] border-l border-[#1e293b] p-5 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200">
+          <div className="w-[280px] h-full bg-[#161d28] border-l border-[#1e293b] p-5 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200" style={{ paddingTop: Math.max(safeTop, 64) + 20 }}>
             <div className="space-y-5">
               <div className="flex items-center justify-between pb-3 border-b border-[#1e293b]">
                 <span className="text-xs font-black uppercase tracking-wider text-[#8794a8]">Menu</span>
