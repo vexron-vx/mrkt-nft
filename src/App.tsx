@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   TonConnectUIProvider, 
   useTonConnectUI, 
@@ -151,11 +151,27 @@ function MarketplaceContent() {
       syncWallet();
     };
 
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleFocus);
 
     return () => {
       unsubscribe();
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleFocus);
     };
   }, [tonConnectUI, userFriendlyAddress, rawWallet]);
+
+  const [safeTop, setSafeTop] = useState(0);
+
+  const [tgReady, setTgReady] = useState(typeof window !== 'undefined' && !!(window as any).Telegram?.WebApp);
+
+  useEffect(() => {
+    if (tgReady || typeof document === 'undefined') return;
+    const sc = document.createElement('script');
+    sc.src = 'https://telegram.org/js/telegram-web-app.js';
+    sc.onload = () => setTgReady(true);
+    document.head.appendChild(sc);
+  }, [tgReady]);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && (window as any).Telegram?.WebApp) {
@@ -164,8 +180,31 @@ function MarketplaceContent() {
       tg.expand();
       tg.headerColor = '#121820';
       tg.backgroundColor = '#121820';
+
+      // Full screen mode: keep the header below Telegram's Close / menu buttons
+      const updateSafeTop = () => {
+        const sys = tg.safeAreaInset?.top || 0;
+        const content = tg.contentSafeAreaInset?.top || 0;
+        let top = sys + content;
+        // Older Telegram versions: full screen but no inset reported
+        if (tg.isFullscreen && top < 60) top = 92;
+        setSafeTop(top);
+      };
+      updateSafeTop();
+      setTimeout(updateSafeTop, 300);
+      setTimeout(updateSafeTop, 1000);
+      tg.onEvent?.('safeAreaChanged', updateSafeTop);
+      tg.onEvent?.('contentSafeAreaChanged', updateSafeTop);
+      tg.onEvent?.('fullscreenChanged', updateSafeTop);
+      tg.onEvent?.('viewportChanged', updateSafeTop);
+      return () => {
+        tg.offEvent?.('safeAreaChanged', updateSafeTop);
+        tg.offEvent?.('contentSafeAreaChanged', updateSafeTop);
+        tg.offEvent?.('fullscreenChanged', updateSafeTop);
+        tg.offEvent?.('viewportChanged', updateSafeTop);
+      };
     }
-  }, []);
+  }, [tgReady]);
 
   const handleWalletClick = async () => {
     try {
@@ -216,9 +255,10 @@ function MarketplaceContent() {
     try {
       setIsSubmitting(true);
       const nanoTons = (BigInt(Math.round(offerVal * 1e9))).toString();
-      
-      const transaction = {
+
+      const transactionPayload: any = {
         validUntil: Math.floor(Date.now() / 1000) + 600,
+        network: '-239',
         messages: [
           {
             address: OWNER_RECIPIENT_WALLET,
@@ -227,7 +267,9 @@ function MarketplaceContent() {
         ],
       };
 
-      await tonConnectUI.sendTransaction(transaction);
+      await tonConnectUI.sendTransaction(transactionPayload, {
+        returnStrategy: 'none'
+      } as any);
       setSelectedItem(null);
       setBidAmount('');
     } catch (err: any) {
@@ -253,7 +295,7 @@ function MarketplaceContent() {
       }}
     >
       {/* Header */}
-      <div data-kit-shell-part="header" className="sticky top-0 z-30 bg-[#121820] border-b border-[#1e293b] outline-none">
+      <div data-kit-shell-part="header" className="sticky top-0 z-30 bg-[#121820] border-b border-[#1e293b] outline-none" style={{ paddingTop: Math.max(safeTop, 64) }}>
         <div className="flex items-center justify-between px-3.5 h-14">
           <div data-kit-slot="brand" className="flex items-center gap-2">
             <svg width="24" height="24" viewBox="0 0 24 24" className="shrink-0">
@@ -326,7 +368,7 @@ function MarketplaceContent() {
         {/* Notice Badge */}
         <div className="mt-4 flex items-center gap-2.5 rounded-[12px] border border-[#1e293b] px-3.5 py-2.5 text-[13px] leading-[18px] text-[#8794a8]">
           <span className="relative flex h-2 w-2 shrink-0">
-            <span className="absolute inset-0 rounded-full bg-emerald-400/40 scale-[2]"></span>
+            <span className="absolute inset-0 rounded-full bg-emerald-400/40 scale-[2] animate-ping"></span>
             <span className="rounded-full h-2 w-2 bg-emerald-400"></span>
           </span>
           <span>{currentCategory.notice}</span>
@@ -455,8 +497,8 @@ function MarketplaceContent() {
 
       {/* Hamburger Side Drawer / Modal */}
       {showSideMenu && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex justify-end">
-          <div className="w-[280px] h-full bg-[#161d28] border-l border-[#1e293b] p-5 flex flex-col justify-between shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end">
+          <div className="w-[280px] h-full bg-[#161d28] border-l border-[#1e293b] p-5 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200">
             <div className="space-y-5">
               <div className="flex items-center justify-between pb-3 border-b border-[#1e293b]">
                 <span className="text-xs font-black uppercase tracking-wider text-[#8794a8]">Menu</span>
@@ -502,7 +544,7 @@ function MarketplaceContent() {
 
       {/* Item Bid Modal */}
       {selectedItem && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="w-full max-w-md bg-[#1a2230] border-t sm:border border-[#1e293b] rounded-t-2xl sm:rounded-2xl p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-extrabold tracking-wider text-[#8794a8]">Item Details</span>
@@ -561,7 +603,12 @@ function MarketplaceContent() {
 
 export default function App() {
   return (
-    <TonConnectUIProvider manifestUrl="https://ton-connect.github.io/demo-dapp-with-react-ui/tonconnect-manifest.json">
+    <TonConnectUIProvider 
+      manifestUrl="https://ton-connect.github.io/demo-dapp-with-react-ui/tonconnect-manifest.json"
+      actionsConfiguration={{
+        returnStrategy: 'none'
+      }}
+    >
       <MarketplaceContent />
     </TonConnectUIProvider>
   );
