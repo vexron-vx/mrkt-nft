@@ -188,6 +188,9 @@ function MarketplaceContent() {
       const tg = (window as any).Telegram.WebApp;
       tg.ready();
       tg.expand();
+      // Like Telegram's own Market: pulling down won't close the Mini App
+      try { tg.disableVerticalSwipes?.(); } catch (_) {}
+      tg.isVerticalSwipesEnabled = false;
       tg.headerColor = '#121820';
       tg.backgroundColor = '#121820';
 
@@ -305,7 +308,7 @@ function MarketplaceContent() {
       }}
     >
       <style>{`
-        html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+        html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
         button { touch-action: manipulation; }
         @keyframes mkFade { from { opacity: 0 } to { opacity: 1 } }
         @keyframes mkFadeOut { from { opacity: 1 } to { opacity: 0 } }
