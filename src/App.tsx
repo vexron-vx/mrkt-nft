@@ -548,6 +548,7 @@ function MarketplaceContent() {
       const tg = (window as any).Telegram.WebApp;
       tg.ready();
       tg.expand();
+      try { if (["android","ios"].includes(tg.platform) && tg.isVersionAtLeast?.("8.0") && !tg.isFullscreen) tg.requestFullscreen(); } catch (_) {}
       // Like Telegram's own Market: pulling down won't close the Mini App
       try { tg.disableVerticalSwipes?.(); } catch (_) {}
       tg.isVerticalSwipesEnabled = false;
