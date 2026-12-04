@@ -121,6 +121,16 @@ function MarketplaceContent() {
   const [bidAmount, setBidAmount] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSideMenu, setShowSideMenu] = useState(false);
+  const [menuClosing, setMenuClosing] = useState(false);
+  const [modalClosing, setModalClosing] = useState(false);
+  const closeSideMenu = () => {
+    setMenuClosing(true);
+    setTimeout(() => { setShowSideMenu(false); setMenuClosing(false); }, 200);
+  };
+  const closeModal = () => {
+    setModalClosing(true);
+    setTimeout(() => { setSelectedItem(null); setModalClosing(false); }, 200);
+  };
 
   // Real TON Connect hooks
   const [tonConnectUI] = useTonConnectUI();
@@ -294,6 +304,34 @@ function MarketplaceContent() {
         ['--r' as any]: '14px'
       }}
     >
+      <style>{`
+        html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+        button { touch-action: manipulation; }
+        @keyframes mkFade { from { opacity: 0 } to { opacity: 1 } }
+        @keyframes mkFadeOut { from { opacity: 1 } to { opacity: 0 } }
+        @keyframes mkSlideIn { from { transform: translate3d(100%,0,0) } to { transform: translate3d(0,0,0) } }
+        @keyframes mkSlideOut { from { transform: translate3d(0,0,0) } to { transform: translate3d(100%,0,0) } }
+        @keyframes mkSheetIn { from { transform: translate3d(0,100%,0) } to { transform: translate3d(0,0,0) } }
+        @keyframes mkSheetOut { from { transform: translate3d(0,0,0) } to { transform: translate3d(0,100%,0) } }
+        @keyframes mkPop { from { opacity: 0; transform: translate3d(0,-6px,0) scale(.96) } to { opacity: 1; transform: none } }
+        @keyframes mkUp { from { opacity: 0; transform: translate3d(0,8px,0) } to { opacity: 1; transform: none } }
+        @keyframes mkBar { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+        .mk-fade { animation: mkFade .2s ease-out both; }
+        .mk-fade-out { animation: mkFadeOut .2s ease-in both; }
+        .mk-slide-in { animation: mkSlideIn .28s cubic-bezier(.22,1,.36,1) both; will-change: transform; }
+        .mk-slide-out { animation: mkSlideOut .2s ease-in both; will-change: transform; }
+        .mk-sheet-in { animation: mkSheetIn .3s cubic-bezier(.22,1,.36,1) both; will-change: transform; }
+        .mk-sheet-out { animation: mkSheetOut .2s ease-in both; will-change: transform; }
+        .mk-pop { animation: mkPop .18s cubic-bezier(.22,1,.36,1) both; transform-origin: top left; }
+        .mk-up { animation: mkUp .32s cubic-bezier(.22,1,.36,1) both; }
+        .mk-bar { animation: mkBar .25s cubic-bezier(.22,1,.36,1) both; transform-origin: center; }
+        .mk-press { transition: transform .12s ease, background-color .15s ease; }
+        .mk-press:active { transform: scale(.97); }
+        @media (prefers-reduced-motion: reduce) {
+          .mk-fade,.mk-fade-out,.mk-slide-in,.mk-slide-out,.mk-sheet-in,.mk-sheet-out,.mk-pop,.mk-up,.mk-bar { animation-duration: 1ms !important; }
+        }
+      `}</style>
+
       {/* Header */}
       <div data-kit-shell-part="header" className="sticky top-0 z-30 bg-[#121820] border-b border-[#1e293b] outline-none" style={{ paddingTop: Math.max(safeTop, 64) }}>
         <div className="flex items-center justify-between px-3.5 h-14">
@@ -349,14 +387,14 @@ function MarketplaceContent() {
             >
               <span>{tab.label}</span>
               {activeTab === tab.id && (
-                <span className="absolute left-0 right-0 bottom-0 h-[3px] rounded-t bg-[#3eb8f5]"></span>
+                <span className="mk-bar absolute left-0 right-0 bottom-0 h-[3px] rounded-t bg-[#3eb8f5]"></span>
               )}
             </button>
           ))}
         </div>
       </div>
 
-      <main className="px-3.5 pt-5 pb-8">
+      <main key={activeTab} className="mk-up px-3.5 pt-5 pb-8">
         <h1 data-kit-slot="title" className="text-[22px] leading-[28px] font-extrabold tracking-tight text-center" style={{ textWrap: 'balance' }}>
           {currentCategory.title}
         </h1>
@@ -418,7 +456,7 @@ function MarketplaceContent() {
             </button>
 
             {showFilterMenu && (
-              <div className="absolute left-0 top-11 z-20 w-36 bg-[#1a2230] border border-[#1e293b] rounded-xl overflow-hidden shadow-xl py-1 text-xs">
+              <div className="mk-pop absolute left-0 top-11 z-20 w-36 bg-[#1a2230] border border-[#1e293b] rounded-xl overflow-hidden shadow-xl py-1 text-xs">
                 <button onClick={() => { setFilterAuction('all'); setShowFilterMenu(false); }} className="w-full text-left px-3 py-2 text-white font-medium hover:bg-[#2481cc]/20">All Listings</button>
                 <button onClick={() => { setFilterAuction('auctions'); setShowFilterMenu(false); }} className="w-full text-left px-3 py-2 text-white font-medium hover:bg-[#2481cc]/20">Auctions Only</button>
                 <button onClick={() => { setFilterAuction('direct'); setShowFilterMenu(false); }} className="w-full text-left px-3 py-2 text-white font-medium hover:bg-[#2481cc]/20">Direct Sale</button>
@@ -454,7 +492,8 @@ function MarketplaceContent() {
                   setSelectedItem(item);
                   setBidAmount(item.priceTon.toString());
                 }}
-                className={`flex items-center justify-between px-3.5 py-2.5 hover:bg-[#202b3d] active:bg-[#242f3d] transition-colors cursor-pointer select-none ${
+                style={{ animationDelay: `${Math.min(index, 10) * 30}ms` }}
+                className={`mk-up mk-press flex items-center justify-between px-3.5 py-2.5 hover:bg-[#202b3d] active:bg-[#242f3d] cursor-pointer select-none ${
                   index !== items.length - 1 ? 'border-b border-[#1e293b]' : ''
                 }`}
               >
@@ -497,13 +536,13 @@ function MarketplaceContent() {
 
       {/* Hamburger Side Drawer / Modal */}
       {showSideMenu && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end">
-          <div className="w-[280px] h-full bg-[#161d28] border-l border-[#1e293b] p-5 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200" style={{ paddingTop: Math.max(safeTop, 64) + 20 }}>
+        <div className={`fixed inset-0 z-50 bg-black/75 flex justify-end ${menuClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeSideMenu}>
+          <div className={`w-[280px] h-full bg-[#161d28] border-l border-[#1e293b] p-5 flex flex-col justify-between shadow-2xl ${menuClosing ? 'mk-slide-out' : 'mk-slide-in'}`} style={{ paddingTop: Math.max(safeTop, 64) + 20 }} onClick={(e) => e.stopPropagation()}>
             <div className="space-y-5">
               <div className="flex items-center justify-between pb-3 border-b border-[#1e293b]">
                 <span className="text-xs font-black uppercase tracking-wider text-[#8794a8]">Menu</span>
                 <button 
-                  onClick={() => setShowSideMenu(false)}
+                  onClick={closeSideMenu}
                   className="w-7 h-7 rounded-full bg-[#121820] flex items-center justify-center text-[#8794a8] hover:text-white font-bold"
                 >
                   ✕
@@ -544,11 +583,11 @@ function MarketplaceContent() {
 
       {/* Item Bid Modal */}
       {selectedItem && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full max-w-md bg-[#1a2230] border-t sm:border border-[#1e293b] rounded-t-2xl sm:rounded-2xl p-5 space-y-4 shadow-2xl">
+        <div className={`fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4 ${modalClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeModal}>
+          <div className={`w-full max-w-md bg-[#1a2230] border-t sm:border border-[#1e293b] rounded-t-2xl sm:rounded-2xl p-5 space-y-4 shadow-2xl ${modalClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-extrabold tracking-wider text-[#8794a8]">Item Details</span>
-              <button onClick={() => setSelectedItem(null)} className="w-7 h-7 rounded-full bg-[#121820] flex items-center justify-center text-[#8794a8] hover:text-white font-bold">✕</button>
+              <button onClick={closeModal} className="w-7 h-7 rounded-full bg-[#121820] flex items-center justify-center text-[#8794a8] hover:text-white font-bold">✕</button>
             </div>
 
             <div className="text-center py-2 border-b border-[#1e293b]">
