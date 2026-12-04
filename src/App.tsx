@@ -42,6 +42,338 @@ interface Item {
   priceTon: number;
   timeLeft: string;
   isUrgent?: boolean;
+  image?: string;
+  slug?: string;
+  attrs?: { model?: [string, string]; backdrop?: [string, string]; symbol?: [string, string]; issued?: string };
+}
+
+const giftImg = (slug: string) => `https://nft.fragment.com/gift/${slug}.medium.jpg`;
+const GIFT_ATTRS: Record<string, Item['attrs']> = {
+ "plushpepe-1821": {
+  "model": [
+   "Gummy Frog",
+   "3%"
+  ],
+  "backdrop": [
+   "Platinum",
+   "2%"
+  ],
+  "symbol": [
+   "Ring",
+   "0.4%"
+  ],
+  "issued": "2825 of 2861"
+ },
+ "plushpepe-1056": {
+  "model": [
+   "Christmas",
+   "2%"
+  ],
+  "backdrop": [
+   "Black",
+   "2%"
+  ],
+  "symbol": [
+   "Champagne",
+   "0.5%"
+  ],
+  "issued": "2825 of 2861"
+ },
+ "plushpepe-1515": {
+  "model": [
+   "Cozy Galaxy",
+   "1%"
+  ],
+  "backdrop": [
+   "Electric Purple",
+   "2%"
+  ],
+  "symbol": [
+   "Doberman",
+   "0.4%"
+  ],
+  "issued": "2825 of 2861"
+ },
+ "plushpepe-1163": {
+  "model": [
+   "Red Menace",
+   "3%"
+  ],
+  "backdrop": [
+   "Black",
+   "2%"
+  ],
+  "symbol": [
+   "Love Letter",
+   "0.3%"
+  ],
+  "issued": "2825 of 2861"
+ },
+ "durovscap-1": {
+  "model": [
+   "Shadow",
+   "2%"
+  ],
+  "backdrop": [
+   "Shamrock Green",
+   "2%"
+  ],
+  "symbol": [
+   "Ram of Amun",
+   "1%"
+  ],
+  "issued": "4710 of 4774"
+ },
+ "heroichelmet-680": {
+  "model": [
+   "Mercurial",
+   "2.5%"
+  ],
+  "backdrop": [
+   "Onyx Black",
+   "1.2%"
+  ],
+  "symbol": [
+   "Imperial Lion",
+   "0.2%"
+  ],
+  "issued": "3441 of 3794"
+ },
+ "astralshard-50": {
+  "model": [
+   "Ivy Vine",
+   "1.7%"
+  ],
+  "backdrop": [
+   "Copper",
+   "2%"
+  ],
+  "symbol": [
+   "Mafdet",
+   "1%"
+  ],
+  "issued": "5711 of 6196"
+ },
+ "preciouspeach-100": {
+  "model": [
+   "Cherry Secret",
+   "0.2%"
+  ],
+  "backdrop": [
+   "Mystic Pearl",
+   "2%"
+  ],
+  "symbol": [
+   "Carrot",
+   "0.6%"
+  ],
+  "issued": "3010 of 3160"
+ },
+ "swisswatch-400": {
+  "model": [
+   "Outer Space",
+   "2%"
+  ],
+  "backdrop": [
+   "Grape",
+   "1.5%"
+  ],
+  "symbol": [
+   "Wreath",
+   "0.8%"
+  ],
+  "issued": "26132 of 29323"
+ },
+ "signetring-200": {
+  "model": [
+   "Pristine",
+   "2%"
+  ],
+  "backdrop": [
+   "Cobalt Blue",
+   "2%"
+  ],
+  "symbol": [
+   "Inca Sun",
+   "1%"
+  ],
+  "issued": "17006 of 18499"
+ },
+ "kissedfrog-700": {
+  "model": [
+   "Bronze",
+   "2%"
+  ],
+  "backdrop": [
+   "Pine Green",
+   "2%"
+  ],
+  "symbol": [
+   "Heart",
+   "0.6%"
+  ],
+  "issued": "14094 of 14278"
+ },
+ "scaredcat-800": {
+  "model": [
+   "Puss in Boots",
+   "4%"
+  ],
+  "backdrop": [
+   "Sky Blue",
+   "1.5%"
+  ],
+  "symbol": [
+   "Love Lock",
+   "0.2%"
+  ],
+  "issued": "19289 of 19289"
+ },
+ "lolpop-79571": {
+  "model": [
+   "Tsunami",
+   "1.2%"
+  ],
+  "backdrop": [
+   "Black",
+   "1.5%"
+  ],
+  "symbol": [
+   "All-Seeing Eye",
+   "0.4%"
+  ],
+  "issued": "435481 of 468745"
+ },
+ "toybear-100": {
+  "model": [
+   "Blueprint",
+   "0.5%"
+  ],
+  "backdrop": [
+   "Strawberry",
+   "1.5%"
+  ],
+  "symbol": [
+   "Origami",
+   "0.5%"
+  ],
+  "issued": "56285 of 57724"
+ },
+ "berrybox-100": {
+  "model": [
+   "Eiffel 95",
+   "2%"
+  ],
+  "backdrop": [
+   "Pacific Cyan",
+   "2%"
+  ],
+  "symbol": [
+   "Moon",
+   "1.1%"
+  ],
+  "issued": "53739 of 66580"
+ },
+ "genielamp-100": {
+  "model": [
+   "White Sprite",
+   "3%"
+  ],
+  "backdrop": [
+   "Cyberpunk",
+   "1.5%"
+  ],
+  "symbol": [
+   "Scarab",
+   "1%"
+  ],
+  "issued": "6614 of 7666"
+ },
+ "vintagecigar-100": {
+  "model": [
+   "Blue Ghoul",
+   "3%"
+  ],
+  "backdrop": [
+   "Burgundy",
+   "1%"
+  ],
+  "symbol": [
+   "Sparks",
+   "0.8%"
+  ],
+  "issued": "26902 of 31024"
+ },
+ "jellybunny-100": {
+  "model": [
+   "Firefruit",
+   "0.5%"
+  ],
+  "backdrop": [
+   "Desert Sand",
+   "2%"
+  ],
+  "symbol": [
+   "Paw",
+   "0.4%"
+  ],
+  "issued": "109153 of 129350"
+ }
+} as any;
+const gift = (id: string, name: string, slug: string, priceTon: number, badge?: string): Item => ({
+  id, name, subtext: '#' + slug.split('-').pop(), badge, priceTon, timeLeft: 'Instant Sale', image: giftImg(slug), slug, attrs: GIFT_ATTRS[slug]
+});
+
+// Animated gift (same Lottie animation Telegram / Fragment play), loaded lazily, static image until ready
+let lottieLoader: Promise<any> | null = null;
+function loadLottie(): Promise<any> {
+  if ((window as any).lottie) return Promise.resolve((window as any).lottie);
+  if (!lottieLoader) {
+    lottieLoader = new Promise((resolve, reject) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js';
+      sc.onload = () => resolve((window as any).lottie);
+      sc.onerror = reject;
+      document.head.appendChild(sc);
+    });
+  }
+  return lottieLoader;
+}
+
+function GiftAnimation({ slug, image, name, size = 200 }: { slug: string; image?: string; name: string; size?: number }) {
+  const boxRef = React.useRef<HTMLDivElement>(null);
+  const animRef = React.useRef<any>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    setReady(false);
+    Promise.all([
+      loadLottie(),
+      fetch(`https://nft.fragment.com/gift/${slug}.lottie.json`).then(r => r.json())
+    ]).then(([lottie, data]) => {
+      if (cancelled || !boxRef.current || !lottie) return;
+      animRef.current = lottie.loadAnimation({
+        container: boxRef.current,
+        renderer: 'svg',
+        loop: true,
+        autoplay: true,
+        animationData: data,
+        rendererSettings: { progressiveLoad: true, preserveAspectRatio: 'xMidYMid slice' }
+      });
+      animRef.current.addEventListener('DOMLoaded', () => !cancelled && setReady(true));
+    }).catch(() => {});
+    return () => { cancelled = true; animRef.current?.destroy(); animRef.current = null; };
+  }, [slug]);
+  return (
+    <div
+      className="relative mx-auto rounded-[14px] overflow-hidden bg-[#121820]"
+      style={{ width: size, height: size }}
+      onClick={() => { animRef.current?.goToAndPlay(0, true); }}
+    >
+      {image && <img src={image} alt={name} draggable={false} className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${ready ? 'opacity-0' : 'opacity-100'}`} />}
+      <div ref={boxRef} className={`absolute inset-0 transition-opacity duration-300 ${ready ? 'opacity-100' : 'opacity-0'}`} />
+    </div>
+  );
 }
 
 const DATA: Record<string, { title: string; subtitle: string; notice: string; prefix: string; placeholder: string; items: Item[] }> = {
@@ -67,10 +399,24 @@ const DATA: Record<string, { title: string; subtitle: string; notice: string; pr
     prefix: '🎁',
     placeholder: 'Search gift name or ID...',
     items: [
-      { id: 'g1', name: 'Spicy Lollipop #412', subtext: 'NFT Collectible', badge: 'Limited', priceTon: 95, timeLeft: 'Instant Sale' },
-      { id: 'g2', name: 'Magic Potion #105', subtext: 'NFT Collectible', badge: 'Rare', priceTon: 120, timeLeft: '2 days left' },
-      { id: 'g3', name: 'Starry Crown #088', subtext: 'NFT Collectible', badge: 'Mythic', priceTon: 340, timeLeft: '14 hours left', isUrgent: true },
-      { id: 'g4', name: 'Golden Rose #777', subtext: 'NFT Collectible', badge: 'Legendary', priceTon: 890, timeLeft: '5 days left' }
+      gift('g1', 'Plush Pepe', 'plushpepe-1821', 88888),
+      gift('g2', 'Plush Pepe', 'plushpepe-1056', 50000),
+      gift('g3', 'Plush Pepe', 'plushpepe-1515', 48000),
+      gift('g4', 'Plush Pepe', 'plushpepe-1163', 42000),
+      gift('g5', "Durov's Cap", 'durovscap-1', 30000),
+      gift('g6', 'Heroic Helmet', 'heroichelmet-680', 20000),
+      gift('g7', 'Astral Shard', 'astralshard-50', 4200),
+      gift('g8', 'Precious Peach', 'preciouspeach-100', 2350),
+      gift('g9', 'Swiss Watch', 'swisswatch-400', 1890),
+      gift('g10', 'Signet Ring', 'signetring-200', 1530),
+      gift('g11', 'Genie Lamp', 'genielamp-100', 980),
+      gift('g12', 'Vintage Cigar', 'vintagecigar-100', 760),
+      gift('g13', 'Kissed Frog', 'kissedfrog-700', 540),
+      gift('g14', 'Scared Cat', 'scaredcat-800', 410),
+      gift('g15', 'Jelly Bunny', 'jellybunny-100', 397.8),
+      gift('g16', 'Toy Bear', 'toybear-100', 120),
+      gift('g17', 'Lol Pop', 'lolpop-79571', 66.3),
+      gift('g18', 'Berry Box', 'berrybox-100', 51)
     ]
   },
   stars: {
@@ -123,6 +469,20 @@ function MarketplaceContent() {
   const [showSideMenu, setShowSideMenu] = useState(false);
   const [menuClosing, setMenuClosing] = useState(false);
   const [modalClosing, setModalClosing] = useState(false);
+  const [cart, setCart] = useState<Item[]>([]);
+  const [showCart, setShowCart] = useState(false);
+  const [cartClosing, setCartClosing] = useState(false);
+  const [cartBump, setCartBump] = useState(0);
+  const inCart = (id: string) => cart.some(c => c.id === id);
+  const toggleCart = (item: Item) => {
+    setCart(prev => prev.some(c => c.id === item.id) ? prev.filter(c => c.id !== item.id) : [...prev, item]);
+    setCartBump(b => b + 1);
+  };
+  const cartTotal = cart.reduce((sum, c) => sum + c.priceTon, 0);
+  const closeCart = () => {
+    setCartClosing(true);
+    setTimeout(() => { setShowCart(false); setCartClosing(false); }, 200);
+  };
   const closeSideMenu = () => {
     setMenuClosing(true);
     setTimeout(() => { setShowSideMenu(false); setMenuClosing(false); }, 200);
@@ -262,7 +622,7 @@ function MarketplaceContent() {
 
     if (!selectedItem) return;
 
-    const offerVal = parseFloat(bidAmount) || selectedItem.priceTon;
+    const offerVal = selectedItem.slug ? selectedItem.priceTon : (parseFloat(bidAmount) || selectedItem.priceTon);
     if (offerVal <= 0) return;
 
     try {
@@ -291,6 +651,39 @@ function MarketplaceContent() {
       setIsSubmitting(false);
     }
   };
+
+  // Pay for every gift in the cart with one TON transaction
+  const handleCartCheckout = async () => {
+    const targetAddress = activeAddress || userFriendlyAddress || (rawWallet?.account ? rawWallet.account.address : '');
+    if (!targetAddress) {
+      tonConnectUI.openModal();
+      return;
+    }
+    if (cart.length === 0 || cartTotal <= 0) return;
+    try {
+      setIsSubmitting(true);
+      const nanoTons = (BigInt(Math.round(cartTotal * 1e9))).toString();
+      await tonConnectUI.sendTransaction({
+        validUntil: Math.floor(Date.now() / 1000) + 600,
+        network: '-239',
+        messages: [{ address: OWNER_RECIPIENT_WALLET, amount: nanoTons }],
+      } as any, { returnStrategy: 'none' } as any);
+      setCart([]);
+      closeCart();
+    } catch (err: any) {
+      console.log('Cart transaction error or cancelled:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const CartIcon = ({ size = 18 }: { size?: number }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+      <path d="M3 4h2l2.4 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"></path>
+      <circle cx="9.5" cy="19.5" r="1.4"></circle>
+      <circle cx="17" cy="19.5" r="1.4"></circle>
+    </svg>
+  );
 
   return (
     <div 
@@ -326,12 +719,13 @@ function MarketplaceContent() {
         .mk-sheet-in { animation: mkSheetIn .3s cubic-bezier(.22,1,.36,1) both; will-change: transform; }
         .mk-sheet-out { animation: mkSheetOut .2s ease-in both; will-change: transform; }
         .mk-pop { animation: mkPop .18s cubic-bezier(.22,1,.36,1) both; transform-origin: top left; }
+        .mk-pop-c { animation: mkPop .22s cubic-bezier(.22,1,.36,1) both; transform-origin: center; will-change: transform, opacity; }
         .mk-up { animation: mkUp .32s cubic-bezier(.22,1,.36,1) both; }
         .mk-bar { animation: mkBar .25s cubic-bezier(.22,1,.36,1) both; transform-origin: center; }
         .mk-press { transition: transform .12s ease, background-color .15s ease; }
         .mk-press:active { transform: scale(.97); }
         @media (prefers-reduced-motion: reduce) {
-          .mk-fade,.mk-fade-out,.mk-slide-in,.mk-slide-out,.mk-sheet-in,.mk-sheet-out,.mk-pop,.mk-up,.mk-bar { animation-duration: 1ms !important; }
+          .mk-fade,.mk-fade-out,.mk-slide-in,.mk-slide-out,.mk-sheet-in,.mk-sheet-out,.mk-pop,.mk-pop-c,.mk-up,.mk-bar { animation-duration: 1ms !important; }
         }
       `}</style>
 
@@ -345,6 +739,21 @@ function MarketplaceContent() {
             </svg>
             <span className="font-extrabold tracking-tight text-[18px]">MRKT NFT</span>
           </div>
+
+          <div className="flex items-center gap-2">
+          {/* Cart */}
+          <button
+            onClick={() => setShowCart(true)}
+            className="relative w-9 h-9 rounded-[10px] bg-[#1a2230] border border-[#1e293b] hover:bg-[#202b3d] text-white flex items-center justify-center transition-all active:scale-95 outline-none"
+            aria-label="Cart"
+          >
+            <CartIcon size={19} />
+            {cart.length > 0 && (
+              <span key={cartBump} className="mk-pop absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#2481cc] text-[10px] font-extrabold flex items-center justify-center border-2 border-[#121820]">
+                {cart.length}
+              </span>
+            )}
+          </button>
 
           {/* Wallet / Hamburger Menu */}
           {activeAddress ? (
@@ -367,6 +776,7 @@ function MarketplaceContent() {
               Connect Wallet
             </button>
           )}
+          </div>
         </div>
 
         {/* Scrolling Tabs */}
@@ -478,7 +888,61 @@ function MarketplaceContent() {
           </button>
         </div>
 
-        {/* Compact Table With Right Arrow & Whiter Headers */}
+        {activeTab === 'gifts' ? (
+          /* Fragment-style 3-column gift grid */
+          items.length === 0 ? (
+            <div className="mt-3 py-10 text-center text-[#8794a8] text-xs font-semibold rounded-[12px] bg-[#1a2230] border border-[#1e293b]">No matching gifts found.</div>
+          ) : (
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {items.map((item, index) => {
+                const added = inCart(item.id);
+                return (
+                  <div
+                    key={item.id}
+                    style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}
+                    className="mk-up rounded-[12px] bg-[#1a2230] border border-[#1e293b] overflow-hidden flex flex-col"
+                  >
+                    <button
+                      onClick={() => { setSelectedItem(item); setBidAmount(item.priceTon.toString()); }}
+                      className="mk-press relative block w-full aspect-square bg-[#121820] outline-none border-0 p-0"
+                    >
+                      <img src={item.image} alt={item.name} loading="lazy" decoding="async" draggable={false} className="w-full h-full object-cover" />
+                      <span className="absolute left-1.5 bottom-1.5 px-1.5 py-[2px] rounded-md bg-black/45 text-[10px] font-bold text-white leading-none">
+                        {item.subtext}
+                      </span>
+                    </button>
+                    <div className="px-1.5 pt-1.5 pb-1.5">
+                      <div className="text-[11px] font-bold text-white truncate leading-tight px-0.5">{item.name}</div>
+                      <div className="mt-1.5 flex items-center gap-1">
+                        <button
+                          onClick={() => { setSelectedItem(item); setBidAmount(item.priceTon.toString()); }}
+                          className="mk-press flex-1 min-w-0 h-7 rounded-[8px] bg-[#2481cc] hover:bg-[#1d6fa5] flex items-center justify-center gap-1 outline-none border-0"
+                        >
+                          <TonIcon size={13} />
+                          <span className="text-[11.5px] font-extrabold text-white tracking-tight truncate">{item.priceTon.toLocaleString('en-US')}</span>
+                        </button>
+                        <button
+                          onClick={() => toggleCart(item)}
+                          aria-label={added ? 'Remove from cart' : 'Add to cart'}
+                          className={`mk-press w-7 h-7 shrink-0 rounded-[8px] flex items-center justify-center outline-none border transition-colors ${
+                            added ? 'bg-[#3eb8f5]/15 border-[#3eb8f5]/60 text-[#3eb8f5]' : 'bg-[#121820] border-[#1e293b] text-white hover:bg-[#202b3d]'
+                          }`}
+                        >
+                          {added ? (
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7"/></svg>
+                          ) : (
+                            <CartIcon size={14} />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : (
+        /* Compact Table With Right Arrow & Whiter Headers */
         <div className="mt-3 rounded-[12px] bg-[#1a2230] overflow-hidden border border-[#1e293b]">
           <div className="flex justify-between items-center px-3.5 py-2 text-[12px] font-bold text-white border-b border-[#1e293b]">
             <span>{activeTab === 'numbers' ? 'Collectible Number' : 'Item / Name'}</span>
@@ -534,8 +998,69 @@ function MarketplaceContent() {
             ))
           )}
         </div>
+        )}
 
       </main>
+
+      {/* Cart Sheet */}
+      {showCart && (
+        <div className={`fixed inset-0 z-50 bg-black/80 flex items-end justify-center ${cartClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeCart}>
+          <div className={`w-full max-w-md max-h-[80vh] bg-[#1a2230] border-t border-[#1e293b] rounded-t-2xl p-5 flex flex-col gap-4 shadow-2xl ${cartClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <span className="text-xs uppercase font-extrabold tracking-wider text-[#8794a8]">Cart · {cart.length}</span>
+              <div className="flex items-center gap-2">
+                {cart.length > 0 && (
+                  <button onClick={() => setCart([])} className="text-[11px] font-bold text-[#8794a8] hover:text-white px-2 h-7">Clear</button>
+                )}
+                <button onClick={closeCart} className="w-7 h-7 rounded-full bg-[#121820] flex items-center justify-center text-[#8794a8] hover:text-white font-bold">✕</button>
+              </div>
+            </div>
+
+            {cart.length === 0 ? (
+              <div className="py-10 flex flex-col items-center gap-2 text-[#8794a8]">
+                <CartIcon size={28} />
+                <span className="text-xs font-semibold">Your cart is empty</span>
+              </div>
+            ) : (
+              <div className="flex-1 overflow-y-auto -mx-1 px-1 space-y-2" style={{ overscrollBehavior: 'contain' }}>
+                {cart.map(c => (
+                  <div key={c.id} className="flex items-center gap-3 p-2 rounded-xl bg-[#121820] border border-[#1e293b]">
+                    {c.image && <img src={c.image} alt={c.name} className="w-11 h-11 rounded-lg object-cover shrink-0" />}
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[13px] font-extrabold text-white truncate">{c.name}</div>
+                      <div className="text-[11px] text-[#8794a8] font-medium">{c.subtext}</div>
+                    </div>
+                    <div className="flex items-center gap-1 text-[13px] font-extrabold text-white shrink-0">
+                      <TonIcon size={15} />
+                      <span>{c.priceTon.toLocaleString('en-US')}</span>
+                    </div>
+                    <button onClick={() => toggleCart(c)} aria-label="Remove" className="w-7 h-7 rounded-full bg-[#1a2230] text-[#8794a8] hover:text-white flex items-center justify-center text-xs font-bold shrink-0">✕</button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {cart.length > 0 && (
+              <>
+                <div className="bg-[#121820] p-3 rounded-xl border border-[#1e293b] flex items-center justify-between">
+                  <span className="text-xs text-[#8794a8] font-bold">Total</span>
+                  <div className="flex items-center gap-1.5 text-base font-black text-white">
+                    <TonIcon size={20} />
+                    <span>{cartTotal.toLocaleString('en-US')} TON</span>
+                  </div>
+                </div>
+                <button
+                  disabled={isSubmitting}
+                  onClick={handleCartCheckout}
+                  className="w-full h-11 rounded-[10px] bg-[#2481cc] text-[14px] font-bold text-white hover:brightness-110 active:scale-98 transition-all border-0 outline-none flex items-center justify-center gap-2 shadow-lg shadow-[#2481cc]/30 disabled:opacity-60"
+                >
+                  {isSubmitting ? 'Confirming in Wallet...' : activeAddress ? `Buy ${cart.length} ${cart.length === 1 ? 'Gift' : 'Gifts'}` : 'Connect Wallet to Buy'}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Hamburger Side Drawer / Modal */}
       {showSideMenu && (
@@ -584,14 +1109,100 @@ function MarketplaceContent() {
         </div>
       )}
 
+      {/* Gift Detail Sheet (Fragment style) */}
+      {selectedItem && selectedItem.slug && (
+        <div className={`fixed inset-0 z-50 bg-black/80 flex items-end justify-center ${modalClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeModal}>
+          <div
+            className={`w-full max-w-md max-h-[86vh] overflow-y-auto bg-[#121820] border-t border-[#1e293b] rounded-t-2xl px-4 pt-3.5 pb-5 space-y-3 shadow-2xl ${modalClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`}
+            style={{ overscrollBehavior: 'contain' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2.5">
+              <button onClick={closeModal} aria-label="Back" className="w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-white hover:bg-white/[0.06]">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+              </button>
+              <div className="flex-1 min-w-0 flex items-center gap-2">
+                <span className="text-[16px] font-extrabold text-white tracking-tight truncate">{selectedItem.name} {selectedItem.subtext}</span>
+                <span className="shrink-0 px-1.5 py-[3px] rounded-md bg-emerald-500/15 text-emerald-400 text-[10.5px] font-bold leading-none">For sale</span>
+              </div>
+            </div>
+
+            <GiftAnimation slug={selectedItem.slug} image={selectedItem.image} name={selectedItem.name} size={150} />
+
+            {selectedItem.attrs && (
+              <div className="rounded-[12px] bg-[#1a2230] border border-[#1e293b] overflow-hidden">
+                {([
+                  ['Model', selectedItem.attrs.model],
+                  ['Backdrop', selectedItem.attrs.backdrop],
+                  ['Symbol', selectedItem.attrs.symbol]
+                ] as [string, [string, string] | undefined][]).filter(r => r[1]).map(([label, val]) => (
+                  <div key={label} className="flex items-center px-3 py-[7px] border-b border-[#1e293b] text-[12px]">
+                    <span className="w-[34%] shrink-0 text-[#8794a8] font-medium">{label}</span>
+                    <span className="font-extrabold text-white truncate">{val![0]}</span>
+                    <span className="ml-2 shrink-0 px-1 py-[2px] rounded bg-[#2481cc]/20 text-[#3eb8f5] text-[9.5px] font-bold leading-none">{val![1]}</span>
+                  </div>
+                ))}
+                {selectedItem.attrs.issued && (
+                  <div className="flex items-center px-3 py-[7px] text-[12px]">
+                    <span className="w-[34%] shrink-0 text-[#8794a8] font-medium">Issued</span>
+                    <span className="font-extrabold text-white">{selectedItem.attrs.issued}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="rounded-[12px] bg-[#1a2230] border border-[#1e293b] overflow-hidden">
+              <div className="px-3 py-1.5 text-[11.5px] font-bold text-white/90 border-b border-[#1e293b]">Sell Price *</div>
+              <div className="px-3 pt-2 pb-2.5">
+                <div className="flex items-center gap-1.5 text-[14px] leading-none font-extrabold text-white">
+                  <TonIcon size={15} />
+                  <span>{selectedItem.priceTon.toLocaleString('en-US')}</span>
+                </div>
+                <p className="mt-1.5 text-[10.5px] leading-[15px] text-[#8794a8] font-medium">* The owner of this asset is ready to sell it for this price without an auction.</p>
+              </div>
+            </div>
+
+            <button
+              disabled={isSubmitting}
+              onClick={handlePlaceBid}
+              className="w-full h-10 rounded-[10px] bg-[#2481cc] text-[13.5px] font-bold text-white hover:brightness-110 active:scale-98 transition-all border-0 outline-none flex items-center justify-center gap-1.5 shadow-lg shadow-[#2481cc]/30 disabled:opacity-60"
+            >
+              {isSubmitting ? (
+                <span>Confirming in Wallet...</span>
+              ) : activeAddress ? (
+                <>
+                  <span>Buy for</span>
+                  <TonIcon size={17} />
+                  <span>{selectedItem.priceTon.toLocaleString('en-US')}</span>
+                </>
+              ) : (
+                <span>Connect Wallet to Buy</span>
+              )}
+            </button>
+
+            <button
+              onClick={() => toggleCart(selectedItem)}
+              className="w-full h-9 rounded-[10px] bg-[#1a2230] border border-[#1e293b] text-[12px] font-bold text-white hover:bg-[#202b3d] active:scale-98 transition-all flex items-center justify-center gap-2"
+            >
+              <CartIcon size={14} />
+              <span>{inCart(selectedItem.id) ? 'Remove from Cart' : 'Add to Cart'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Item Bid Modal */}
-      {selectedItem && (
+      {selectedItem && !selectedItem.slug && (
         <div className={`fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4 ${modalClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeModal}>
           <div className={`w-full max-w-md bg-[#1a2230] border-t sm:border border-[#1e293b] rounded-t-2xl sm:rounded-2xl p-5 space-y-4 shadow-2xl ${modalClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-extrabold tracking-wider text-[#8794a8]">Item Details</span>
               <button onClick={closeModal} className="w-7 h-7 rounded-full bg-[#121820] flex items-center justify-center text-[#8794a8] hover:text-white font-bold">✕</button>
             </div>
+
+            {selectedItem.image && (
+              <img src={selectedItem.image} alt={selectedItem.name} className="w-32 h-32 mx-auto rounded-2xl object-cover border border-[#1e293b]" />
+            )}
 
             <div className="text-center py-2 border-b border-[#1e293b]">
               <div className="text-xl font-black text-white">{selectedItem.name}</div>
@@ -635,6 +1246,16 @@ function MarketplaceContent() {
                 <span>Connect Wallet to Buy</span>
               )}
             </button>
+
+            {selectedItem.image && (
+              <button
+                onClick={() => toggleCart(selectedItem)}
+                className="w-full h-10 rounded-[10px] bg-[#121820] border border-[#1e293b] text-[13px] font-bold text-white hover:bg-[#202b3d] active:scale-98 transition-all flex items-center justify-center gap-2"
+              >
+                <CartIcon size={16} />
+                <span>{inCart(selectedItem.id) ? 'Remove from Cart' : 'Add to Cart'}</span>
+              </button>
+            )}
           </div>
         </div>
       )}
