@@ -554,6 +554,8 @@ function MarketplaceContent() {
   const [showCart, setShowCart] = useState(false);
   const [cartClosing, setCartClosing] = useState(false);
   const [cartBump, setCartBump] = useState(0);
+  const [page, setPage] = useState<'games' | 'market' | 'gifts' | 'event' | 'profile'>('market');
+  const [tgUser, setTgUser] = useState<any>(null);
   const inCart = (id: string) => cart.some(c => c.id === id);
   const toggleCart = (item: Item) => {
     setCart(prev => prev.some(c => c.id === item.id) ? prev.filter(c => c.id !== item.id) : [...prev, item]);
@@ -613,6 +615,7 @@ function MarketplaceContent() {
   }, [tonConnectUI, userFriendlyAddress, rawWallet]);
 
   const [safeTop, setSafeTop] = useState(0);
+  const [safeBottom, setSafeBottom] = useState(0);
 
   const [tgReady, setTgReady] = useState(typeof window !== 'undefined' && !!(window as any).Telegram?.WebApp);
 
@@ -627,7 +630,9 @@ function MarketplaceContent() {
     if (typeof window !== 'undefined' && (window as any).Telegram?.WebApp) {
       const tg = (window as any).Telegram.WebApp;
       tg.ready();
+      setTgUser(tg.initDataUnsafe?.user || null);
       tg.expand();
+      try { if (["android","ios"].includes(tg.platform) && tg.isVersionAtLeast?.("8.0") && !tg.isFullscreen) tg.requestFullscreen(); } catch (_) {}
       // Like Telegram's own Market: pulling down won't close the Mini App
       try { tg.disableVerticalSwipes?.(); } catch (_) {}
       tg.isVerticalSwipesEnabled = false;
@@ -642,6 +647,10 @@ function MarketplaceContent() {
         // Older Telegram versions: full screen but no inset reported
         if (tg.isFullscreen && top < 60) top = 92;
         setSafeTop(top);
+        // Bottom: keep the nav bar above Android's buttons (Back / Home / Recent)
+        let bottom = (tg.safeAreaInset?.bottom || 0) + (tg.contentSafeAreaInset?.bottom || 0);
+        if (tg.isFullscreen && tg.platform === 'android' && bottom < 40) bottom = 48;
+        setSafeBottom(bottom);
       };
       updateSafeTop();
       setTimeout(updateSafeTop, 300);
@@ -783,7 +792,7 @@ function MarketplaceContent() {
   return (
     <div 
       dir="ltr"
-      className="min-h-screen flex flex-col bg-[#121820] text-white antialiased select-none pb-12 outline-none"
+      className="min-h-screen flex flex-col bg-[#121820] text-white antialiased select-none pb-40 outline-none"
       style={{
         fontFamily: "'Inter', sans-serif",
         ['--bg' as any]: '#121820',
@@ -875,7 +884,7 @@ function MarketplaceContent() {
         </div>
 
         {/* Scrolling Tabs */}
-        <div className="flex gap-5 px-3.5 overflow-x-auto whitespace-nowrap outline-none border-0 select-none">
+        {page === 'market' && <div className="flex gap-5 px-3.5 overflow-x-auto whitespace-nowrap outline-none border-0 select-none">
           {[
             { id: 'numbers', label: 'Numbers' },
             { id: 'gifts', label: 'Gifts' },
@@ -899,10 +908,10 @@ function MarketplaceContent() {
               )}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
-      <main key={activeTab} className="mk-up px-3.5 pt-5 pb-8">
+      {page === 'market' && <main key={activeTab} className="mk-up px-3.5 pt-5 pb-8">
         <h1 data-kit-slot="title" className="text-[22px] leading-[28px] font-extrabold tracking-tight text-center" style={{ textWrap: 'balance' }}>
           {currentCategory.title}
         </h1>
@@ -1095,7 +1104,112 @@ function MarketplaceContent() {
         </div>
         )}
 
-      </main>
+      </main>}
+
+      {/* Profile page */}
+      {page === 'profile' && (
+        <div className="mk-up px-3.5 pt-5 space-y-3.5">
+          <div className="rounded-[18px] bg-[#1a2230] border border-[#1e293b] overflow-hidden">
+            <div className="flex items-center gap-3 p-3.5">
+              {tgUser?.photo_url ? (
+                <img src={tgUser.photo_url} alt="" className="w-14 h-14 rounded-[14px] object-cover" />
+              ) : (
+                <div className="w-14 h-14 rounded-[14px] bg-[#2481cc] flex items-center justify-center text-[22px] font-extrabold">{(tgUser?.first_name || 'U').charAt(0)}</div>
+              )}
+              <div className="flex-1 min-w-0">
+                <div className="text-[18px] font-extrabold truncate">{tgUser?.username || tgUser?.first_name || 'Guest'}</div>
+                <div className="text-[12px] text-[#8794a8] font-medium truncate">{activeAddress ? activeAddress.slice(0, 6) + '...' + activeAddress.slice(-4) : 'Wallet not connected'}</div>
+              </div>
+              <button onClick={() => setPage('gifts')} className="mk-press px-3 py-2 rounded-[12px] bg-[#121820] text-left">
+                <div className="text-[11px] text-[#8794a8] font-bold">Inventory</div>
+                <div className="text-[16px] font-extrabold">{cart.length} 🎁</div>
+              </button>
+            </div>
+            <div className="grid grid-cols-3 border-t border-[#1e293b] px-3.5 py-3 text-[12px]">
+              <div><div className="font-extrabold text-[14px]">0 <span className="text-[#8794a8]">TON</span></div><div className="text-[#8794a8] font-medium">Inventory Cost</div></div>
+              <div><div className="font-extrabold text-[14px]">0/0</div><div className="text-[#8794a8] font-medium">Bought/Sold</div></div>
+              <div><div className="font-extrabold text-[14px]">0 <span className="text-[#8794a8]">TON</span></div><div className="text-[#8794a8] font-medium">Total Volume</div></div>
+            </div>
+          </div>
+          {activeAddress ? (
+            <button onClick={handleDisconnect} className="mk-press w-full h-11 rounded-[12px] bg-red-500/10 border border-red-500/30 text-red-400 text-[13px] font-bold">Disconnect Wallet</button>
+          ) : (
+            <button onClick={handleWalletClick} className="mk-press w-full h-11 rounded-[12px] bg-[#2481cc] text-[14px] font-bold">Connect Wallet</button>
+          )}
+        </div>
+      )}
+
+      {/* My Gifts page */}
+      {page === 'gifts' && (
+        <div className="mk-up px-3.5 pt-5">
+          <h1 className="text-[22px] font-extrabold tracking-tight text-center">My Gifts</h1>
+          {cart.length === 0 ? (
+            <div className="mt-10 text-center">
+              <div className="text-[44px]">🎁</div>
+              <div className="mt-2 text-[15px] font-bold">No gifts yet</div>
+              <div className="mt-1 text-[13px] text-[#8794a8]">Gifts you buy will show up here.</div>
+              <button onClick={() => setPage('market')} className="mk-press mt-5 h-10 px-5 rounded-full bg-[#2481cc] text-[13px] font-bold">Go to Market</button>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-2">
+              {cart.map(c => (
+                <div key={c.id} className="flex items-center gap-3 p-3 rounded-[12px] bg-[#1a2230] border border-[#1e293b]">
+                  {c.image && <img src={c.image} alt="" className="w-10 h-10 rounded-[10px] object-cover" />}
+                  <div className="flex-1 min-w-0 text-[14px] font-bold truncate">{c.name}</div>
+                  <div className="text-[13px] font-extrabold">{c.priceTon} TON</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Event page */}
+      {page === 'event' && (
+        <div className="mk-up px-3.5 pt-5 text-center">
+          <h1 className="text-[22px] font-extrabold tracking-tight">Events</h1>
+          <div className="mt-10 text-[44px]">🏆</div>
+          <div className="mt-2 text-[15px] font-bold">No active events</div>
+          <div className="mt-1 text-[13px] text-[#8794a8]">New events and rewards will appear here.</div>
+        </div>
+      )}
+
+      {/* Games page */}
+      {page === 'games' && (
+        <div className="mk-up px-3.5 pt-5 text-center">
+          <h1 className="text-[22px] font-extrabold tracking-tight">Games</h1>
+          <div className="mt-10 text-[44px]">🎮</div>
+          <div className="mt-2 text-[15px] font-bold">No games yet</div>
+          <div className="mt-1 text-[13px] text-[#8794a8]">Play games and win gifts here soon.</div>
+        </div>
+      )}
+
+      {/* Bottom Navigation */}
+      <div className="fixed left-0 right-0 bottom-0 z-40 px-3 flex items-center gap-2.5" style={{ paddingBottom: `max(calc(env(safe-area-inset-bottom) + 24px), ${safeBottom + 24}px)` }}>
+        <button onClick={() => { setPage('games'); window.scrollTo(0, 0); }} className={`mk-press w-[66px] h-[66px] shrink-0 rounded-full bg-[#1c1f24] border border-white/[0.06] flex flex-col items-center justify-center gap-0.5 shadow-xl shadow-black/40 outline-none ${page === 'games' ? 'text-white' : 'text-[#8a8f98]'}`}>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path fillRule="evenodd" d="M7 6h10a5 5 0 0 1 5 5v2a4.5 4.5 0 0 1-8 2.8h-4A4.5 4.5 0 0 1 2 13v-2a5 5 0 0 1 5-5zM6.5 8.8h1.8v1.6h1.6v1.8H8.3v1.6H6.5v-1.6H4.9v-1.8h1.6zM14.6 10.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0zM16.8 12.9a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0z" /></svg>
+          <span className="text-[11px] font-bold">Games</span>
+        </button>
+        <div className="flex-1 h-[66px] rounded-full bg-[#1c1f24] border border-white/[0.06] flex items-center justify-around shadow-xl shadow-black/40">
+          {([
+            ['market', 'Market', <path key="m" fillRule="evenodd" d="M6 21V9a6 6 0 0 1 12 0v12h-4.3v-3.6a1.7 1.7 0 0 0-3.4 0V21zM10.4 8.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0z" />],
+            ['gifts', 'My Gifts', <path key="g" d="M3 8.2h8.1V12H3zM12.9 8.2H21V12h-8.1zM4 13.4h7.1V21H5a1 1 0 0 1-1-1zM12.9 13.4H20V20a1 1 0 0 1-1 1h-6.1zM11 7.4C9.3 3.8 5.4 4.2 5.8 6.3c.3 1.2 2.2 1.3 5.2 1.3zM13 7.4c1.7-3.6 5.6-3.2 5.2-1.1-.3 1.2-2.2 1.3-5.2 1.3z" />],
+            ['event', 'Event', <path key="e" fillRule="evenodd" d="M7 3h10v1.8h3.2V7a4 4 0 0 1-3.7 4A5 5 0 0 1 13 13.8V17h3.2v4H7.8v-4H11v-3.2A5 5 0 0 1 7.5 11 4 4 0 0 1 3.8 7V4.8H7zM5.6 6.6V7a2.2 2.2 0 0 0 1.4 2V6.6zM18.4 6.6H17V9a2.2 2.2 0 0 0 1.4-2z" />]
+          ] as [typeof page, string, any][]).map(([id, label, icon]) => (
+            <button key={id} onClick={() => { setPage(id); window.scrollTo(0, 0); }} className={`mk-press flex flex-col items-center gap-0.5 px-2.5 bg-transparent border-0 outline-none ${page === id ? 'text-white' : 'text-[#8a8f98]'}`}>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">{icon}</svg>
+              <span className="text-[11px] font-bold">{label}</span>
+            </button>
+          ))}
+        </div>
+        <button onClick={() => { setPage('profile'); window.scrollTo(0, 0); }} aria-label="Profile" className="mk-press w-[66px] h-[66px] shrink-0 rounded-full bg-[#1c1f24] border border-white/[0.06] flex items-center justify-center shadow-xl shadow-black/40 outline-none">
+          {tgUser?.photo_url ? (
+            <img src={tgUser.photo_url} alt="" className={`w-[52px] h-[52px] rounded-full object-cover border-2 ${page === 'profile' ? 'border-[#2481cc]' : 'border-[#2481cc]/60'}`} />
+          ) : (
+            <div className={`w-[52px] h-[52px] rounded-full bg-[#2481cc] flex items-center justify-center text-[20px] font-extrabold border-2 ${page === 'profile' ? 'border-white' : 'border-transparent'}`}>{(tgUser?.first_name || 'U').charAt(0)}</div>
+          )}
+        </button>
+      </div>
 
       {/* Cart Sheet */}
       {showCart && (
