@@ -792,8 +792,12 @@ function MarketplaceContent() {
   return (
     <div 
       dir="ltr"
-      className="min-h-screen flex flex-col bg-[#121820] text-white antialiased select-none pb-40 outline-none"
+      id="mk-scroll"
+      className="fixed inset-0 overflow-y-auto overflow-x-hidden flex flex-col bg-[#121820] text-white antialiased select-none outline-none"
       style={{
+        overscrollBehavior: 'none',
+        WebkitOverflowScrolling: 'touch' as any,
+        paddingBottom: `calc(env(safe-area-inset-bottom) + ${safeBottom}px + 120px)`,
         fontFamily: "'Inter', sans-serif",
         ['--bg' as any]: '#121820',
         ['--surface' as any]: '#1a2230',
@@ -805,9 +809,8 @@ function MarketplaceContent() {
       }}
     >
       <style>{`
-        html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; height: 100%; }
-        html { overflow: hidden; }
-        body { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+        html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; height: 100%; overflow: hidden; margin: 0; }
+        #mk-scroll > * { flex-shrink: 0; }
         button { touch-action: manipulation; }
         @keyframes mkFade { from { opacity: 0 } to { opacity: 1 } }
         @keyframes mkFadeOut { from { opacity: 1 } to { opacity: 0 } }
@@ -1195,13 +1198,13 @@ function MarketplaceContent() {
             ['gifts', 'My Gifts', <path key="g" d="M3 8.2h8.1V12H3zM12.9 8.2H21V12h-8.1zM4 13.4h7.1V21H5a1 1 0 0 1-1-1zM12.9 13.4H20V20a1 1 0 0 1-1 1h-6.1zM11 7.4C9.3 3.8 5.4 4.2 5.8 6.3c.3 1.2 2.2 1.3 5.2 1.3zM13 7.4c1.7-3.6 5.6-3.2 5.2-1.1-.3 1.2-2.2 1.3-5.2 1.3z" />],
             ['event', 'Event', <path key="e" fillRule="evenodd" d="M7 3h10v1.8h3.2V7a4 4 0 0 1-3.7 4A5 5 0 0 1 13 13.8V17h3.2v4H7.8v-4H11v-3.2A5 5 0 0 1 7.5 11 4 4 0 0 1 3.8 7V4.8H7zM5.6 6.6V7a2.2 2.2 0 0 0 1.4 2V6.6zM18.4 6.6H17V9a2.2 2.2 0 0 0 1.4-2z" />]
           ] as [typeof page, string, any][]).map(([id, label, icon]) => (
-            <button key={id} onClick={() => { setPage(id); document.body.scrollTo(0, 0); }} className={`mk-press flex flex-col items-center gap-0.5 px-1.5 bg-transparent border-0 outline-none ${page === id ? 'text-white' : 'text-[#8a8f98]'}`}>
+            <button key={id} onClick={() => { setPage(id); document.getElementById('mk-scroll')?.scrollTo(0, 0); }} className={`mk-press flex flex-col items-center gap-0.5 px-1.5 bg-transparent border-0 outline-none ${page === id ? 'text-white' : 'text-[#8a8f98]'}`}>
               <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">{icon}</svg>
               <span className="text-[11px] font-bold">{label}</span>
             </button>
           ))}
         </div>
-        <button onClick={() => { setPage('profile'); document.body.scrollTo(0, 0); }} aria-label="Profile" className="mk-press w-[66px] h-[66px] shrink-0 rounded-full bg-[#1c1f24] border-[1.5px] border-white/25 flex items-center justify-center shadow-xl shadow-black/40 outline-none">
+        <button onClick={() => { setPage('profile'); document.getElementById('mk-scroll')?.scrollTo(0, 0); }} aria-label="Profile" className="mk-press w-[66px] h-[66px] shrink-0 rounded-full bg-[#1c1f24] border-[1.5px] border-white/25 flex items-center justify-center shadow-xl shadow-black/40 outline-none">
           {tgUser?.photo_url ? (
             <img src={tgUser.photo_url} alt="" className={`w-[52px] h-[52px] rounded-full object-cover border-2 ${page === 'profile' ? 'border-[#2481cc]' : 'border-[#2481cc]/60'}`} />
           ) : (
