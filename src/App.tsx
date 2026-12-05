@@ -645,8 +645,11 @@ function MarketplaceContent() {
   }, []);
 
   // ---- Stop the pull/stretch at the top and bottom of any scroll area ----
+  // Android: block the very first move toward an edge (before the browser starts scrolling),
+  // so the WebView never gets a chance to stretch. iOS: keep scrollers 1px away from the edge.
   useEffect(() => {
-    let startY = 0, startX = 0;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || ((window as any).Telegram?.WebApp?.platform === 'ios');
+    let lastY = 0, startX = 0, startY = 0, locked: 'none' | 'x' | 'y' = 'none';
     const scrollableParent = (el: Element | null): HTMLElement | null => {
       while (el && el !== document.documentElement) {
         const h = el as HTMLElement;
@@ -657,26 +660,31 @@ function MarketplaceContent() {
       return null;
     };
     const onStart = (e: TouchEvent) => {
-      startY = e.touches[0].clientY; startX = e.touches[0].clientX;
-      const sc = scrollableParent(e.target as Element);
-      if (sc) {
-        const max = sc.scrollHeight - sc.clientHeight;
-        if (sc.scrollTop <= 0) sc.scrollTop = 1;
-        else if (sc.scrollTop >= max) sc.scrollTop = max - 1;
+      if (e.touches.length !== 1) return;
+      lastY = startY = e.touches[0].clientY; startX = e.touches[0].clientX; locked = 'none';
+      if (isIOS) {
+        const sc = scrollableParent(e.target as Element);
+        if (sc) {
+          const max = sc.scrollHeight - sc.clientHeight;
+          if (sc.scrollTop <= 0) sc.scrollTop = 1;
+          else if (sc.scrollTop >= max) sc.scrollTop = max - 1;
+        }
       }
     };
     const onMove = (e: TouchEvent) => {
-      if (e.touches.length > 1) return;
-      const dy = e.touches[0].clientY - startY;
-      const dx = e.touches[0].clientX - startX;
-      if (Math.abs(dx) > Math.abs(dy)) return;
+      if (e.touches.length !== 1) return;
+      const y = e.touches[0].clientY, x = e.touches[0].clientX;
+      if (locked === 'none') locked = Math.abs(x - startX) > Math.abs(y - startY) ? 'x' : 'y';
+      const dy = y - lastY;
+      lastY = y;
+      if (locked === 'x' || dy === 0) return;
       const sc = scrollableParent(e.target as Element);
       if (!sc) { if (e.cancelable) e.preventDefault(); return; }
-      const atTop = sc.scrollTop <= 1;
-      const atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2;
+      const atTop = sc.scrollTop <= 0;
+      const atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
       if ((atTop && dy > 0) || (atBottom && dy < 0)) { if (e.cancelable) e.preventDefault(); }
     };
-    document.addEventListener('touchstart', onStart, { passive: false });
+    document.addEventListener('touchstart', onStart, { passive: true });
     document.addEventListener('touchmove', onMove, { passive: false });
     return () => { document.removeEventListener('touchstart', onStart); document.removeEventListener('touchmove', onMove); };
   }, []);
