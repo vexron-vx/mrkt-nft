@@ -1,83 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  TonConnectUIProvider, 
-  useTonConnectUI, 
-  useTonAddress, 
-  useTonWallet 
-} from '@tonconnect/ui-react';
-
-// Exact Fragment / Telegram TON Diamond Icon
-// Official Fragment TON Crystal SVG icon extracted directly from fragment.com auction.css
-// 🔴 آدرس کیف پول شما برای دریافت تمام پرداخت‌های TON:
-const OWNER_RECIPIENT_WALLET = "UQARMCIP6TFCZ7sm7gzlKRHs9_jFiYwGr4XN-r6griS7VyES";
-
-// ---- Order system: order code in the TON comment + report to /api/order (bot notifies the owner) ----
-function makeOrderCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let out = '';
-  const rnd = new Uint8Array(6);
-  crypto.getRandomValues(rnd);
-  rnd.forEach(n => { out += chars[n % chars.length]; });
-  return 'MRKT-' + out;
-}
-function crc32c(bytes: number[]): number {
-  let c = 0xffffffff;
-  for (const b of bytes) { c ^= b; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0x82f63b78 : c >>> 1; }
-  return (c ^ 0xffffffff) >>> 0;
-}
-// Text comment as a TON cell (BOC, base64) without extra libraries
-function commentPayload(text: string): string {
-  const data = [0, 0, 0, 0, ...Array.from(new TextEncoder().encode(text))];
-  const cell = [0, data.length * 2, ...data];
-  const bytes = [0xb5, 0xee, 0x9c, 0x72, 0x41, 0x01, 0x01, 0x01, 0x00, cell.length, 0x00, ...cell];
-  const crc = crc32c(bytes);
-  bytes.push(crc & 255, (crc >>> 8) & 255, (crc >>> 16) & 255, (crc >>> 24) & 255);
-  let s = '';
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s);
-}
-// Ask the server every 6s (up to ~3 min) until it sees the payment on TON; then the bot messages you
-function reportOrder(order: { code: string; items: { name: string; priceTon: number }[]; totalTon: number; buyerWallet: string }) {
-  const initData = (window as any).Telegram?.WebApp?.initData || '';
-  let tries = 0;
-  const tick = async () => {
-    tries++;
-    try {
-      const r = await fetch('/api/order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...order, initData })
-      });
-      const j = await r.json().catch(() => ({}));
-      if (j.status === 'paid') return;
-    } catch (_) {}
-    if (tries < 30) setTimeout(tick, 6000);
-  };
-  setTimeout(tick, 8000);
-}
-
-function TonIcon({ size = 18, className = "" }: { size?: number; className?: string }) {
-  const width = Math.round(size * (14 / 17));
-  return (
-    <svg 
-      width={width} 
-      height={size} 
-      viewBox="0 0 14 17" 
-      fill="none" 
-      xmlns="http://www.w3.org/2000/svg"
-      className={"inline-block shrink-0 align-middle " + className}
-    >
-      <path 
-        d="M8.97 2.56C9.55 2.56 9.84 2.56 10.1 2.64 10.34 2.71 10.55 2.83 10.74 2.99 10.95 3.16 11.1 3.41 11.41 3.89L12.8 6.04C13 6.36 13.11 6.52 13.13 6.69 13.16 6.84 13.14 6.99 13.09 7.13 13.02 7.29 12.89 7.43 12.62 7.7L7.49 12.83C7.25 13.07 7.13 13.18 6.99 13.23 6.87 13.27 6.74 13.27 6.62 13.23 6.48 13.18 6.36 13.07 6.12 12.83L.99 7.7C.72 7.43.59 7.29.52 7.13.47 6.99.45 6.84.47 6.69.5 6.52.61 6.36.81 6.04L2.19 3.89C2.51 3.41 2.66 3.16 2.87 2.99 3.06 2.83 3.27 2.71 3.5 2.64 3.77 2.56 4.05 2.56 4.63 2.56H8.97Z" 
-        fill="#4CB2FF"
-      />
-      <path 
-        d="M8.56 4.25C8.49 4.06 8.22 4.06 8.15 4.25L7.67 5.57C7.64 5.65 7.57 5.71 7.49 5.74L6.18 6.23C5.99 6.3 5.99 6.57 6.18 6.64L7.49 7.13C7.57 7.16 7.64 7.22 7.67 7.3L8.15 8.62C8.22 8.81 8.49 8.81 8.56 8.62L9.05 7.3C9.08 7.22 9.14 7.16 9.22 7.13L10.54 6.64C10.73 6.57 10.73 6.3 10.54 6.23L9.22 5.74C9.14 5.71 9.08 5.65 9.05 5.57L8.56 4.25Z" 
-        fill="#ffffff"
-      />
-    </svg>
-  );
-}
 
 interface Item {
   id: string;
@@ -87,374 +8,6 @@ interface Item {
   priceTon: number;
   timeLeft: string;
   isUrgent?: boolean;
-  image?: string;
-  slug?: string;
-  attrs?: { model?: [string, string]; backdrop?: [string, string]; symbol?: [string, string]; issued?: string };
-}
-
-// Reliability: everything is served from our own site (public/), online sources are only a backup
-const giftImg = (slug: string) => `/gifts/${slug}.jpg`;
-const giftImgRemote = (slug: string) => `https://nft.fragment.com/gift/${slug}.medium.jpg`;
-function loadScriptWithFallback(urls: string[], timeoutMs = 6000): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const tryAt = (i: number) => {
-      if (i >= urls.length) return reject(new Error('script failed'));
-      const sc = document.createElement('script');
-      let done = false;
-      const fail = () => { if (done) return; done = true; sc.remove(); tryAt(i + 1); };
-      const timer = setTimeout(fail, timeoutMs);
-      sc.src = urls[i];
-      sc.async = true;
-      sc.onload = () => { if (done) return; done = true; clearTimeout(timer); resolve(); };
-      sc.onerror = () => { clearTimeout(timer); fail(); };
-      document.head.appendChild(sc);
-    };
-    tryAt(0);
-  });
-}
-async function fetchJsonWithFallback(urls: string[], timeoutMs = 8000): Promise<any> {
-  for (const u of urls) {
-    try {
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), timeoutMs);
-      const r = await fetch(u, { signal: ctrl.signal });
-      clearTimeout(t);
-      if (r.ok) return await r.json();
-    } catch (_) {}
-  }
-  throw new Error('json failed');
-}
-// If our local image is missing, switch to Fragment's copy, then to a neutral placeholder
-const imgFallback = (slug?: string) => (e: React.SyntheticEvent<HTMLImageElement>) => {
-  const el = e.currentTarget;
-  const step = el.dataset.fb || '0';
-  if (step === '0' && slug) { el.dataset.fb = '1'; el.src = giftImgRemote(slug); }
-  else if (step !== '2') { el.dataset.fb = '2'; el.style.visibility = 'hidden'; }
-};
-const GIFT_ATTRS: Record<string, Item['attrs']> = {
- "plushpepe-1821": {
-  "model": [
-   "Gummy Frog",
-   "3%"
-  ],
-  "backdrop": [
-   "Platinum",
-   "2%"
-  ],
-  "symbol": [
-   "Ring",
-   "0.4%"
-  ],
-  "issued": "2825 of 2861"
- },
- "plushpepe-1056": {
-  "model": [
-   "Christmas",
-   "2%"
-  ],
-  "backdrop": [
-   "Black",
-   "2%"
-  ],
-  "symbol": [
-   "Champagne",
-   "0.5%"
-  ],
-  "issued": "2825 of 2861"
- },
- "plushpepe-1515": {
-  "model": [
-   "Cozy Galaxy",
-   "1%"
-  ],
-  "backdrop": [
-   "Electric Purple",
-   "2%"
-  ],
-  "symbol": [
-   "Doberman",
-   "0.4%"
-  ],
-  "issued": "2825 of 2861"
- },
- "plushpepe-1163": {
-  "model": [
-   "Red Menace",
-   "3%"
-  ],
-  "backdrop": [
-   "Black",
-   "2%"
-  ],
-  "symbol": [
-   "Love Letter",
-   "0.3%"
-  ],
-  "issued": "2825 of 2861"
- },
- "durovscap-1": {
-  "model": [
-   "Shadow",
-   "2%"
-  ],
-  "backdrop": [
-   "Shamrock Green",
-   "2%"
-  ],
-  "symbol": [
-   "Ram of Amun",
-   "1%"
-  ],
-  "issued": "4710 of 4774"
- },
- "heroichelmet-680": {
-  "model": [
-   "Mercurial",
-   "2.5%"
-  ],
-  "backdrop": [
-   "Onyx Black",
-   "1.2%"
-  ],
-  "symbol": [
-   "Imperial Lion",
-   "0.2%"
-  ],
-  "issued": "3441 of 3794"
- },
- "astralshard-50": {
-  "model": [
-   "Ivy Vine",
-   "1.7%"
-  ],
-  "backdrop": [
-   "Copper",
-   "2%"
-  ],
-  "symbol": [
-   "Mafdet",
-   "1%"
-  ],
-  "issued": "5711 of 6196"
- },
- "preciouspeach-100": {
-  "model": [
-   "Cherry Secret",
-   "0.2%"
-  ],
-  "backdrop": [
-   "Mystic Pearl",
-   "2%"
-  ],
-  "symbol": [
-   "Carrot",
-   "0.6%"
-  ],
-  "issued": "3010 of 3160"
- },
- "swisswatch-400": {
-  "model": [
-   "Outer Space",
-   "2%"
-  ],
-  "backdrop": [
-   "Grape",
-   "1.5%"
-  ],
-  "symbol": [
-   "Wreath",
-   "0.8%"
-  ],
-  "issued": "26132 of 29323"
- },
- "signetring-200": {
-  "model": [
-   "Pristine",
-   "2%"
-  ],
-  "backdrop": [
-   "Cobalt Blue",
-   "2%"
-  ],
-  "symbol": [
-   "Inca Sun",
-   "1%"
-  ],
-  "issued": "17006 of 18499"
- },
- "kissedfrog-700": {
-  "model": [
-   "Bronze",
-   "2%"
-  ],
-  "backdrop": [
-   "Pine Green",
-   "2%"
-  ],
-  "symbol": [
-   "Heart",
-   "0.6%"
-  ],
-  "issued": "14094 of 14278"
- },
- "scaredcat-800": {
-  "model": [
-   "Puss in Boots",
-   "4%"
-  ],
-  "backdrop": [
-   "Sky Blue",
-   "1.5%"
-  ],
-  "symbol": [
-   "Love Lock",
-   "0.2%"
-  ],
-  "issued": "19289 of 19289"
- },
- "lolpop-79571": {
-  "model": [
-   "Tsunami",
-   "1.2%"
-  ],
-  "backdrop": [
-   "Black",
-   "1.5%"
-  ],
-  "symbol": [
-   "All-Seeing Eye",
-   "0.4%"
-  ],
-  "issued": "435481 of 468745"
- },
- "toybear-100": {
-  "model": [
-   "Blueprint",
-   "0.5%"
-  ],
-  "backdrop": [
-   "Strawberry",
-   "1.5%"
-  ],
-  "symbol": [
-   "Origami",
-   "0.5%"
-  ],
-  "issued": "56285 of 57724"
- },
- "berrybox-100": {
-  "model": [
-   "Eiffel 95",
-   "2%"
-  ],
-  "backdrop": [
-   "Pacific Cyan",
-   "2%"
-  ],
-  "symbol": [
-   "Moon",
-   "1.1%"
-  ],
-  "issued": "53739 of 66580"
- },
- "genielamp-100": {
-  "model": [
-   "White Sprite",
-   "3%"
-  ],
-  "backdrop": [
-   "Cyberpunk",
-   "1.5%"
-  ],
-  "symbol": [
-   "Scarab",
-   "1%"
-  ],
-  "issued": "6614 of 7666"
- },
- "vintagecigar-100": {
-  "model": [
-   "Blue Ghoul",
-   "3%"
-  ],
-  "backdrop": [
-   "Burgundy",
-   "1%"
-  ],
-  "symbol": [
-   "Sparks",
-   "0.8%"
-  ],
-  "issued": "26902 of 31024"
- },
- "jellybunny-100": {
-  "model": [
-   "Firefruit",
-   "0.5%"
-  ],
-  "backdrop": [
-   "Desert Sand",
-   "2%"
-  ],
-  "symbol": [
-   "Paw",
-   "0.4%"
-  ],
-  "issued": "109153 of 129350"
- }
-} as any;
-const gift = (id: string, name: string, slug: string, priceTon: number, badge?: string): Item => ({
-  id, name, subtext: '#' + slug.split('-').pop(), badge, priceTon, timeLeft: 'Instant Sale', image: giftImg(slug), slug, attrs: GIFT_ATTRS[slug]
-});
-
-// Animated gift (same Lottie animation Telegram / Fragment play), loaded lazily, static image until ready
-let lottieLoader: Promise<any> | null = null;
-function loadLottie(): Promise<any> {
-  if ((window as any).lottie) return Promise.resolve((window as any).lottie);
-  if (!lottieLoader) {
-    lottieLoader = loadScriptWithFallback([
-      '/lottie_light.min.js',
-      'https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js',
-      'https://unpkg.com/lottie-web@5.12.2/build/player/lottie_light.min.js'
-    ]).then(() => (window as any).lottie).catch((e) => { lottieLoader = null; throw e; });
-  }
-  return lottieLoader;
-}
-
-function GiftAnimation({ slug, image, name, size = 200 }: { slug: string; image?: string; name: string; size?: number }) {
-  const boxRef = React.useRef<HTMLDivElement>(null);
-  const animRef = React.useRef<any>(null);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    setReady(false);
-    Promise.all([
-      loadLottie(),
-      fetchJsonWithFallback([`/gifts/${slug}.json`, `https://nft.fragment.com/gift/${slug}.lottie.json`])
-    ]).then(([lottie, data]) => {
-      if (cancelled || !boxRef.current || !lottie) return;
-      animRef.current = lottie.loadAnimation({
-        container: boxRef.current,
-        renderer: 'svg',
-        loop: true,
-        autoplay: true,
-        animationData: data,
-        rendererSettings: { progressiveLoad: true, preserveAspectRatio: 'xMidYMid slice' }
-      });
-      animRef.current.addEventListener('DOMLoaded', () => !cancelled && setReady(true));
-    }).catch(() => {});
-    return () => { cancelled = true; animRef.current?.destroy(); animRef.current = null; };
-  }, [slug]);
-  return (
-    <div
-      className="relative mx-auto rounded-[14px] overflow-hidden bg-[#121820]"
-      style={{ width: size, height: size }}
-      onClick={() => { animRef.current?.goToAndPlay(0, true); }}
-    >
-      {image && <img src={image} alt={name} draggable={false} onError={imgFallback(slug)} className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${ready ? 'opacity-0' : 'opacity-100'}`} />}
-      <div ref={boxRef} className={`absolute inset-0 transition-opacity duration-300 ${ready ? 'opacity-100' : 'opacity-0'}`} />
-    </div>
-  );
 }
 
 const DATA: Record<string, { title: string; subtitle: string; notice: string; prefix: string; placeholder: string; items: Item[] }> = {
@@ -480,24 +33,10 @@ const DATA: Record<string, { title: string; subtitle: string; notice: string; pr
     prefix: '🎁',
     placeholder: 'Search gift name or ID...',
     items: [
-      gift('g1', 'Plush Pepe', 'plushpepe-1821', 88888),
-      gift('g2', 'Plush Pepe', 'plushpepe-1056', 50000),
-      gift('g3', 'Plush Pepe', 'plushpepe-1515', 48000),
-      gift('g4', 'Plush Pepe', 'plushpepe-1163', 42000),
-      gift('g5', "Durov's Cap", 'durovscap-1', 30000),
-      gift('g6', 'Heroic Helmet', 'heroichelmet-680', 20000),
-      gift('g7', 'Astral Shard', 'astralshard-50', 4200),
-      gift('g8', 'Precious Peach', 'preciouspeach-100', 2350),
-      gift('g9', 'Swiss Watch', 'swisswatch-400', 1890),
-      gift('g10', 'Signet Ring', 'signetring-200', 1530),
-      gift('g11', 'Genie Lamp', 'genielamp-100', 980),
-      gift('g12', 'Vintage Cigar', 'vintagecigar-100', 760),
-      gift('g13', 'Kissed Frog', 'kissedfrog-700', 540),
-      gift('g14', 'Scared Cat', 'scaredcat-800', 410),
-      gift('g15', 'Jelly Bunny', 'jellybunny-100', 397.8),
-      gift('g16', 'Toy Bear', 'toybear-100', 120),
-      gift('g17', 'Lol Pop', 'lolpop-79571', 66.3),
-      gift('g18', 'Berry Box', 'berrybox-100', 51)
+      { id: 'g1', name: 'Spicy Lollipop #412', subtext: 'NFT Collectible', badge: 'Limited', priceTon: 95, timeLeft: 'Instant Sale' },
+      { id: 'g2', name: 'Magic Potion #105', subtext: 'NFT Collectible', badge: 'Rare', priceTon: 120, timeLeft: '2 days left' },
+      { id: 'g3', name: 'Starry Crown #088', subtext: 'NFT Collectible', badge: 'Mythic', priceTon: 340, timeLeft: '14 hours left', isUrgent: true },
+      { id: 'g4', name: 'Golden Rose #777', subtext: 'NFT Collectible', badge: 'Legendary', priceTon: 890, timeLeft: '5 days left' }
     ]
   },
   stars: {
@@ -538,205 +77,25 @@ const DATA: Record<string, { title: string; subtitle: string; notice: string; pr
   }
 };
 
-function MarketplaceContent() {
+export default function App() {
   const [activeTab, setActiveTab] = useState<'numbers' | 'gifts' | 'stars' | 'premium' | 'escrow'>('numbers');
   const [search, setSearch] = useState('');
+  const [wallet, setWallet] = useState<string | null>(null);
   const [sortAsc, setSortAsc] = useState(true);
   const [filterAuction, setFilterAuction] = useState<'all' | 'auctions' | 'direct'>('all');
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [bidAmount, setBidAmount] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showSideMenu, setShowSideMenu] = useState(false);
-  const [menuClosing, setMenuClosing] = useState(false);
-  const [modalClosing, setModalClosing] = useState(false);
-  const [cart, setCart] = useState<Item[]>([]);
-  const [showCart, setShowCart] = useState(false);
-  const [cartClosing, setCartClosing] = useState(false);
-  const [cartBump, setCartBump] = useState(0);
-  const [page, setPage] = useState<'games' | 'market' | 'gifts' | 'event' | 'profile'>('market');
-  const [tgUser, setTgUser] = useState<any>(null);
-  const inCart = (id: string) => cart.some(c => c.id === id);
-  const toggleCart = (item: Item) => {
-    setCart(prev => prev.some(c => c.id === item.id) ? prev.filter(c => c.id !== item.id) : [...prev, item]);
-    setCartBump(b => b + 1);
-  };
-  const cartTotal = cart.reduce((sum, c) => sum + c.priceTon, 0);
-  const closeCart = () => {
-    setCartClosing(true);
-    setTimeout(() => { setShowCart(false); setCartClosing(false); }, 200);
-  };
-  const closeSideMenu = () => {
-    setMenuClosing(true);
-    setTimeout(() => { setShowSideMenu(false); setMenuClosing(false); }, 200);
-  };
-  const closeModal = () => {
-    setModalClosing(true);
-    setTimeout(() => { setSelectedItem(null); setModalClosing(false); }, 200);
-  };
-
-  // Real TON Connect hooks
-  const [tonConnectUI] = useTonConnectUI();
-  const userFriendlyAddress = useTonAddress();
-  const rawWallet = useTonWallet();
-
-  // Reactive state so wallet changes instantly update without page refresh
-  const [activeAddress, setActiveAddress] = useState<string>(userFriendlyAddress || '');
-
-  useEffect(() => {
-    const syncWallet = () => {
-      const addr = userFriendlyAddress || (tonConnectUI.account ? tonConnectUI.account.address : '');
-      const isConnected = !!(tonConnectUI.connected || rawWallet || tonConnectUI.account);
-      setActiveAddress(isConnected ? addr : '');
-    };
-
-    syncWallet();
-
-    const unsubscribe = tonConnectUI.onStatusChange((wallet) => {
-      if (wallet && wallet.account) {
-        setActiveAddress(userFriendlyAddress || wallet.account.address);
-      } else {
-        setActiveAddress('');
-      }
-    });
-
-    const handleFocus = () => {
-      syncWallet();
-    };
-
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleFocus);
-
-    return () => {
-      unsubscribe();
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleFocus);
-    };
-  }, [tonConnectUI, userFriendlyAddress, rawWallet]);
-
-  // ---- Splash: wait for Telegram + fonts + first images (min 0.8s, max 5s) ----
-  const [booting, setBooting] = useState(true);
-  const [splashOut, setSplashOut] = useState(false);
-  useEffect(() => {
-    let done = false;
-    const finish = () => { if (done) return; done = true; setSplashOut(true); setTimeout(() => setBooting(false), 350); };
-    const minWait = new Promise(r => setTimeout(r, 800));
-    const fonts = (document as any).fonts?.ready ?? Promise.resolve();
-    const imgs = new Promise<void>(resolve => {
-      setTimeout(() => {
-        const list = Array.from(document.querySelectorAll('#mk-scroll img')).slice(0, 12) as HTMLImageElement[];
-        const pending = list.filter(i => !i.complete);
-        if (!pending.length) return resolve();
-        let left = pending.length;
-        pending.forEach(i => { const f = () => { if (--left <= 0) resolve(); }; i.addEventListener('load', f, { once: true }); i.addEventListener('error', f, { once: true }); });
-      }, 150);
-    });
-    Promise.all([minWait, fonts, imgs]).then(finish);
-    const cap = setTimeout(finish, 5000);
-    return () => clearTimeout(cap);
-  }, []);
-
-  // ---- Stop the pull/stretch at the top and bottom of any scroll area ----
-  useEffect(() => {
-    let startY = 0, startX = 0;
-    const scrollableParent = (el: Element | null): HTMLElement | null => {
-      while (el && el !== document.documentElement) {
-        const h = el as HTMLElement;
-        const oy = getComputedStyle(h).overflowY;
-        if ((oy === 'auto' || oy === 'scroll') && h.scrollHeight > h.clientHeight + 1) return h;
-        el = h.parentElement;
-      }
-      return null;
-    };
-    const onStart = (e: TouchEvent) => { startY = e.touches[0].clientY; startX = e.touches[0].clientX; };
-    const onMove = (e: TouchEvent) => {
-      if (e.touches.length > 1) return;
-      const dy = e.touches[0].clientY - startY;
-      const dx = e.touches[0].clientX - startX;
-      if (Math.abs(dx) > Math.abs(dy)) return;
-      const sc = scrollableParent(e.target as Element);
-      if (!sc) { if (e.cancelable) e.preventDefault(); return; }
-      const atTop = sc.scrollTop <= 0;
-      const atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
-      if ((atTop && dy > 0) || (atBottom && dy < 0)) { if (e.cancelable) e.preventDefault(); }
-    };
-    document.addEventListener('touchstart', onStart, { passive: true });
-    document.addEventListener('touchmove', onMove, { passive: false });
-    return () => { document.removeEventListener('touchstart', onStart); document.removeEventListener('touchmove', onMove); };
-  }, []);
-
-  const [safeTop, setSafeTop] = useState(0);
-  const [safeBottom, setSafeBottom] = useState(0);
-
-  const [tgReady, setTgReady] = useState(typeof window !== 'undefined' && !!(window as any).Telegram?.WebApp);
-
-  useEffect(() => {
-    if (tgReady || typeof document === 'undefined') return;
-    loadScriptWithFallback(['/telegram-web-app.js', 'https://telegram.org/js/telegram-web-app.js'], 4000)
-      .then(() => setTgReady(true))
-      .catch(() => {});
-  }, [tgReady]);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && (window as any).Telegram?.WebApp) {
       const tg = (window as any).Telegram.WebApp;
       tg.ready();
-      setTgUser(tg.initDataUnsafe?.user || null);
       tg.expand();
-      try { if (["android","ios"].includes(tg.platform) && tg.isVersionAtLeast?.("8.0") && !tg.isFullscreen) tg.requestFullscreen(); } catch (_) {}
-      // Like Telegram's own Market: pulling down won't close the Mini App
-      try { tg.disableVerticalSwipes?.(); } catch (_) {}
-      tg.isVerticalSwipesEnabled = false;
       tg.headerColor = '#121820';
       tg.backgroundColor = '#121820';
-
-      // Full screen mode: keep the header below Telegram's Close / menu buttons
-      const updateSafeTop = () => {
-        const sys = tg.safeAreaInset?.top || 0;
-        const content = tg.contentSafeAreaInset?.top || 0;
-        let top = sys + content;
-        // Older Telegram versions: full screen but no inset reported
-        if (tg.isFullscreen && top < 60) top = 92;
-        setSafeTop(top);
-        // Bottom: keep the nav bar above Android's buttons (Back / Home / Recent)
-        let bottom = (tg.safeAreaInset?.bottom || 0) + (tg.contentSafeAreaInset?.bottom || 0);
-        if (tg.isFullscreen && tg.platform === 'android' && bottom < 40) bottom = 48;
-        setSafeBottom(bottom);
-      };
-      updateSafeTop();
-      setTimeout(updateSafeTop, 300);
-      setTimeout(updateSafeTop, 1000);
-      tg.onEvent?.('safeAreaChanged', updateSafeTop);
-      tg.onEvent?.('contentSafeAreaChanged', updateSafeTop);
-      tg.onEvent?.('fullscreenChanged', updateSafeTop);
-      tg.onEvent?.('viewportChanged', updateSafeTop);
-      return () => {
-        tg.offEvent?.('safeAreaChanged', updateSafeTop);
-        tg.offEvent?.('contentSafeAreaChanged', updateSafeTop);
-        tg.offEvent?.('fullscreenChanged', updateSafeTop);
-        tg.offEvent?.('viewportChanged', updateSafeTop);
-      };
     }
-  }, [tgReady]);
-
-  const handleWalletClick = async () => {
-    try {
-      if (tonConnectUI.connected && !activeAddress) {
-        await tonConnectUI.disconnect();
-      }
-    } catch (_) {}
-    tonConnectUI.openModal();
-  };
-
-  const handleDisconnect = async () => {
-    try {
-      await tonConnectUI.disconnect();
-    } catch (e) {
-      console.log('Disconnect error:', e);
-    }
-    setActiveAddress('');
-    setShowSideMenu(false);
-  };
+  }, []);
 
   const currentCategory = DATA[activeTab] || DATA.numbers;
 
@@ -751,104 +110,11 @@ function MarketplaceContent() {
     items = [...items].sort((a, b) => b.priceTon - a.priceTon);
   }
 
-  // Handle real bid or buy transaction via TON Connect
-  const handlePlaceBid = async () => {
-    // If wallet not connected yet, open TonConnect modal
-    const targetAddress = activeAddress || userFriendlyAddress || (rawWallet?.account ? rawWallet.account.address : '');
-    if (!targetAddress) {
-      tonConnectUI.openModal();
-      return;
-    }
-
-    if (!selectedItem) return;
-
-    const offerVal = selectedItem.slug ? selectedItem.priceTon : (parseFloat(bidAmount) || selectedItem.priceTon);
-    if (offerVal <= 0) return;
-
-    try {
-      setIsSubmitting(true);
-      const nanoTons = (BigInt(Math.round(offerVal * 1e9))).toString();
-      const orderCode = makeOrderCode();
-
-      const transactionPayload: any = {
-        validUntil: Math.floor(Date.now() / 1000) + 600,
-        network: '-239',
-        messages: [
-          {
-            address: OWNER_RECIPIENT_WALLET,
-            amount: nanoTons,
-            payload: commentPayload(orderCode),
-          },
-        ],
-      };
-
-      await tonConnectUI.sendTransaction(transactionPayload, {
-        returnStrategy: 'none'
-      } as any);
-      reportOrder({
-        code: orderCode,
-        items: [{ name: `${selectedItem.name}${selectedItem.subtext && selectedItem.slug ? ' ' + selectedItem.subtext : ''}`, priceTon: offerVal }],
-        totalTon: offerVal,
-        buyerWallet: targetAddress
-      });
-      setSelectedItem(null);
-      setBidAmount('');
-    } catch (err: any) {
-      console.log('Transaction error or cancelled:', err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  // Pay for every gift in the cart with one TON transaction
-  const handleCartCheckout = async () => {
-    const targetAddress = activeAddress || userFriendlyAddress || (rawWallet?.account ? rawWallet.account.address : '');
-    if (!targetAddress) {
-      tonConnectUI.openModal();
-      return;
-    }
-    if (cart.length === 0 || cartTotal <= 0) return;
-    try {
-      setIsSubmitting(true);
-      const nanoTons = (BigInt(Math.round(cartTotal * 1e9))).toString();
-      const orderCode = makeOrderCode();
-      await tonConnectUI.sendTransaction({
-        validUntil: Math.floor(Date.now() / 1000) + 600,
-        network: '-239',
-        messages: [{ address: OWNER_RECIPIENT_WALLET, amount: nanoTons, payload: commentPayload(orderCode) }],
-      } as any, { returnStrategy: 'none' } as any);
-      reportOrder({
-        code: orderCode,
-        items: cart.map((c: any) => ({ name: `${c.name}${c.subtext ? ' ' + c.subtext : ''}`, priceTon: c.priceTon })),
-        totalTon: cartTotal,
-        buyerWallet: targetAddress
-      });
-      setCart([]);
-      closeCart();
-    } catch (err: any) {
-      console.log('Cart transaction error or cancelled:', err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const CartIcon = ({ size = 18 }: { size?: number }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
-      <path d="M3 4h2l2.4 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"></path>
-      <circle cx="9.5" cy="19.5" r="1.4"></circle>
-      <circle cx="17" cy="19.5" r="1.4"></circle>
-    </svg>
-  );
-
   return (
     <div 
       dir="ltr"
-      id="mk-scroll"
-      className="fixed inset-0 overflow-y-auto overflow-x-hidden flex flex-col bg-[#121820] text-white antialiased select-none outline-none"
+      className="min-h-screen flex flex-col bg-[#121820] text-white antialiased select-none pb-12 outline-none"
       style={{
-        overscrollBehavior: 'none',
-        WebkitOverflowScrolling: 'touch' as any,
-        paddingBottom: `calc(env(safe-area-inset-bottom) + ${safeBottom}px + 120px)`,
         fontFamily: "'Inter', sans-serif",
         ['--bg' as any]: '#121820',
         ['--surface' as any]: '#1a2230',
@@ -859,38 +125,8 @@ function MarketplaceContent() {
         ['--r' as any]: '14px'
       }}
     >
-      <style>{`
-        html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; height: 100%; overflow: hidden; margin: 0; }
-        #mk-scroll > * { flex-shrink: 0; }
-        button { touch-action: manipulation; }
-        @keyframes mkFade { from { opacity: 0 } to { opacity: 1 } }
-        @keyframes mkFadeOut { from { opacity: 1 } to { opacity: 0 } }
-        @keyframes mkSlideIn { from { transform: translate3d(100%,0,0) } to { transform: translate3d(0,0,0) } }
-        @keyframes mkSlideOut { from { transform: translate3d(0,0,0) } to { transform: translate3d(100%,0,0) } }
-        @keyframes mkSheetIn { from { transform: translate3d(0,100%,0) } to { transform: translate3d(0,0,0) } }
-        @keyframes mkSheetOut { from { transform: translate3d(0,0,0) } to { transform: translate3d(0,100%,0) } }
-        @keyframes mkPop { from { opacity: 0; transform: translate3d(0,-6px,0) scale(.96) } to { opacity: 1; transform: none } }
-        @keyframes mkUp { from { opacity: 0; transform: translate3d(0,8px,0) } to { opacity: 1; transform: none } }
-        @keyframes mkBar { from { transform: scaleX(0) } to { transform: scaleX(1) } }
-        .mk-fade { animation: mkFade .2s ease-out both; }
-        .mk-fade-out { animation: mkFadeOut .2s ease-in both; }
-        .mk-slide-in { animation: mkSlideIn .28s cubic-bezier(.22,1,.36,1) both; will-change: transform; }
-        .mk-slide-out { animation: mkSlideOut .2s ease-in both; will-change: transform; }
-        .mk-sheet-in { animation: mkSheetIn .3s cubic-bezier(.22,1,.36,1) both; will-change: transform; }
-        .mk-sheet-out { animation: mkSheetOut .2s ease-in both; will-change: transform; }
-        .mk-pop { animation: mkPop .18s cubic-bezier(.22,1,.36,1) both; transform-origin: top left; }
-        .mk-pop-c { animation: mkPop .22s cubic-bezier(.22,1,.36,1) both; transform-origin: center; will-change: transform, opacity; }
-        .mk-up { animation: mkUp .32s cubic-bezier(.22,1,.36,1) both; }
-        .mk-bar { animation: mkBar .25s cubic-bezier(.22,1,.36,1) both; transform-origin: center; }
-        .mk-press { transition: transform .12s ease, background-color .15s ease; }
-        .mk-press:active { transform: scale(.97); }
-        @media (prefers-reduced-motion: reduce) {
-          .mk-fade,.mk-fade-out,.mk-slide-in,.mk-slide-out,.mk-sheet-in,.mk-sheet-out,.mk-pop,.mk-pop-c,.mk-up,.mk-bar { animation-duration: 1ms !important; }
-        }
-      `}</style>
-
       {/* Header */}
-      <div data-kit-shell-part="header" className="sticky top-0 z-30 bg-[#121820] border-b border-[#1e293b] outline-none" style={{ paddingTop: Math.max(safeTop, 64) }}>
+      <div data-kit-shell-part="header" className="sticky top-0 z-30 bg-[#121820] border-b border-[#1e293b] outline-none">
         <div className="flex items-center justify-between px-3.5 h-14">
           <div data-kit-slot="brand" className="flex items-center gap-2">
             <svg width="24" height="24" viewBox="0 0 24 24" className="shrink-0">
@@ -900,47 +136,16 @@ function MarketplaceContent() {
             <span className="font-extrabold tracking-tight text-[18px]">MRKT NFT</span>
           </div>
 
-          <div className="flex items-center gap-2">
-          {/* Cart */}
-          <button
-            onClick={() => setShowCart(true)}
-            className="relative w-9 h-9 rounded-[10px] bg-[#1a2230] border border-[#1e293b] hover:bg-[#202b3d] text-white flex items-center justify-center transition-all active:scale-95 outline-none"
-            aria-label="Cart"
+          <button 
+            onClick={() => setWallet(wallet ? null : 'UQBx...9aF1')}
+            className="h-9 px-4 rounded-full bg-[#2481cc] hover:bg-[#1d6fa5] text-[13px] font-bold text-white transition-all active:scale-95 outline-none border-0"
           >
-            <CartIcon size={19} />
-            {cart.length > 0 && (
-              <span key={cartBump} className="mk-pop absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#2481cc] text-[10px] font-extrabold flex items-center justify-center border-2 border-[#121820]">
-                {cart.length}
-              </span>
-            )}
+            {wallet ? wallet : 'Connect Wallet'}
           </button>
-
-          {/* Wallet / Hamburger Menu */}
-          {activeAddress ? (
-            <button 
-              onClick={() => setShowSideMenu(true)}
-              className="w-9 h-9 rounded-[10px] bg-[#1a2230] border border-[#1e293b] hover:bg-[#202b3d] text-white flex items-center justify-center transition-all active:scale-95 outline-none"
-              aria-label="Menu"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                <line x1="4" y1="6" x2="20" y2="6"></line>
-                <line x1="4" y1="12" x2="20" y2="12"></line>
-                <line x1="4" y1="18" x2="20" y2="18"></line>
-              </svg>
-            </button>
-          ) : (
-            <button 
-              onClick={handleWalletClick}
-              className="h-9 px-4 rounded-full bg-[#2481cc] hover:bg-[#1d6fa5] text-[13px] font-bold text-white transition-all active:scale-95 outline-none border-0 flex items-center gap-1.5 shadow-md shadow-[#2481cc]/20"
-            >
-              Connect Wallet
-            </button>
-          )}
-          </div>
         </div>
 
         {/* Scrolling Tabs */}
-        {page === 'market' && <div className="flex gap-5 px-3.5 overflow-x-auto whitespace-nowrap outline-none border-0 select-none">
+        <div className="flex gap-5 px-3.5 overflow-x-auto whitespace-nowrap outline-none border-0 select-none">
           {[
             { id: 'numbers', label: 'Numbers' },
             { id: 'gifts', label: 'Gifts' },
@@ -960,14 +165,14 @@ function MarketplaceContent() {
             >
               <span>{tab.label}</span>
               {activeTab === tab.id && (
-                <span className="mk-bar absolute left-0 right-0 bottom-0 h-[3px] rounded-t bg-[#3eb8f5]"></span>
+                <span className="absolute left-0 right-0 bottom-0 h-[3px] rounded-t bg-[#3eb8f5]"></span>
               )}
             </button>
           ))}
-        </div>}
+        </div>
       </div>
 
-      {page === 'market' && <main key={activeTab} className="mk-up px-3.5 pt-5 pb-8">
+      <main className="px-3.5 pt-5 pb-8">
         <h1 data-kit-slot="title" className="text-[22px] leading-[28px] font-extrabold tracking-tight text-center" style={{ textWrap: 'balance' }}>
           {currentCategory.title}
         </h1>
@@ -1029,7 +234,7 @@ function MarketplaceContent() {
             </button>
 
             {showFilterMenu && (
-              <div className="mk-pop absolute left-0 top-11 z-20 w-36 bg-[#1a2230] border border-[#1e293b] rounded-xl overflow-hidden shadow-xl py-1 text-xs">
+              <div className="absolute left-0 top-11 z-20 w-36 bg-[#1a2230] border border-[#1e293b] rounded-xl overflow-hidden shadow-xl py-1 text-xs">
                 <button onClick={() => { setFilterAuction('all'); setShowFilterMenu(false); }} className="w-full text-left px-3 py-2 text-white font-medium hover:bg-[#2481cc]/20">All Listings</button>
                 <button onClick={() => { setFilterAuction('auctions'); setShowFilterMenu(false); }} className="w-full text-left px-3 py-2 text-white font-medium hover:bg-[#2481cc]/20">Auctions Only</button>
                 <button onClick={() => { setFilterAuction('direct'); setShowFilterMenu(false); }} className="w-full text-left px-3 py-2 text-white font-medium hover:bg-[#2481cc]/20">Direct Sale</button>
@@ -1048,61 +253,7 @@ function MarketplaceContent() {
           </button>
         </div>
 
-        {activeTab === 'gifts' ? (
-          /* Fragment-style 3-column gift grid */
-          items.length === 0 ? (
-            <div className="mt-3 py-10 text-center text-[#8794a8] text-xs font-semibold rounded-[12px] bg-[#1a2230] border border-[#1e293b]">No matching gifts found.</div>
-          ) : (
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {items.map((item, index) => {
-                const added = inCart(item.id);
-                return (
-                  <div
-                    key={item.id}
-                    style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}
-                    className="mk-up rounded-[12px] bg-[#1a2230] border border-[#1e293b] overflow-hidden flex flex-col"
-                  >
-                    <button
-                      onClick={() => { setSelectedItem(item); setBidAmount(item.priceTon.toString()); }}
-                      className="mk-press relative block w-full aspect-square bg-[#121820] outline-none border-0 p-0"
-                    >
-                      <img src={item.image} alt={item.name} onError={imgFallback(item.slug)} loading="lazy" decoding="async" draggable={false} className="w-full h-full object-cover" />
-                      <span className="absolute left-1.5 bottom-1.5 px-1.5 py-[2px] rounded-md bg-black/45 text-[10px] font-bold text-white leading-none">
-                        {item.subtext}
-                      </span>
-                    </button>
-                    <div className="px-1.5 pt-1.5 pb-1.5">
-                      <div className="text-[11px] font-bold text-white truncate leading-tight px-0.5">{item.name}</div>
-                      <div className="mt-1.5 flex items-center gap-1">
-                        <button
-                          onClick={() => { setSelectedItem(item); setBidAmount(item.priceTon.toString()); }}
-                          className="mk-press flex-1 min-w-0 h-7 rounded-[8px] bg-[#2481cc] hover:bg-[#1d6fa5] flex items-center justify-center gap-1 outline-none border-0"
-                        >
-                          <TonIcon size={13} />
-                          <span className="text-[11.5px] font-extrabold text-white tracking-tight truncate">{item.priceTon.toLocaleString('en-US')}</span>
-                        </button>
-                        <button
-                          onClick={() => toggleCart(item)}
-                          aria-label={added ? 'Remove from cart' : 'Add to cart'}
-                          className={`mk-press w-7 h-7 shrink-0 rounded-[8px] flex items-center justify-center outline-none border transition-colors ${
-                            added ? 'bg-[#3eb8f5]/15 border-[#3eb8f5]/60 text-[#3eb8f5]' : 'bg-[#121820] border-[#1e293b] text-white hover:bg-[#202b3d]'
-                          }`}
-                        >
-                          {added ? (
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7"/></svg>
-                          ) : (
-                            <CartIcon size={14} />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )
-        ) : (
-        /* Compact Table With Right Arrow & Whiter Headers */
+        {/* Compact Table With Right Arrow & Whiter Headers */}
         <div className="mt-3 rounded-[12px] bg-[#1a2230] overflow-hidden border border-[#1e293b]">
           <div className="flex justify-between items-center px-3.5 py-2 text-[12px] font-bold text-white border-b border-[#1e293b]">
             <span>{activeTab === 'numbers' ? 'Collectible Number' : 'Item / Name'}</span>
@@ -1115,12 +266,8 @@ function MarketplaceContent() {
             items.map((item, index) => (
               <div 
                 key={item.id}
-                onClick={() => {
-                  setSelectedItem(item);
-                  setBidAmount(item.priceTon.toString());
-                }}
-                style={{ animationDelay: `${Math.min(index, 10) * 30}ms` }}
-                className={`mk-up mk-press flex items-center justify-between px-3.5 py-2.5 hover:bg-[#202b3d] active:bg-[#242f3d] cursor-pointer select-none ${
+                onClick={() => setSelectedItem(item)}
+                className={`flex items-center justify-between px-3.5 py-2.5 hover:bg-[#202b3d] active:bg-[#242f3d] transition-colors cursor-pointer select-none ${
                   index !== items.length - 1 ? 'border-b border-[#1e293b]' : ''
                 }`}
               >
@@ -1139,12 +286,12 @@ function MarketplaceContent() {
                   </span>
                 </div>
 
-                {/* Right Column: Exact Fragment TON Icon + Price & Remaining Time + Chevron */}
+                {/* Right Column: Price & Remaining Time + Chevron */}
                 <div className="flex items-center gap-2 shrink-0">
                   <div className="text-right flex flex-col items-end">
-                    <div className="text-[14px] font-extrabold text-white flex items-center justify-end gap-1.5 leading-tight">
-                      <TonIcon size={18} />
-                      <span className="tracking-tight">{item.priceTon.toLocaleString('en-US')}</span>
+                    <div className="text-[14px] font-extrabold text-white flex items-center justify-end gap-1 leading-tight">
+                      <span className="text-[12px]">💎</span>
+                      <span className="tracking-tight">{item.priceTon.toLocaleString('en-US')} TON</span>
                     </div>
                     <div className={`text-[11px] mt-0.5 leading-none ${item.isUrgent ? 'text-amber-400 font-bold' : 'text-[#8794a8] font-medium'}`}>
                       {item.timeLeft}
@@ -1158,328 +305,17 @@ function MarketplaceContent() {
             ))
           )}
         </div>
-        )}
 
-      </main>}
-
-      {/* Profile page */}
-      {page === 'profile' && (
-        <div className="mk-up px-3.5 pt-5 space-y-3.5">
-          <div className="rounded-[18px] bg-[#1a2230] border border-[#1e293b] overflow-hidden">
-            <div className="flex items-center gap-3 p-3.5">
-              {tgUser?.photo_url ? (
-                <img src={tgUser.photo_url} alt="" className="w-14 h-14 rounded-[14px] object-cover" />
-              ) : (
-                <div className="w-14 h-14 rounded-[14px] bg-[#2481cc] flex items-center justify-center text-[22px] font-extrabold">{(tgUser?.first_name || 'U').charAt(0)}</div>
-              )}
-              <div className="flex-1 min-w-0">
-                <div className="text-[18px] font-extrabold truncate">{tgUser?.username || tgUser?.first_name || 'Guest'}</div>
-                <div className="text-[12px] text-[#8794a8] font-medium truncate">{activeAddress ? activeAddress.slice(0, 6) + '...' + activeAddress.slice(-4) : 'Wallet not connected'}</div>
-              </div>
-              <button onClick={() => setPage('gifts')} className="mk-press px-3 py-2 rounded-[12px] bg-[#121820] text-left">
-                <div className="text-[11px] text-[#8794a8] font-bold">Inventory</div>
-                <div className="text-[16px] font-extrabold">{cart.length} 🎁</div>
-              </button>
-            </div>
-            <div className="grid grid-cols-3 border-t border-[#1e293b] px-3.5 py-3 text-[12px]">
-              <div><div className="font-extrabold text-[14px]">0 <span className="text-[#8794a8]">TON</span></div><div className="text-[#8794a8] font-medium">Inventory Cost</div></div>
-              <div><div className="font-extrabold text-[14px]">0/0</div><div className="text-[#8794a8] font-medium">Bought/Sold</div></div>
-              <div><div className="font-extrabold text-[14px]">0 <span className="text-[#8794a8]">TON</span></div><div className="text-[#8794a8] font-medium">Total Volume</div></div>
-            </div>
-          </div>
-          {activeAddress ? (
-            <button onClick={handleDisconnect} className="mk-press w-full h-11 rounded-[12px] bg-red-500/10 border border-red-500/30 text-red-400 text-[13px] font-bold">Disconnect Wallet</button>
-          ) : (
-            <button onClick={handleWalletClick} className="mk-press w-full h-11 rounded-[12px] bg-[#2481cc] text-[14px] font-bold">Connect Wallet</button>
-          )}
-        </div>
-      )}
-
-      {/* My Gifts page */}
-      {page === 'gifts' && (
-        <div className="mk-up px-3.5 pt-5">
-          <h1 className="text-[22px] font-extrabold tracking-tight text-center">My Gifts</h1>
-          {cart.length === 0 ? (
-            <div className="mt-10 text-center">
-              <div className="text-[44px]">🎁</div>
-              <div className="mt-2 text-[15px] font-bold">No gifts yet</div>
-              <div className="mt-1 text-[13px] text-[#8794a8]">Gifts you buy will show up here.</div>
-              <button onClick={() => setPage('market')} className="mk-press mt-5 h-10 px-5 rounded-full bg-[#2481cc] text-[13px] font-bold">Go to Market</button>
-            </div>
-          ) : (
-            <div className="mt-4 space-y-2">
-              {cart.map(c => (
-                <div key={c.id} className="flex items-center gap-3 p-3 rounded-[12px] bg-[#1a2230] border border-[#1e293b]">
-                  {c.image && <img src={c.image} alt="" className="w-10 h-10 rounded-[10px] object-cover" />}
-                  <div className="flex-1 min-w-0 text-[14px] font-bold truncate">{c.name}</div>
-                  <div className="text-[13px] font-extrabold">{c.priceTon} TON</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Event page */}
-      {page === 'event' && (
-        <div className="mk-up px-3.5 pt-5 text-center">
-          <h1 className="text-[22px] font-extrabold tracking-tight">Events</h1>
-          <div className="mt-10 text-[44px]">🏆</div>
-          <div className="mt-2 text-[15px] font-bold">No active events</div>
-          <div className="mt-1 text-[13px] text-[#8794a8]">New events and rewards will appear here.</div>
-        </div>
-      )}
-
-      {/* Games page */}
-      {page === 'games' && (
-        <div className="mk-up px-3.5 pt-5 text-center">
-          <h1 className="text-[22px] font-extrabold tracking-tight">Games</h1>
-          <div className="mt-10 text-[44px]">🎮</div>
-          <div className="mt-2 text-[15px] font-bold">No games yet</div>
-          <div className="mt-1 text-[13px] text-[#8794a8]">Play games and win gifts here soon.</div>
-        </div>
-      )}
-
-      {/* Splash / loading */}
-      {booting && (
-        <div className={`fixed inset-0 z-[100] bg-[#121820] flex flex-col items-center justify-center gap-5 transition-opacity duration-300 ${splashOut ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
-          <div className="flex items-center gap-2.5">
-            <svg width="40" height="40" viewBox="0 0 24 24">
-              <path d="M4 5h16L12 21z" fill="#2481cc"></path>
-              <path d="M12 5v16M4 5l8 7 8-7" stroke="#fff" strokeWidth="1.5" fill="none" opacity=".8"></path>
-            </svg>
-            <span className="font-extrabold tracking-tight text-[28px]">MRKT NFT</span>
-          </div>
-          <div className="w-9 h-9 rounded-full border-[3px] border-white/10 border-t-[#2481cc] animate-spin"></div>
-          <span className="text-[13px] font-semibold text-[#8794a8]">Loading…</span>
-        </div>
-      )}
-
-      {/* Bottom Navigation */}
-      <div className="fixed left-0 right-0 bottom-0 z-40 px-3 flex items-center gap-2.5" style={{ paddingBottom: `max(calc(env(safe-area-inset-bottom) + 10px), ${safeBottom + 10}px)` }}>
-        <div className="flex-1 h-[66px] rounded-full bg-[#1c1f24] border-[1.5px] border-white/25 flex items-center justify-around px-1 shadow-xl shadow-black/40">
-          {([
-            ['market', 'Market', <path key="m" fillRule="evenodd" d="M6 21V9a6 6 0 0 1 12 0v12h-4.3v-3.6a1.7 1.7 0 0 0-3.4 0V21zM10.4 8.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0z" />],
-            ['games', 'Games', <path key="gm" fillRule="evenodd" d="M7 6h10a5 5 0 0 1 5 5v2a4.5 4.5 0 0 1-8 2.8h-4A4.5 4.5 0 0 1 2 13v-2a5 5 0 0 1 5-5zM6.5 8.8h1.8v1.6h1.6v1.8H8.3v1.6H6.5v-1.6H4.9v-1.8h1.6zM14.6 10.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0zM16.8 12.9a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0z" />],
-            ['gifts', 'My Gifts', <path key="g" d="M3 8.2h8.1V12H3zM12.9 8.2H21V12h-8.1zM4 13.4h7.1V21H5a1 1 0 0 1-1-1zM12.9 13.4H20V20a1 1 0 0 1-1 1h-6.1zM11 7.4C9.3 3.8 5.4 4.2 5.8 6.3c.3 1.2 2.2 1.3 5.2 1.3zM13 7.4c1.7-3.6 5.6-3.2 5.2-1.1-.3 1.2-2.2 1.3-5.2 1.3z" />],
-            ['event', 'Event', <path key="e" fillRule="evenodd" d="M7 3h10v1.8h3.2V7a4 4 0 0 1-3.7 4A5 5 0 0 1 13 13.8V17h3.2v4H7.8v-4H11v-3.2A5 5 0 0 1 7.5 11 4 4 0 0 1 3.8 7V4.8H7zM5.6 6.6V7a2.2 2.2 0 0 0 1.4 2V6.6zM18.4 6.6H17V9a2.2 2.2 0 0 0 1.4-2z" />]
-          ] as [typeof page, string, any][]).map(([id, label, icon]) => (
-            <button key={id} onClick={() => { setPage(id); document.getElementById('mk-scroll')?.scrollTo(0, 0); }} className={`mk-press flex flex-col items-center gap-0.5 px-1.5 bg-transparent border-0 outline-none ${page === id ? 'text-white' : 'text-[#8a8f98]'}`}>
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">{icon}</svg>
-              <span className="text-[11px] font-bold">{label}</span>
-            </button>
-          ))}
-        </div>
-        <button onClick={() => { setPage('profile'); document.getElementById('mk-scroll')?.scrollTo(0, 0); }} aria-label="Profile" className="mk-press w-[66px] h-[66px] shrink-0 rounded-full bg-[#1c1f24] border-[1.5px] border-white/25 flex items-center justify-center shadow-xl shadow-black/40 outline-none">
-          {tgUser?.photo_url ? (
-            <img src={tgUser.photo_url} alt="" className={`w-[52px] h-[52px] rounded-full object-cover border-2 ${page === 'profile' ? 'border-[#2481cc]' : 'border-[#2481cc]/60'}`} />
-          ) : (
-            <div className={`w-[52px] h-[52px] rounded-full bg-[#2481cc] flex items-center justify-center text-[20px] font-extrabold border-2 ${page === 'profile' ? 'border-white' : 'border-transparent'}`}>{(tgUser?.first_name || 'U').charAt(0)}</div>
-          )}
-        </button>
-      </div>
-
-      {/* Cart Sheet */}
-      {showCart && (
-        <div className={`fixed inset-0 z-50 bg-black/80 flex items-end justify-center ${cartClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeCart}>
-          <div className={`w-full max-w-md max-h-[80vh] bg-[#1a2230] border-t border-[#1e293b] rounded-t-2xl p-5 flex flex-col gap-4 shadow-2xl ${cartClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <span className="text-xs uppercase font-extrabold tracking-wider text-[#8794a8]">Cart · {cart.length}</span>
-              <div className="flex items-center gap-2">
-                {cart.length > 0 && (
-                  <button onClick={() => setCart([])} className="text-[11px] font-bold text-[#8794a8] hover:text-white px-2 h-7">Clear</button>
-                )}
-                <button onClick={closeCart} className="w-7 h-7 rounded-full bg-[#121820] flex items-center justify-center text-[#8794a8] hover:text-white font-bold">✕</button>
-              </div>
-            </div>
-
-            {cart.length === 0 ? (
-              <div className="py-10 flex flex-col items-center gap-2 text-[#8794a8]">
-                <CartIcon size={28} />
-                <span className="text-xs font-semibold">Your cart is empty</span>
-              </div>
-            ) : (
-              <div className="flex-1 overflow-y-auto -mx-1 px-1 space-y-2" style={{ overscrollBehavior: 'contain' }}>
-                {cart.map(c => (
-                  <div key={c.id} className="flex items-center gap-3 p-2 rounded-xl bg-[#121820] border border-[#1e293b]">
-                    {c.image && <img src={c.image} alt={c.name} onError={imgFallback(c.slug)} className="w-11 h-11 rounded-lg object-cover shrink-0" />}
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[13px] font-extrabold text-white truncate">{c.name}</div>
-                      <div className="text-[11px] text-[#8794a8] font-medium">{c.subtext}</div>
-                    </div>
-                    <div className="flex items-center gap-1 text-[13px] font-extrabold text-white shrink-0">
-                      <TonIcon size={15} />
-                      <span>{c.priceTon.toLocaleString('en-US')}</span>
-                    </div>
-                    <button onClick={() => toggleCart(c)} aria-label="Remove" className="w-7 h-7 rounded-full bg-[#1a2230] text-[#8794a8] hover:text-white flex items-center justify-center text-xs font-bold shrink-0">✕</button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {cart.length > 0 && (
-              <>
-                <div className="bg-[#121820] p-3 rounded-xl border border-[#1e293b] flex items-center justify-between">
-                  <span className="text-xs text-[#8794a8] font-bold">Total</span>
-                  <div className="flex items-center gap-1.5 text-base font-black text-white">
-                    <TonIcon size={20} />
-                    <span>{cartTotal.toLocaleString('en-US')} TON</span>
-                  </div>
-                </div>
-                <button
-                  disabled={isSubmitting}
-                  onClick={handleCartCheckout}
-                  className="w-full h-11 rounded-[10px] bg-[#2481cc] text-[14px] font-bold text-white hover:brightness-110 active:scale-98 transition-all border-0 outline-none flex items-center justify-center gap-2 shadow-lg shadow-[#2481cc]/30 disabled:opacity-60"
-                >
-                  {isSubmitting ? 'Confirming in Wallet...' : activeAddress ? `Buy ${cart.length} ${cart.length === 1 ? 'Gift' : 'Gifts'}` : 'Connect Wallet to Buy'}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Hamburger Side Drawer / Modal */}
-      {showSideMenu && (
-        <div className={`fixed inset-0 z-50 bg-black/75 flex justify-end ${menuClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeSideMenu}>
-          <div className={`w-[280px] h-full bg-[#161d28] border-l border-[#1e293b] p-5 flex flex-col justify-between shadow-2xl ${menuClosing ? 'mk-slide-out' : 'mk-slide-in'}`} style={{ paddingTop: Math.max(safeTop, 64) + 20 }} onClick={(e) => e.stopPropagation()}>
-            <div className="space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-[#1e293b]">
-                <span className="text-xs font-black uppercase tracking-wider text-[#8794a8]">Menu</span>
-                <button 
-                  onClick={closeSideMenu}
-                  className="w-7 h-7 rounded-full bg-[#121820] flex items-center justify-center text-[#8794a8] hover:text-white font-bold"
-                >
-                  ✕
-                </button>
-              </div>
-
-              {/* Connected Wallet Info */}
-              <div className="p-3 rounded-xl bg-[#121820] border border-[#1e293b]">
-                <div className="text-[11px] text-[#8794a8] font-bold uppercase tracking-wider">Connected Wallet</div>
-                <div className="text-[13px] font-mono font-bold text-[#3eb8f5] mt-1 break-all">
-                  {activeAddress || userFriendlyAddress}
-                </div>
-              </div>
-
-              {/* Navigation / Actions slot for user specifications */}
-              <div className="space-y-1 text-sm font-semibold text-[#8794a8]">
-                <div className="p-2.5 rounded-lg hover:bg-white/[0.04] text-white/90 cursor-pointer flex items-center gap-2.5">
-                  <span>💼</span> My Deals & Bids
-                </div>
-                <div className="p-2.5 rounded-lg hover:bg-white/[0.04] text-white/90 cursor-pointer flex items-center gap-2.5">
-                  <span>💎</span> Asset Inventory
-                </div>
-                <div className="p-2.5 rounded-lg hover:bg-white/[0.04] text-white/90 cursor-pointer flex items-center gap-2.5">
-                  <span>⚙️</span> Settings
-                </div>
-              </div>
-            </div>
-
-            <button 
-              onClick={handleDisconnect}
-              className="w-full h-10 rounded-[10px] bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold hover:bg-red-500/20 active:scale-98 transition-all"
-            >
-              Disconnect Wallet
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Gift Detail Sheet (Fragment style) */}
-      {selectedItem && selectedItem.slug && (
-        <div className={`fixed inset-0 z-50 bg-black/80 flex items-end justify-center ${modalClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeModal}>
-          <div
-            className={`w-full max-w-md max-h-[86vh] overflow-y-auto bg-[#121820] border-t border-[#1e293b] rounded-t-2xl px-4 pt-3.5 pb-5 space-y-3 shadow-2xl ${modalClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`}
-            style={{ overscrollBehavior: 'contain' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-2.5">
-              <button onClick={closeModal} aria-label="Back" className="w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-white hover:bg-white/[0.06]">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-              </button>
-              <div className="flex-1 min-w-0 flex items-center gap-2">
-                <span className="text-[16px] font-extrabold text-white tracking-tight truncate">{selectedItem.name} {selectedItem.subtext}</span>
-                <span className="shrink-0 px-1.5 py-[3px] rounded-md bg-emerald-500/15 text-emerald-400 text-[10.5px] font-bold leading-none">For sale</span>
-              </div>
-            </div>
-
-            <GiftAnimation slug={selectedItem.slug} image={selectedItem.image} name={selectedItem.name} size={150} />
-
-            {selectedItem.attrs && (
-              <div className="rounded-[12px] bg-[#1a2230] border border-[#1e293b] overflow-hidden">
-                {([
-                  ['Model', selectedItem.attrs.model],
-                  ['Backdrop', selectedItem.attrs.backdrop],
-                  ['Symbol', selectedItem.attrs.symbol]
-                ] as [string, [string, string] | undefined][]).filter(r => r[1]).map(([label, val]) => (
-                  <div key={label} className="flex items-center px-3 py-[7px] border-b border-[#1e293b] text-[12px]">
-                    <span className="w-[34%] shrink-0 text-[#8794a8] font-medium">{label}</span>
-                    <span className="font-extrabold text-white truncate">{val![0]}</span>
-                    <span className="ml-2 shrink-0 px-1 py-[2px] rounded bg-[#2481cc]/20 text-[#3eb8f5] text-[9.5px] font-bold leading-none">{val![1]}</span>
-                  </div>
-                ))}
-                {selectedItem.attrs.issued && (
-                  <div className="flex items-center px-3 py-[7px] text-[12px]">
-                    <span className="w-[34%] shrink-0 text-[#8794a8] font-medium">Issued</span>
-                    <span className="font-extrabold text-white">{selectedItem.attrs.issued}</span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="rounded-[12px] bg-[#1a2230] border border-[#1e293b] overflow-hidden">
-              <div className="px-3 py-1.5 text-[11.5px] font-bold text-white/90 border-b border-[#1e293b]">Sell Price *</div>
-              <div className="px-3 pt-2 pb-2.5">
-                <div className="flex items-center gap-1.5 text-[14px] leading-none font-extrabold text-white">
-                  <TonIcon size={15} />
-                  <span>{selectedItem.priceTon.toLocaleString('en-US')}</span>
-                </div>
-                <p className="mt-1.5 text-[10.5px] leading-[15px] text-[#8794a8] font-medium">* The owner of this asset is ready to sell it for this price without an auction.</p>
-              </div>
-            </div>
-
-            <button
-              disabled={isSubmitting}
-              onClick={handlePlaceBid}
-              className="w-full h-10 rounded-[10px] bg-[#2481cc] text-[13.5px] font-bold text-white hover:brightness-110 active:scale-98 transition-all border-0 outline-none flex items-center justify-center gap-1.5 shadow-lg shadow-[#2481cc]/30 disabled:opacity-60"
-            >
-              {isSubmitting ? (
-                <span>Confirming in Wallet...</span>
-              ) : activeAddress ? (
-                <>
-                  <span>Buy for</span>
-                  <TonIcon size={17} />
-                  <span>{selectedItem.priceTon.toLocaleString('en-US')}</span>
-                </>
-              ) : (
-                <span>Connect Wallet to Buy</span>
-              )}
-            </button>
-
-            <button
-              onClick={() => toggleCart(selectedItem)}
-              className="w-full h-9 rounded-[10px] bg-[#1a2230] border border-[#1e293b] text-[12px] font-bold text-white hover:bg-[#202b3d] active:scale-98 transition-all flex items-center justify-center gap-2"
-            >
-              <CartIcon size={14} />
-              <span>{inCart(selectedItem.id) ? 'Remove from Cart' : 'Add to Cart'}</span>
-            </button>
-          </div>
-        </div>
-      )}
+      </main>
 
       {/* Item Bid Modal */}
-      {selectedItem && !selectedItem.slug && (
-        <div className={`fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4 ${modalClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeModal}>
-          <div className={`w-full max-w-md bg-[#1a2230] border-t sm:border border-[#1e293b] rounded-t-2xl sm:rounded-2xl p-5 space-y-4 shadow-2xl ${modalClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} onClick={(e) => e.stopPropagation()}>
+      {selectedItem && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full max-w-md bg-[#1a2230] border-t sm:border border-[#1e293b] rounded-t-2xl sm:rounded-2xl p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-extrabold tracking-wider text-[#8794a8]">Item Details</span>
-              <button onClick={closeModal} className="w-7 h-7 rounded-full bg-[#121820] flex items-center justify-center text-[#8794a8] hover:text-white font-bold">✕</button>
+              <button onClick={() => setSelectedItem(null)} className="w-7 h-7 rounded-full bg-[#121820] flex items-center justify-center text-[#8794a8] hover:text-white font-bold">✕</button>
             </div>
-
-            {selectedItem.image && (
-              <img src={selectedItem.image} alt={selectedItem.name} onError={imgFallback(selectedItem.slug)} className="w-32 h-32 mx-auto rounded-2xl object-cover border border-[#1e293b]" />
-            )}
 
             <div className="text-center py-2 border-b border-[#1e293b]">
               <div className="text-xl font-black text-white">{selectedItem.name}</div>
@@ -1487,89 +323,35 @@ function MarketplaceContent() {
             </div>
 
             <div className="bg-[#121820] p-3 rounded-xl border border-[#1e293b] flex items-center justify-between">
-              <span className="text-xs text-[#8794a8] font-bold">Current Price / Minimum Bid:</span>
-              <div className="flex items-center gap-1.5 text-base font-black text-white">
-                <TonIcon size={22} />
-                <span>{selectedItem.priceTon.toLocaleString('en-US')} TON</span>
-              </div>
+              <span className="text-xs text-[#8794a8] font-bold">Minimum Bid:</span>
+              <span className="text-base font-black text-[#3eb8f5]">💎 {selectedItem.priceTon.toLocaleString('en-US')} TON</span>
             </div>
 
             <div>
               <label className="block text-xs text-[#8794a8] mb-1.5 font-bold">Your Offer (TON)</label>
-              <div className="relative flex items-center">
-                <div className="absolute left-3">
-                  <TonIcon size={18} />
-                </div>
-                <input
-                  type="number"
-                  placeholder={selectedItem.priceTon.toString()}
-                  value={bidAmount}
-                  onChange={e => setBidAmount(e.target.value)}
-                  className="w-full bg-[#121820] border border-[#1e293b] rounded-xl py-2.5 pl-9 pr-3 text-sm font-bold text-white focus:outline-none focus:border-[#2481cc]"
-                />
-              </div>
+              <input
+                type="number"
+                placeholder={selectedItem.priceTon.toString()}
+                value={bidAmount}
+                onChange={e => setBidAmount(e.target.value)}
+                className="w-full bg-[#121820] border border-[#1e293b] rounded-xl py-2.5 px-3 text-sm font-bold text-white focus:outline-none focus:border-[#2481cc]"
+              />
             </div>
 
             <button
-              disabled={isSubmitting}
-              onClick={handlePlaceBid}
-              className="w-full h-11 rounded-[10px] bg-[#2481cc] text-[14px] font-bold text-white hover:brightness-110 active:scale-98 transition-all border-0 outline-none flex items-center justify-center gap-2 shadow-lg shadow-[#2481cc]/30 disabled:opacity-60"
+              onClick={() => {
+                alert(`Offer submitted for ${selectedItem.name}!`);
+                setSelectedItem(null);
+                setBidAmount('');
+              }}
+              className="w-full h-11 rounded-[10px] bg-[#2481cc] text-[14px] font-bold text-white hover:brightness-110 active:scale-98 transition-all border-0 outline-none"
             >
-              {isSubmitting ? (
-                <span>Confirming in Wallet...</span>
-              ) : activeAddress ? (
-                <span>Place Bid / Buy with TON</span>
-              ) : (
-                <span>Connect Wallet to Buy</span>
-              )}
+              Place Bid Now
             </button>
-
-            {selectedItem.image && (
-              <button
-                onClick={() => toggleCart(selectedItem)}
-                className="w-full h-10 rounded-[10px] bg-[#121820] border border-[#1e293b] text-[13px] font-bold text-white hover:bg-[#202b3d] active:scale-98 transition-all flex items-center justify-center gap-2"
-              >
-                <CartIcon size={16} />
-                <span>{inCart(selectedItem.id) ? 'Remove from Cart' : 'Add to Cart'}</span>
-              </button>
-            )}
           </div>
         </div>
       )}
 
     </div>
-  );
-}
-
-// If anything crashes, show a reload button instead of a blank white screen
-class SafeBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch(err: any) { console.log('App error:', err); }
-  render() {
-    if (!this.state.failed) return this.props.children;
-    return (
-      <div style={{ minHeight: '100vh', background: '#121820', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, fontFamily: 'sans-serif' }}>
-        <div style={{ fontWeight: 700, fontSize: 17 }}>Something went wrong</div>
-        <button onClick={() => window.location.reload()} style={{ background: '#0098ea', color: '#fff', border: 0, borderRadius: 10, padding: '10px 22px', fontWeight: 700 }}>Reload</button>
-      </div>
-    );
-  }
-}
-
-const MANIFEST_URL = (typeof window !== 'undefined' ? window.location.origin : '') + '/tonconnect-manifest.json';
-
-export default function App() {
-  return (
-    <SafeBoundary>
-    <TonConnectUIProvider 
-      manifestUrl={MANIFEST_URL}
-      actionsConfiguration={{
-        returnStrategy: 'none'
-      }}
-    >
-      <MarketplaceContent />
-    </TonConnectUIProvider>
-    </SafeBoundary>
   );
 }
