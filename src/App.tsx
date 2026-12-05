@@ -614,6 +614,57 @@ function MarketplaceContent() {
     };
   }, [tonConnectUI, userFriendlyAddress, rawWallet]);
 
+  // ---- Splash: wait for Telegram + fonts + first images (min 0.8s, max 5s) ----
+  const [booting, setBooting] = useState(true);
+  const [splashOut, setSplashOut] = useState(false);
+  useEffect(() => {
+    let done = false;
+    const finish = () => { if (done) return; done = true; setSplashOut(true); setTimeout(() => setBooting(false), 350); };
+    const minWait = new Promise(r => setTimeout(r, 800));
+    const fonts = (document as any).fonts?.ready ?? Promise.resolve();
+    const imgs = new Promise<void>(resolve => {
+      setTimeout(() => {
+        const list = Array.from(document.querySelectorAll('#mk-scroll img')).slice(0, 12) as HTMLImageElement[];
+        const pending = list.filter(i => !i.complete);
+        if (!pending.length) return resolve();
+        let left = pending.length;
+        pending.forEach(i => { const f = () => { if (--left <= 0) resolve(); }; i.addEventListener('load', f, { once: true }); i.addEventListener('error', f, { once: true }); });
+      }, 150);
+    });
+    Promise.all([minWait, fonts, imgs]).then(finish);
+    const cap = setTimeout(finish, 5000);
+    return () => clearTimeout(cap);
+  }, []);
+
+  // ---- Stop the pull/stretch at the top and bottom of any scroll area ----
+  useEffect(() => {
+    let startY = 0, startX = 0;
+    const scrollableParent = (el: Element | null): HTMLElement | null => {
+      while (el && el !== document.documentElement) {
+        const h = el as HTMLElement;
+        const oy = getComputedStyle(h).overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && h.scrollHeight > h.clientHeight + 1) return h;
+        el = h.parentElement;
+      }
+      return null;
+    };
+    const onStart = (e: TouchEvent) => { startY = e.touches[0].clientY; startX = e.touches[0].clientX; };
+    const onMove = (e: TouchEvent) => {
+      if (e.touches.length > 1) return;
+      const dy = e.touches[0].clientY - startY;
+      const dx = e.touches[0].clientX - startX;
+      if (Math.abs(dx) > Math.abs(dy)) return;
+      const sc = scrollableParent(e.target as Element);
+      if (!sc) { if (e.cancelable) e.preventDefault(); return; }
+      const atTop = sc.scrollTop <= 0;
+      const atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
+      if ((atTop && dy > 0) || (atBottom && dy < 0)) { if (e.cancelable) e.preventDefault(); }
+    };
+    document.addEventListener('touchstart', onStart, { passive: true });
+    document.addEventListener('touchmove', onMove, { passive: false });
+    return () => { document.removeEventListener('touchstart', onStart); document.removeEventListener('touchmove', onMove); };
+  }, []);
+
   const [safeTop, setSafeTop] = useState(0);
   const [safeBottom, setSafeBottom] = useState(0);
 
@@ -1186,6 +1237,21 @@ function MarketplaceContent() {
           <div className="mt-10 text-[44px]">🎮</div>
           <div className="mt-2 text-[15px] font-bold">No games yet</div>
           <div className="mt-1 text-[13px] text-[#8794a8]">Play games and win gifts here soon.</div>
+        </div>
+      )}
+
+      {/* Splash / loading */}
+      {booting && (
+        <div className={`fixed inset-0 z-[100] bg-[#121820] flex flex-col items-center justify-center gap-5 transition-opacity duration-300 ${splashOut ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+          <div className="flex items-center gap-2.5">
+            <svg width="40" height="40" viewBox="0 0 24 24">
+              <path d="M4 5h16L12 21z" fill="#2481cc"></path>
+              <path d="M12 5v16M4 5l8 7 8-7" stroke="#fff" strokeWidth="1.5" fill="none" opacity=".8"></path>
+            </svg>
+            <span className="font-extrabold tracking-tight text-[28px]">MRKT NFT</span>
+          </div>
+          <div className="w-9 h-9 rounded-full border-[3px] border-white/10 border-t-[#2481cc] animate-spin"></div>
+          <span className="text-[13px] font-semibold text-[#8794a8]">Loading…</span>
         </div>
       )}
 
