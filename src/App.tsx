@@ -577,6 +577,25 @@ function MarketplaceContent() {
 
   // Real TON Connect hooks
   const [tonConnectUI] = useTonConnectUI();
+
+  // Warm up the Connect Wallet window: fetch the wallets list and their icons in the background
+  // right after start, so the window opens instantly instead of loading when tapped.
+  useEffect(() => {
+    let cancelled = false;
+    const warm = () => {
+      tonConnectUI.getWallets().then((wallets: any[]) => {
+        if (cancelled) return;
+        wallets.slice(0, 20).forEach(w => {
+          if (!w?.imageUrl) return;
+          const img = new Image();
+          img.decoding = 'async';
+          img.src = w.imageUrl;
+        });
+      }).catch(() => {});
+    };
+    const t = setTimeout(warm, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [tonConnectUI]);
   const userFriendlyAddress = useTonAddress();
   const rawWallet = useTonWallet();
 
