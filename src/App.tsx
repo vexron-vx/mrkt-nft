@@ -1079,12 +1079,13 @@ function MarketplaceContent() {
             <div className="mt-3 py-10 text-center text-[#8794a8] text-xs font-semibold rounded-[12px] bg-[#1a2230] border border-[#1e293b]">No matching gifts found.</div>
           ) : (
             <div className="mt-3 grid grid-cols-3 gap-2">
-              {items.map((item) => {
+              {items.map((item, index) => {
                 const added = inCart(item.id);
                 return (
                   <div
                     key={item.id}
-                    className="rounded-[12px] bg-[#1a2230] border border-[#1e293b] overflow-hidden flex flex-col"
+                    style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}
+                    className="mk-up rounded-[12px] bg-[#1a2230] border border-[#1e293b] overflow-hidden flex flex-col"
                   >
                     <button
                       onClick={() => { setSelectedItem(item); setBidAmount(item.priceTon.toString()); }}
@@ -1144,7 +1145,7 @@ function MarketplaceContent() {
                   setBidAmount(item.priceTon.toString());
                 }}
                 style={{ animationDelay: `${Math.min(index, 10) * 30}ms` }}
-                className={`mk-press flex items-center justify-between px-3.5 py-2.5 hover:bg-[#202b3d] active:bg-[#242f3d] cursor-pointer select-none ${
+                className={`mk-up mk-press flex items-center justify-between px-3.5 py-2.5 hover:bg-[#202b3d] active:bg-[#242f3d] cursor-pointer select-none ${
                   index !== items.length - 1 ? 'border-b border-[#1e293b]' : ''
                 }`}
               >
