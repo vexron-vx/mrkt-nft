@@ -1186,23 +1186,20 @@ function MarketplaceContent() {
 
       {/* Bottom Navigation */}
       <div className="fixed left-0 right-0 bottom-0 z-40 px-3 flex items-center gap-2.5" style={{ paddingBottom: `max(calc(env(safe-area-inset-bottom) + 24px), ${safeBottom + 24}px)` }}>
-        <button onClick={() => { setPage('games'); window.scrollTo(0, 0); }} className={`mk-press w-[66px] h-[66px] shrink-0 rounded-full bg-[#1c1f24] border border-white/[0.06] flex flex-col items-center justify-center gap-0.5 shadow-xl shadow-black/40 outline-none ${page === 'games' ? 'text-white' : 'text-[#8a8f98]'}`}>
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path fillRule="evenodd" d="M7 6h10a5 5 0 0 1 5 5v2a4.5 4.5 0 0 1-8 2.8h-4A4.5 4.5 0 0 1 2 13v-2a5 5 0 0 1 5-5zM6.5 8.8h1.8v1.6h1.6v1.8H8.3v1.6H6.5v-1.6H4.9v-1.8h1.6zM14.6 10.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0zM16.8 12.9a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0z" /></svg>
-          <span className="text-[11px] font-bold">Games</span>
-        </button>
-        <div className="flex-1 h-[66px] rounded-full bg-[#1c1f24] border border-white/[0.06] flex items-center justify-around shadow-xl shadow-black/40">
+        <div className="flex-1 h-[66px] rounded-full bg-[#1c1f24] border-[1.5px] border-white/25 flex items-center justify-around px-1 shadow-xl shadow-black/40">
           {([
             ['market', 'Market', <path key="m" fillRule="evenodd" d="M6 21V9a6 6 0 0 1 12 0v12h-4.3v-3.6a1.7 1.7 0 0 0-3.4 0V21zM10.4 8.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0z" />],
+            ['games', 'Games', <path key="gm" fillRule="evenodd" d="M7 6h10a5 5 0 0 1 5 5v2a4.5 4.5 0 0 1-8 2.8h-4A4.5 4.5 0 0 1 2 13v-2a5 5 0 0 1 5-5zM6.5 8.8h1.8v1.6h1.6v1.8H8.3v1.6H6.5v-1.6H4.9v-1.8h1.6zM14.6 10.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0zM16.8 12.9a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0z" />],
             ['gifts', 'My Gifts', <path key="g" d="M3 8.2h8.1V12H3zM12.9 8.2H21V12h-8.1zM4 13.4h7.1V21H5a1 1 0 0 1-1-1zM12.9 13.4H20V20a1 1 0 0 1-1 1h-6.1zM11 7.4C9.3 3.8 5.4 4.2 5.8 6.3c.3 1.2 2.2 1.3 5.2 1.3zM13 7.4c1.7-3.6 5.6-3.2 5.2-1.1-.3 1.2-2.2 1.3-5.2 1.3z" />],
             ['event', 'Event', <path key="e" fillRule="evenodd" d="M7 3h10v1.8h3.2V7a4 4 0 0 1-3.7 4A5 5 0 0 1 13 13.8V17h3.2v4H7.8v-4H11v-3.2A5 5 0 0 1 7.5 11 4 4 0 0 1 3.8 7V4.8H7zM5.6 6.6V7a2.2 2.2 0 0 0 1.4 2V6.6zM18.4 6.6H17V9a2.2 2.2 0 0 0 1.4-2z" />]
           ] as [typeof page, string, any][]).map(([id, label, icon]) => (
-            <button key={id} onClick={() => { setPage(id); window.scrollTo(0, 0); }} className={`mk-press flex flex-col items-center gap-0.5 px-2.5 bg-transparent border-0 outline-none ${page === id ? 'text-white' : 'text-[#8a8f98]'}`}>
+            <button key={id} onClick={() => { setPage(id); window.scrollTo(0, 0); }} className={`mk-press flex flex-col items-center gap-0.5 px-1.5 bg-transparent border-0 outline-none ${page === id ? 'text-white' : 'text-[#8a8f98]'}`}>
               <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">{icon}</svg>
               <span className="text-[11px] font-bold">{label}</span>
             </button>
           ))}
         </div>
-        <button onClick={() => { setPage('profile'); window.scrollTo(0, 0); }} aria-label="Profile" className="mk-press w-[66px] h-[66px] shrink-0 rounded-full bg-[#1c1f24] border border-white/[0.06] flex items-center justify-center shadow-xl shadow-black/40 outline-none">
+        <button onClick={() => { setPage('profile'); window.scrollTo(0, 0); }} aria-label="Profile" className="mk-press w-[66px] h-[66px] shrink-0 rounded-full bg-[#1c1f24] border-[1.5px] border-white/25 flex items-center justify-center shadow-xl shadow-black/40 outline-none">
           {tgUser?.photo_url ? (
             <img src={tgUser.photo_url} alt="" className={`w-[52px] h-[52px] rounded-full object-cover border-2 ${page === 'profile' ? 'border-[#2481cc]' : 'border-[#2481cc]/60'}`} />
           ) : (
