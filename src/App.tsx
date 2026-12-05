@@ -578,6 +578,43 @@ function MarketplaceContent() {
   // Real TON Connect hooks
   const [tonConnectUI] = useTonConnectUI();
 
+  // ---- Custom light Connect Wallet sheet (same TON Connect protocol, no heavy default window) ----
+  const [walletList, setWalletList] = useState<any[]>([]);
+  const [showWallets, setShowWallets] = useState(false);
+  const [walletsClosing, setWalletsClosing] = useState(false);
+  const [connectingTo, setConnectingTo] = useState<string | null>(null);
+  const WALLET_ORDER = ['telegram-wallet', 'tonkeeper', 'mytonwallet', 'tonhub', 'bitgetTonWallet', 'okxTonWallet'];
+  const openWalletPicker = () => { setConnectingTo(null); setShowWallets(true); };
+  const closeWalletPicker = () => {
+    setWalletsClosing(true);
+    setTimeout(() => { setShowWallets(false); setWalletsClosing(false); setConnectingTo(null); }, 200);
+  };
+  const openDefaultModal = () => { setShowWallets(false); setWalletsClosing(false); tonConnectUI.openModal(); };
+  const connectTo = (w: any) => {
+    const c: any = (tonConnectUI as any).connector;
+    if (!c) { openDefaultModal(); return; }
+    setConnectingTo(w.appName);
+    try {
+      if ((w.injected || w.embedded) && w.jsBridgeKey) {
+        c.connect({ jsBridgeKey: w.jsBridgeKey });
+        return;
+      }
+      const link = c.connect({ universalLink: w.universalLink, bridgeUrl: w.bridgeUrl });
+      if (typeof link !== 'string') return;
+      const tg = (window as any).Telegram?.WebApp;
+      if (tg?.openTelegramLink && /^https:\/\/t\.me\//.test(link)) tg.openTelegramLink(link);
+      else if (tg?.openLink && tg.initData) tg.openLink(link);
+      else window.open(link, '_blank');
+    } catch (_) {
+      openDefaultModal();
+    }
+  };
+  // Close the sheet as soon as a wallet gets connected
+  useEffect(() => {
+    const off = tonConnectUI.onStatusChange((w: any) => { if (w) { setShowWallets(false); setWalletsClosing(false); setConnectingTo(null); } });
+    return () => { try { off(); } catch (_) {} };
+  }, [tonConnectUI]);
+
   // Warm up the Connect Wallet window: fetch the wallets list and their icons in the background
   // right after start, so the window opens instantly instead of loading when tapped.
   useEffect(() => {
@@ -585,6 +622,11 @@ function MarketplaceContent() {
     const warm = () => {
       tonConnectUI.getWallets().then((wallets: any[]) => {
         if (cancelled) return;
+        const ranked = [...wallets].sort((a, b) => {
+          const ia = WALLET_ORDER.indexOf(a.appName), ib = WALLET_ORDER.indexOf(b.appName);
+          return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+        }).slice(0, 6);
+        setWalletList(ranked);
         wallets.slice(0, 20).forEach(w => {
           if (!w?.imageUrl) return;
           const img = new Image();
@@ -768,7 +810,7 @@ function MarketplaceContent() {
         await tonConnectUI.disconnect();
       }
     } catch (_) {}
-    tonConnectUI.openModal();
+    openWalletPicker();
   };
 
   const handleDisconnect = async () => {
@@ -799,7 +841,7 @@ function MarketplaceContent() {
     // If wallet not connected yet, open TonConnect modal
     const targetAddress = activeAddress || userFriendlyAddress || (rawWallet?.account ? rawWallet.account.address : '');
     if (!targetAddress) {
-      tonConnectUI.openModal();
+      openWalletPicker();
       return;
     }
 
@@ -847,7 +889,7 @@ function MarketplaceContent() {
   const handleCartCheckout = async () => {
     const targetAddress = activeAddress || userFriendlyAddress || (rawWallet?.account ? rawWallet.account.address : '');
     if (!targetAddress) {
-      tonConnectUI.openModal();
+      openWalletPicker();
       return;
     }
     if (cart.length === 0 || cartTotal <= 0) return;
@@ -1338,6 +1380,53 @@ function MarketplaceContent() {
           )}
         </button>
       </div>
+
+      {/* Connect Wallet Sheet (light, custom) */}
+      {showWallets && (
+        <div className={`fixed inset-0 z-[60] bg-black/80 flex items-end justify-center ${walletsClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeWalletPicker}>
+          <div
+            className={`w-full max-w-md bg-[#1a2230] border-t border-[#1e293b] rounded-t-2xl px-4 pt-4 ${walletsClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`}
+            style={{ paddingBottom: `max(calc(env(safe-area-inset-bottom) + 28px), ${safeBottom + 28}px)` }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto w-10 h-1 rounded-full bg-white/15"></div>
+            <div className="mt-3 flex items-center justify-between">
+              <div className="text-[17px] font-extrabold text-white">Connect Wallet</div>
+              <button onClick={closeWalletPicker} aria-label="Close" className="mk-press w-8 h-8 rounded-full bg-[#121820] border border-[#1e293b] flex items-center justify-center text-[#8794a8] outline-none">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+              </button>
+            </div>
+            <div className="mt-1 text-[12.5px] text-[#8794a8] font-medium">Choose a TON wallet to buy and sell on MRKT NFT</div>
+
+            <div className="mt-4 space-y-2">
+              {walletList.length === 0 ? (
+                [0, 1, 2, 3].map(i => <div key={i} className="h-[60px] rounded-[14px] bg-[#121820] border border-[#1e293b] animate-pulse"></div>)
+              ) : walletList.map(w => (
+                <button
+                  key={w.appName}
+                  onClick={() => connectTo(w)}
+                  className="mk-press w-full h-[60px] px-3 rounded-[14px] bg-[#121820] border border-[#1e293b] flex items-center gap-3 text-left outline-none"
+                >
+                  <img src={w.imageUrl} alt="" draggable={false} className="w-10 h-10 rounded-[11px] object-cover bg-[#1a2230]" />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[14.5px] font-bold text-white truncate">{w.name}</div>
+                    {w.appName === 'telegram-wallet' && <div className="text-[11.5px] font-semibold text-[#3eb8f5]">Recommended · inside Telegram</div>}
+                  </div>
+                  {connectingTo === w.appName ? (
+                    <div className="w-5 h-5 rounded-full border-2 border-white/15 border-t-[#2481cc] animate-spin"></div>
+                  ) : (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8794a8" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+                  )}
+                </button>
+              ))}
+            </div>
+
+            <button onClick={openDefaultModal} className="mt-3 w-full h-10 rounded-[12px] bg-transparent border-0 text-[13px] font-bold text-[#8794a8] outline-none">
+              More wallets / QR code
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Cart Sheet */}
       {showCart && (
