@@ -11,6 +11,51 @@ import {
 // 🔴 آدرس کیف پول شما برای دریافت تمام پرداخت‌های TON:
 const OWNER_RECIPIENT_WALLET = "UQARMCIP6TFCZ7sm7gzlKRHs9_jFiYwGr4XN-r6griS7VyES";
 
+// ---- Order system: order code in the TON comment + report to /api/order (bot notifies the owner) ----
+function makeOrderCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  const rnd = new Uint8Array(6);
+  crypto.getRandomValues(rnd);
+  rnd.forEach(n => { out += chars[n % chars.length]; });
+  return 'MRKT-' + out;
+}
+function crc32c(bytes: number[]): number {
+  let c = 0xffffffff;
+  for (const b of bytes) { c ^= b; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0x82f63b78 : c >>> 1; }
+  return (c ^ 0xffffffff) >>> 0;
+}
+// Text comment as a TON cell (BOC, base64) without extra libraries
+function commentPayload(text: string): string {
+  const data = [0, 0, 0, 0, ...Array.from(new TextEncoder().encode(text))];
+  const cell = [0, data.length * 2, ...data];
+  const bytes = [0xb5, 0xee, 0x9c, 0x72, 0x41, 0x01, 0x01, 0x01, 0x00, cell.length, 0x00, ...cell];
+  const crc = crc32c(bytes);
+  bytes.push(crc & 255, (crc >>> 8) & 255, (crc >>> 16) & 255, (crc >>> 24) & 255);
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+}
+// Ask the server every 6s (up to ~3 min) until it sees the payment on TON; then the bot messages you
+function reportOrder(order: { code: string; items: { name: string; priceTon: number }[]; totalTon: number; buyerWallet: string }) {
+  const initData = (window as any).Telegram?.WebApp?.initData || '';
+  let tries = 0;
+  const tick = async () => {
+    tries++;
+    try {
+      const r = await fetch('/api/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...order, initData })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (j.status === 'paid') return;
+    } catch (_) {}
+    if (tries < 30) setTimeout(tick, 6000);
+  };
+  setTimeout(tick, 8000);
+}
+
 function TonIcon({ size = 18, className = "" }: { size?: number; className?: string }) {
   const width = Math.round(size * (14 / 17));
   return (
@@ -47,7 +92,45 @@ interface Item {
   attrs?: { model?: [string, string]; backdrop?: [string, string]; symbol?: [string, string]; issued?: string };
 }
 
-const giftImg = (slug: string) => `https://nft.fragment.com/gift/${slug}.medium.jpg`;
+// Reliability: everything is served from our own site (public/), online sources are only a backup
+const giftImg = (slug: string) => `/gifts/${slug}.jpg`;
+const giftImgRemote = (slug: string) => `https://nft.fragment.com/gift/${slug}.medium.jpg`;
+function loadScriptWithFallback(urls: string[], timeoutMs = 6000): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const tryAt = (i: number) => {
+      if (i >= urls.length) return reject(new Error('script failed'));
+      const sc = document.createElement('script');
+      let done = false;
+      const fail = () => { if (done) return; done = true; sc.remove(); tryAt(i + 1); };
+      const timer = setTimeout(fail, timeoutMs);
+      sc.src = urls[i];
+      sc.async = true;
+      sc.onload = () => { if (done) return; done = true; clearTimeout(timer); resolve(); };
+      sc.onerror = () => { clearTimeout(timer); fail(); };
+      document.head.appendChild(sc);
+    };
+    tryAt(0);
+  });
+}
+async function fetchJsonWithFallback(urls: string[], timeoutMs = 8000): Promise<any> {
+  for (const u of urls) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), timeoutMs);
+      const r = await fetch(u, { signal: ctrl.signal });
+      clearTimeout(t);
+      if (r.ok) return await r.json();
+    } catch (_) {}
+  }
+  throw new Error('json failed');
+}
+// If our local image is missing, switch to Fragment's copy, then to a neutral placeholder
+const imgFallback = (slug?: string) => (e: React.SyntheticEvent<HTMLImageElement>) => {
+  const el = e.currentTarget;
+  const step = el.dataset.fb || '0';
+  if (step === '0' && slug) { el.dataset.fb = '1'; el.src = giftImgRemote(slug); }
+  else if (step !== '2') { el.dataset.fb = '2'; el.style.visibility = 'hidden'; }
+};
 const GIFT_ATTRS: Record<string, Item['attrs']> = {
  "plushpepe-1821": {
   "model": [
@@ -329,13 +412,11 @@ let lottieLoader: Promise<any> | null = null;
 function loadLottie(): Promise<any> {
   if ((window as any).lottie) return Promise.resolve((window as any).lottie);
   if (!lottieLoader) {
-    lottieLoader = new Promise((resolve, reject) => {
-      const sc = document.createElement('script');
-      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js';
-      sc.onload = () => resolve((window as any).lottie);
-      sc.onerror = reject;
-      document.head.appendChild(sc);
-    });
+    lottieLoader = loadScriptWithFallback([
+      '/lottie_light.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js',
+      'https://unpkg.com/lottie-web@5.12.2/build/player/lottie_light.min.js'
+    ]).then(() => (window as any).lottie).catch((e) => { lottieLoader = null; throw e; });
   }
   return lottieLoader;
 }
@@ -349,7 +430,7 @@ function GiftAnimation({ slug, image, name, size = 200 }: { slug: string; image?
     setReady(false);
     Promise.all([
       loadLottie(),
-      fetch(`https://nft.fragment.com/gift/${slug}.lottie.json`).then(r => r.json())
+      fetchJsonWithFallback([`/gifts/${slug}.json`, `https://nft.fragment.com/gift/${slug}.lottie.json`])
     ]).then(([lottie, data]) => {
       if (cancelled || !boxRef.current || !lottie) return;
       animRef.current = lottie.loadAnimation({
@@ -370,7 +451,7 @@ function GiftAnimation({ slug, image, name, size = 200 }: { slug: string; image?
       style={{ width: size, height: size }}
       onClick={() => { animRef.current?.goToAndPlay(0, true); }}
     >
-      {image && <img src={image} alt={name} draggable={false} className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${ready ? 'opacity-0' : 'opacity-100'}`} />}
+      {image && <img src={image} alt={name} draggable={false} onError={imgFallback(slug)} className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${ready ? 'opacity-0' : 'opacity-100'}`} />}
       <div ref={boxRef} className={`absolute inset-0 transition-opacity duration-300 ${ready ? 'opacity-100' : 'opacity-0'}`} />
     </div>
   );
@@ -473,8 +554,6 @@ function MarketplaceContent() {
   const [showCart, setShowCart] = useState(false);
   const [cartClosing, setCartClosing] = useState(false);
   const [cartBump, setCartBump] = useState(0);
-  const [page, setPage] = useState<'games' | 'market' | 'gifts' | 'event' | 'profile'>('market');
-  const [tgUser, setTgUser] = useState<any>(null);
   const inCart = (id: string) => cart.some(c => c.id === id);
   const toggleCart = (item: Item) => {
     setCart(prev => prev.some(c => c.id === item.id) ? prev.filter(c => c.id !== item.id) : [...prev, item]);
@@ -539,19 +618,16 @@ function MarketplaceContent() {
 
   useEffect(() => {
     if (tgReady || typeof document === 'undefined') return;
-    const sc = document.createElement('script');
-    sc.src = 'https://telegram.org/js/telegram-web-app.js';
-    sc.onload = () => setTgReady(true);
-    document.head.appendChild(sc);
+    loadScriptWithFallback(['/telegram-web-app.js', 'https://telegram.org/js/telegram-web-app.js'], 4000)
+      .then(() => setTgReady(true))
+      .catch(() => {});
   }, [tgReady]);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && (window as any).Telegram?.WebApp) {
       const tg = (window as any).Telegram.WebApp;
       tg.ready();
-      setTgUser(tg.initDataUnsafe?.user || null);
       tg.expand();
-      try { if (["android","ios"].includes(tg.platform) && tg.isVersionAtLeast?.("8.0") && !tg.isFullscreen) tg.requestFullscreen(); } catch (_) {}
       // Like Telegram's own Market: pulling down won't close the Mini App
       try { tg.disableVerticalSwipes?.(); } catch (_) {}
       tg.isVerticalSwipesEnabled = false;
@@ -632,6 +708,7 @@ function MarketplaceContent() {
     try {
       setIsSubmitting(true);
       const nanoTons = (BigInt(Math.round(offerVal * 1e9))).toString();
+      const orderCode = makeOrderCode();
 
       const transactionPayload: any = {
         validUntil: Math.floor(Date.now() / 1000) + 600,
@@ -640,6 +717,7 @@ function MarketplaceContent() {
           {
             address: OWNER_RECIPIENT_WALLET,
             amount: nanoTons,
+            payload: commentPayload(orderCode),
           },
         ],
       };
@@ -647,6 +725,12 @@ function MarketplaceContent() {
       await tonConnectUI.sendTransaction(transactionPayload, {
         returnStrategy: 'none'
       } as any);
+      reportOrder({
+        code: orderCode,
+        items: [{ name: `${selectedItem.name}${selectedItem.subtext && selectedItem.slug ? ' ' + selectedItem.subtext : ''}`, priceTon: offerVal }],
+        totalTon: offerVal,
+        buyerWallet: targetAddress
+      });
       setSelectedItem(null);
       setBidAmount('');
     } catch (err: any) {
@@ -667,11 +751,18 @@ function MarketplaceContent() {
     try {
       setIsSubmitting(true);
       const nanoTons = (BigInt(Math.round(cartTotal * 1e9))).toString();
+      const orderCode = makeOrderCode();
       await tonConnectUI.sendTransaction({
         validUntil: Math.floor(Date.now() / 1000) + 600,
         network: '-239',
-        messages: [{ address: OWNER_RECIPIENT_WALLET, amount: nanoTons }],
+        messages: [{ address: OWNER_RECIPIENT_WALLET, amount: nanoTons, payload: commentPayload(orderCode) }],
       } as any, { returnStrategy: 'none' } as any);
+      reportOrder({
+        code: orderCode,
+        items: cart.map((c: any) => ({ name: `${c.name}${c.subtext ? ' ' + c.subtext : ''}`, priceTon: c.priceTon })),
+        totalTon: cartTotal,
+        buyerWallet: targetAddress
+      });
       setCart([]);
       closeCart();
     } catch (err: any) {
@@ -692,7 +783,7 @@ function MarketplaceContent() {
   return (
     <div 
       dir="ltr"
-      className="min-h-screen flex flex-col bg-[#121820] text-white antialiased select-none pb-32 outline-none"
+      className="min-h-screen flex flex-col bg-[#121820] text-white antialiased select-none pb-12 outline-none"
       style={{
         fontFamily: "'Inter', sans-serif",
         ['--bg' as any]: '#121820',
@@ -784,7 +875,7 @@ function MarketplaceContent() {
         </div>
 
         {/* Scrolling Tabs */}
-        {page === 'market' && <div className="flex gap-5 px-3.5 overflow-x-auto whitespace-nowrap outline-none border-0 select-none">
+        <div className="flex gap-5 px-3.5 overflow-x-auto whitespace-nowrap outline-none border-0 select-none">
           {[
             { id: 'numbers', label: 'Numbers' },
             { id: 'gifts', label: 'Gifts' },
@@ -808,10 +899,10 @@ function MarketplaceContent() {
               )}
             </button>
           ))}
-        </div>}
+        </div>
       </div>
 
-      {page === 'market' && <main key={activeTab} className="mk-up px-3.5 pt-5 pb-8">
+      <main key={activeTab} className="mk-up px-3.5 pt-5 pb-8">
         <h1 data-kit-slot="title" className="text-[22px] leading-[28px] font-extrabold tracking-tight text-center" style={{ textWrap: 'balance' }}>
           {currentCategory.title}
         </h1>
@@ -910,7 +1001,7 @@ function MarketplaceContent() {
                       onClick={() => { setSelectedItem(item); setBidAmount(item.priceTon.toString()); }}
                       className="mk-press relative block w-full aspect-square bg-[#121820] outline-none border-0 p-0"
                     >
-                      <img src={item.image} alt={item.name} loading="lazy" decoding="async" draggable={false} className="w-full h-full object-cover" />
+                      <img src={item.image} alt={item.name} onError={imgFallback(item.slug)} loading="lazy" decoding="async" draggable={false} className="w-full h-full object-cover" />
                       <span className="absolute left-1.5 bottom-1.5 px-1.5 py-[2px] rounded-md bg-black/45 text-[10px] font-bold text-white leading-none">
                         {item.subtext}
                       </span>
@@ -1004,109 +1095,7 @@ function MarketplaceContent() {
         </div>
         )}
 
-      </main>}
-
-      {/* Profile page */}
-      {page === 'profile' && (
-        <div className="mk-up px-3.5 pt-5 space-y-3.5">
-          <div className="rounded-[18px] bg-[#1a2230] border border-[#1e293b] overflow-hidden">
-            <div className="flex items-center gap-3 p-3.5">
-              {tgUser?.photo_url ? (
-                <img src={tgUser.photo_url} alt="" className="w-14 h-14 rounded-[14px] object-cover" />
-              ) : (
-                <div className="w-14 h-14 rounded-[14px] bg-[#2481cc] flex items-center justify-center text-[22px] font-extrabold">{(tgUser?.first_name || 'U').charAt(0)}</div>
-              )}
-              <div className="flex-1 min-w-0">
-                <div className="text-[18px] font-extrabold truncate">{tgUser?.username || tgUser?.first_name || 'Guest'}</div>
-                <div className="text-[12px] text-[#8794a8] font-medium truncate">{activeAddress ? activeAddress.slice(0, 6) + '...' + activeAddress.slice(-4) : 'Wallet not connected'}</div>
-              </div>
-              <button onClick={() => setPage('gifts')} className="mk-press px-3 py-2 rounded-[12px] bg-[#121820] text-left">
-                <div className="text-[11px] text-[#8794a8] font-bold">Inventory</div>
-                <div className="text-[16px] font-extrabold">{cart.length} 🎁</div>
-              </button>
-            </div>
-            <div className="grid grid-cols-3 border-t border-[#1e293b] px-3.5 py-3 text-[12px]">
-              <div><div className="font-extrabold text-[14px]">0 <span className="text-[#8794a8]">TON</span></div><div className="text-[#8794a8] font-medium">Inventory Cost</div></div>
-              <div><div className="font-extrabold text-[14px]">0/0</div><div className="text-[#8794a8] font-medium">Bought/Sold</div></div>
-              <div><div className="font-extrabold text-[14px]">0 <span className="text-[#8794a8]">TON</span></div><div className="text-[#8794a8] font-medium">Total Volume</div></div>
-            </div>
-          </div>
-          {activeAddress ? (
-            <button onClick={handleDisconnect} className="mk-press w-full h-11 rounded-[12px] bg-red-500/10 border border-red-500/30 text-red-400 text-[13px] font-bold">Disconnect Wallet</button>
-          ) : (
-            <button onClick={handleWalletClick} className="mk-press w-full h-11 rounded-[12px] bg-[#2481cc] text-[14px] font-bold">Connect Wallet</button>
-          )}
-        </div>
-      )}
-
-      {/* My Gifts page */}
-      {page === 'gifts' && (
-        <div className="mk-up px-3.5 pt-5">
-          <h1 className="text-[22px] font-extrabold tracking-tight text-center">My Gifts</h1>
-          {cart.length === 0 ? (
-            <div className="mt-10 text-center">
-              <div className="text-[44px]">🎁</div>
-              <div className="mt-2 text-[15px] font-bold">No gifts yet</div>
-              <div className="mt-1 text-[13px] text-[#8794a8]">Gifts you buy will show up here.</div>
-              <button onClick={() => setPage('market')} className="mk-press mt-5 h-10 px-5 rounded-full bg-[#2481cc] text-[13px] font-bold">Go to Market</button>
-            </div>
-          ) : (
-            <div className="mt-4 space-y-2">
-              {cart.map(c => (
-                <div key={c.id} className="flex items-center gap-3 p-3 rounded-[12px] bg-[#1a2230] border border-[#1e293b]">
-                  {c.image && <img src={c.image} alt="" className="w-10 h-10 rounded-[10px] object-cover" />}
-                  <div className="flex-1 min-w-0 text-[14px] font-bold truncate">{c.name}</div>
-                  <div className="text-[13px] font-extrabold">{c.priceTon} TON</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Event page */}
-      {page === 'event' && (
-        <div className="mk-up px-3.5 pt-5 text-center">
-          <h1 className="text-[22px] font-extrabold tracking-tight">Events</h1>
-          <div className="mt-10 text-[44px]">🏆</div>
-          <div className="mt-2 text-[15px] font-bold">No active events</div>
-          <div className="mt-1 text-[13px] text-[#8794a8]">New events and rewards will appear here.</div>
-        </div>
-      )}
-
-      {/* Games page */}
-      {page === 'games' && (
-        <div className="mk-up px-3.5 pt-5 text-center">
-          <h1 className="text-[22px] font-extrabold tracking-tight">Games</h1>
-          <div className="mt-10 text-[44px]">🎮</div>
-          <div className="mt-2 text-[15px] font-bold">No games yet</div>
-          <div className="mt-1 text-[13px] text-[#8794a8]">Play games and win gifts here soon.</div>
-        </div>
-      )}
-
-      {/* Bottom Navigation */}
-      <div className="fixed left-0 right-0 bottom-0 z-40 px-3 flex items-center gap-2.5" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 14px)' }}>
-        <div className="flex-1 h-[66px] rounded-full bg-[#1c1f24] border border-white/[0.06] flex items-center justify-around px-1 shadow-xl shadow-black/40">
-          {([
-            ['market', 'Market', <path key="m" fillRule="evenodd" d="M6 21V9a6 6 0 0 1 12 0v12h-4.3v-3.6a1.7 1.7 0 0 0-3.4 0V21zM10.4 8.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0z" />],
-            ['games', 'Games', <path key="gm" fillRule="evenodd" d="M7 6h10a5 5 0 0 1 5 5v2a4.5 4.5 0 0 1-8 2.8h-4A4.5 4.5 0 0 1 2 13v-2a5 5 0 0 1 5-5zM6.5 8.8h1.8v1.6h1.6v1.8H8.3v1.6H6.5v-1.6H4.9v-1.8h1.6zM14.6 10.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0zM16.8 12.9a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0z" />],
-            ['gifts', 'My Gifts', <path key="g" d="M3 8.2h8.1V12H3zM12.9 8.2H21V12h-8.1zM4 13.4h7.1V21H5a1 1 0 0 1-1-1zM12.9 13.4H20V20a1 1 0 0 1-1 1h-6.1zM11 7.4C9.3 3.8 5.4 4.2 5.8 6.3c.3 1.2 2.2 1.3 5.2 1.3zM13 7.4c1.7-3.6 5.6-3.2 5.2-1.1-.3 1.2-2.2 1.3-5.2 1.3z" />],
-            ['event', 'Event', <path key="e" fillRule="evenodd" d="M7 3h10v1.8h3.2V7a4 4 0 0 1-3.7 4A5 5 0 0 1 13 13.8V17h3.2v4H7.8v-4H11v-3.2A5 5 0 0 1 7.5 11 4 4 0 0 1 3.8 7V4.8H7zM5.6 6.6V7a2.2 2.2 0 0 0 1.4 2V6.6zM18.4 6.6H17V9a2.2 2.2 0 0 0 1.4-2z" />]
-          ] as [typeof page, string, any][]).map(([id, label, icon]) => (
-            <button key={id} onClick={() => { setPage(id); window.scrollTo(0, 0); }} className={`mk-press flex flex-col items-center gap-0.5 px-1.5 bg-transparent border-0 outline-none ${page === id ? 'text-white' : 'text-[#8a8f98]'}`}>
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">{icon}</svg>
-              <span className="text-[11px] font-bold">{label}</span>
-            </button>
-          ))}
-        </div>
-        <button onClick={() => { setPage('profile'); window.scrollTo(0, 0); }} aria-label="Profile" className="mk-press w-[66px] h-[66px] shrink-0 rounded-full bg-[#1c1f24] border border-white/[0.06] flex items-center justify-center shadow-xl shadow-black/40 outline-none">
-          {tgUser?.photo_url ? (
-            <img src={tgUser.photo_url} alt="" className={`w-[52px] h-[52px] rounded-full object-cover border-2 ${page === 'profile' ? 'border-[#2481cc]' : 'border-[#2481cc]/60'}`} />
-          ) : (
-            <div className={`w-[52px] h-[52px] rounded-full bg-[#2481cc] flex items-center justify-center text-[20px] font-extrabold border-2 ${page === 'profile' ? 'border-white' : 'border-transparent'}`}>{(tgUser?.first_name || 'U').charAt(0)}</div>
-          )}
-        </button>
-      </div>
+      </main>
 
       {/* Cart Sheet */}
       {showCart && (
@@ -1131,7 +1120,7 @@ function MarketplaceContent() {
               <div className="flex-1 overflow-y-auto -mx-1 px-1 space-y-2" style={{ overscrollBehavior: 'contain' }}>
                 {cart.map(c => (
                   <div key={c.id} className="flex items-center gap-3 p-2 rounded-xl bg-[#121820] border border-[#1e293b]">
-                    {c.image && <img src={c.image} alt={c.name} className="w-11 h-11 rounded-lg object-cover shrink-0" />}
+                    {c.image && <img src={c.image} alt={c.name} onError={imgFallback(c.slug)} className="w-11 h-11 rounded-lg object-cover shrink-0" />}
                     <div className="flex-1 min-w-0">
                       <div className="text-[13px] font-extrabold text-white truncate">{c.name}</div>
                       <div className="text-[11px] text-[#8794a8] font-medium">{c.subtext}</div>
@@ -1307,7 +1296,7 @@ function MarketplaceContent() {
             </div>
 
             {selectedItem.image && (
-              <img src={selectedItem.image} alt={selectedItem.name} className="w-32 h-32 mx-auto rounded-2xl object-cover border border-[#1e293b]" />
+              <img src={selectedItem.image} alt={selectedItem.name} onError={imgFallback(selectedItem.slug)} className="w-32 h-32 mx-auto rounded-2xl object-cover border border-[#1e293b]" />
             )}
 
             <div className="text-center py-2 border-b border-[#1e293b]">
@@ -1370,15 +1359,35 @@ function MarketplaceContent() {
   );
 }
 
+// If anything crashes, show a reload button instead of a blank white screen
+class SafeBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(err: any) { console.log('App error:', err); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div style={{ minHeight: '100vh', background: '#121820', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, fontFamily: 'sans-serif' }}>
+        <div style={{ fontWeight: 700, fontSize: 17 }}>Something went wrong</div>
+        <button onClick={() => window.location.reload()} style={{ background: '#0098ea', color: '#fff', border: 0, borderRadius: 10, padding: '10px 22px', fontWeight: 700 }}>Reload</button>
+      </div>
+    );
+  }
+}
+
+const MANIFEST_URL = (typeof window !== 'undefined' ? window.location.origin : '') + '/tonconnect-manifest.json';
+
 export default function App() {
   return (
+    <SafeBoundary>
     <TonConnectUIProvider 
-      manifestUrl="https://ton-connect.github.io/demo-dapp-with-react-ui/tonconnect-manifest.json"
+      manifestUrl={MANIFEST_URL}
       actionsConfiguration={{
         returnStrategy: 'none'
       }}
     >
       <MarketplaceContent />
     </TonConnectUIProvider>
+    </SafeBoundary>
   );
 }
