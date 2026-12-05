@@ -1423,7 +1423,7 @@ function MarketplaceContent() {
         <div className={`fixed inset-0 z-50 bg-black/80 flex items-end justify-center ${modalClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeModal}>
           <div
             className={`w-full max-w-md max-h-[86vh] overflow-y-auto bg-[#121820] border-t border-[#1e293b] rounded-t-2xl px-4 pt-3.5 pb-5 space-y-3 shadow-2xl ${modalClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`}
-            style={{ overscrollBehavior: 'contain' }}
+            style={{ overscrollBehavior: 'contain', paddingBottom: `max(calc(env(safe-area-inset-bottom) + 28px), ${safeBottom + 28}px)` }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-2.5">
@@ -1474,7 +1474,7 @@ function MarketplaceContent() {
             <button
               disabled={isSubmitting}
               onClick={handlePlaceBid}
-              className="w-full h-10 rounded-[10px] bg-[#2481cc] text-[13.5px] font-bold text-white hover:brightness-110 active:scale-98 transition-all border-0 outline-none flex items-center justify-center gap-1.5 shadow-lg shadow-[#2481cc]/30 disabled:opacity-60"
+              className="w-full h-12 rounded-[12px] bg-[#2481cc] text-[15px] font-bold text-white hover:brightness-110 active:scale-98 transition-all border-0 outline-none flex items-center justify-center gap-1.5 shadow-lg shadow-[#2481cc]/30 disabled:opacity-60"
             >
               {isSubmitting ? (
                 <span>Confirming in Wallet...</span>
@@ -1491,9 +1491,9 @@ function MarketplaceContent() {
 
             <button
               onClick={() => toggleCart(selectedItem)}
-              className="w-full h-9 rounded-[10px] bg-[#1a2230] border border-[#1e293b] text-[12px] font-bold text-white hover:bg-[#202b3d] active:scale-98 transition-all flex items-center justify-center gap-2"
+              className="w-full h-11 rounded-[12px] bg-[#1a2230] border border-[#1e293b] text-[14px] font-bold text-white hover:bg-[#202b3d] active:scale-98 transition-all flex items-center justify-center gap-2"
             >
-              <CartIcon size={14} />
+              <CartIcon size={17} />
               <span>{inCart(selectedItem.id) ? 'Remove from Cart' : 'Add to Cart'}</span>
             </button>
           </div>
@@ -1503,7 +1503,7 @@ function MarketplaceContent() {
       {/* Item Bid Modal */}
       {selectedItem && !selectedItem.slug && (
         <div className={`fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4 ${modalClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeModal}>
-          <div className={`w-full max-w-md bg-[#1a2230] border-t sm:border border-[#1e293b] rounded-t-2xl sm:rounded-2xl p-5 space-y-4 shadow-2xl ${modalClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} onClick={(e) => e.stopPropagation()}>
+          <div className={`w-full max-w-md bg-[#1a2230] border-t sm:border border-[#1e293b] rounded-t-2xl sm:rounded-2xl p-5 space-y-4 shadow-2xl ${modalClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} style={{ paddingBottom: `max(calc(env(safe-area-inset-bottom) + 28px), ${safeBottom + 28}px)` }} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-extrabold tracking-wider text-[#8794a8]">Item Details</span>
               <button onClick={closeModal} className="w-7 h-7 rounded-full bg-[#121820] flex items-center justify-center text-[#8794a8] hover:text-white font-bold">✕</button>
