@@ -558,64 +558,93 @@ function fmtStars(n: number): string {
 function cleanUsername(v: string): string {
   return v.trim().replace(/^https?:\/\/(t\.me|telegram\.me)\//i, '').replace(/^@/, '').split(/[/?\s]/)[0];
 }
-function StarGlyph({ size = 22, ring }: { size?: number; ring?: string }) {
+// Telegram Star icon, same drawing Fragment uses
+const TG_STAR_D = "M 6.67 5.74 L 8.88 1.32 C 9.13 0.81 9.74 0.6 10.25 0.86 C 10.45 0.96 10.61 1.13 10.71 1.33 L 12.79 5.59 C 12.96 5.93 13.29 6.17 13.67 6.22 L 18.03 6.74 C 18.62 6.82 19.05 7.36 18.98 7.96 C 18.95 8.2 18.84 8.43 18.66 8.61 L 15.21 12.03 C 15.07 12.16 15.01 12.36 15.03 12.56 L 15.6 17.17 C 15.69 17.83 15.22 18.44 14.57 18.52 C 14.32 18.55 14.07 18.5 13.85 18.38 L 10.21 16.38 C 9.95 16.24 9.63 16.23 9.36 16.37 L 5.59 18.32 C 5.06 18.59 4.41 18.38 4.14 17.84 C 4.03 17.64 4 17.41 4.03 17.19 L 4.33 15.07 C 4.48 14.03 5.12 13.14 6.04 12.66 L 10.23 10.51 C 10.34 10.45 10.38 10.31 10.33 10.2 C 10.28 10.11 10.19 10.06 10.09 10.08 L 4.97 10.82 C 4.19 10.93 3.39 10.71 2.78 10.2 L 1.07 8.8 C 0.58 8.4 0.51 7.68 0.9 7.18 C 1.09 6.96 1.35 6.81 1.64 6.77 L 6.02 6.2 C 6.3 6.17 6.54 5.99 6.67 5.74 Z";
+function TgStarDefs() {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" className="shrink-0" style={{ overflow: 'visible' }}>
-      <defs>
-        <linearGradient id="mkStarG" x1="0.2" y1="0" x2="0.8" y2="1">
-          <stop offset="0" stopColor="#ffe17a" />
-          <stop offset="0.55" stopColor="#fdbb2d" />
-          <stop offset="1" stopColor="#f3901c" />
-        </linearGradient>
-      </defs>
-      {ring && <path d="M12 3.6l2.45 5 5.5.8-3.98 3.88.94 5.48L12 16.17l-4.91 2.59.94-5.48L4.05 9.4l5.5-.8z" fill={ring} stroke={ring} strokeWidth="6.2" strokeLinejoin="round" />}
-      <path d="M12 3.6l2.45 5 5.5.8-3.98 3.88.94 5.48L12 16.17l-4.91 2.59.94-5.48L4.05 9.4l5.5-.8z" fill="url(#mkStarG)" stroke="url(#mkStarG)" strokeWidth="3" strokeLinejoin="round" />
-      <path d="M12 6.3l1.5 3.05" stroke="#fff6c9" strokeOpacity=".55" strokeWidth="1.1" strokeLinecap="round" fill="none" />
+    <defs>
+      <linearGradient x1="25%" y1="0.825%" x2="74.92%" y2="107.86%" id="mkS2"><stop stopColor="#FFD951" offset="0%" /><stop stopColor="#FFB222" offset="100%" /></linearGradient>
+      <linearGradient x1="50%" y1="0%" x2="50%" y2="99.8%" id="mkS3"><stop stopColor="#E58F0D" offset="0%" /><stop stopColor="#EB7915" offset="100%" /></linearGradient>
+      <filter x="-5.2%" y="-5.3%" width="110.3%" height="110.6%" filterUnits="objectBoundingBox" id="mkS4">
+        <feOffset dx="1" dy="1" in="SourceAlpha" result="o" />
+        <feComposite in="o" in2="SourceAlpha" operator="arithmetic" k2="-1" k3="1" result="i" />
+        <feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.657 0" type="matrix" in="i" />
+      </filter>
+    </defs>
+  );
+}
+function TgStarShape({ x = 0, ring }: { x?: number; ring?: string }) {
+  return (
+    <g transform={`translate(${x},0)`} fill="none" fillRule="evenodd">
+      {ring && <path d={TG_STAR_D} stroke={ring} strokeWidth="2.67" />}
+      <path d={TG_STAR_D} fill="url(#mkS2)" />
+      <path d={TG_STAR_D} fill="#000" filter="url(#mkS4)" />
+      <path d={TG_STAR_D} stroke="url(#mkS3)" strokeWidth="0.89" />
+      {ring && <path d="M 5.2 19 L 14 19 L 9.8 16.7 L 5.2 19 Z" fill={ring} />}
+    </g>
+  );
+}
+function StarGlyph({ size = 20 }: { size?: number; ring?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" className="shrink-0">
+      <TgStarDefs />
+      <TgStarShape />
     </svg>
   );
 }
-function StarStack({ n, size = 18, ring = '#1a2230' }: { n: number; size?: number; ring?: string }) {
-  const count = n >= 2500 ? 3 : n >= 500 ? 2 : 1;
-  const step = Math.round(size * 0.42);
+function StarStack({ n, size = 20, ring = '#1a2230' }: { n: number; size?: number; ring?: string }) {
+  const count = n >= 10000 ? 5 : n >= 1500 ? 4 : n >= 100 ? 3 : 2;
+  const w = 20 + 3 * (count - 1);
   return (
-    <span className="relative inline-flex items-center shrink-0" style={{ width: size + 2 * step, height: size }}>
+    <svg width={size * w / 20} height={size} viewBox={`0 0 ${w} 20`} className="shrink-0">
+      <TgStarDefs />
       {Array.from({ length: count }).map((_, i) => (
-        <span key={i} className="absolute top-0" style={{ left: i * step, zIndex: count - i }}>
-          <StarGlyph size={size} ring={ring} />
-        </span>
+        <TgStarShape key={i} x={3 * (count - 1 - i)} ring={ring} />
       ))}
-    </span>
+    </svg>
   );
 }
-// Counts smoothly from the previous TON amount to the new one
+// Telegram-style rolling digits: only the digits that change slide in,
+// up when the amount grows, down when it shrinks — never counts through other values
 function AnimatedTon({ value, className = '' }: { value: number; className?: string }) {
-  const [shown, setShown] = useState(value);
-  const [bump, setBump] = useState(0);
-  const fromRef = useRef(value);
-  const shownRef = useRef(value);
+  const text = fmtTon(value);
+  const prevRef = useRef<{ text: string; value: number }>({ text, value });
+  const [state, setState] = useState<{ text: string; prev: string; dir: 'up' | 'down' | ''; id: number }>({ text, prev: text, dir: '', id: 0 });
   useEffect(() => {
-    const from = shownRef.current;
-    const to = value;
-    if (from === to) return;
-    fromRef.current = from;
-    setBump(b => b + 1);
-    const reduce = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) { shownRef.current = to; setShown(to); return; }
-    const dur = 420;
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (t: number) => {
-      const k = Math.min(1, (t - t0) / dur);
-      const e = 1 - Math.pow(1 - k, 3);
-      const v = Math.round((from + (to - from) * e) * 10000) / 10000;
-      shownRef.current = v;
-      setShown(v);
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value]);
-  return <span key={bump} className={'mk-ton-pop tabular-nums ' + className}>{fmtTon(shown)}</span>;
+    const p = prevRef.current;
+    if (p.text === text) return;
+    setState(st => ({ text, prev: p.text, dir: value > p.value ? 'up' : 'down', id: st.id + 1 }));
+    prevRef.current = { text, value };
+  }, [text, value]);
+  const cur = state.text;
+  const prev = state.prev;
+  // align by the decimal point so the same place values are compared
+  const split = (t: string) => { const i = t.indexOf('.'); return i < 0 ? [t, ''] : [t.slice(0, i), t.slice(i)]; };
+  const [ci, cf] = split(cur);
+  const [pi, pf] = split(prev);
+  const lenChanged = ci.length !== pi.length;
+  return (
+    <span className={'inline-flex tabular-nums ' + className} style={{ overflow: 'hidden', lineHeight: 1.15 }}>
+      {cur.split('').map((ch, i) => {
+        let changed: boolean;
+        if (i < ci.length) {
+          const pIdx = pi.length - (ci.length - i);
+          changed = lenChanged || pIdx < 0 || pi[pIdx] !== ch;
+        } else {
+          const fIdx = i - ci.length;
+          changed = lenChanged || pf[fIdx] !== ch;
+        }
+        const anim = state.dir && changed;
+        return (
+          <span
+            key={anim ? `${i}-${state.id}` : `${i}-s`}
+            className={anim ? (state.dir === 'up' ? 'mk-dig-up' : 'mk-dig-down') : ''}
+            style={{ display: 'inline-block' }}
+          >{ch}</span>
+        );
+      })}
+    </span>
+  );
 }
 
 function MarketplaceContent() {
@@ -1105,8 +1134,10 @@ function MarketplaceContent() {
         @keyframes mkPop { from { opacity: 0; transform: translate3d(0,-6px,0) scale(.96) } to { opacity: 1; transform: none } }
         @keyframes mkUp { from { opacity: 0; transform: translate3d(0,8px,0) } to { opacity: 1; transform: none } }
         @keyframes mkBar { from { transform: scaleX(0) } to { transform: scaleX(1) } }
-        @keyframes mkTonPop { 0% { opacity: .35; transform: translate3d(0,5px,0) } 100% { opacity: 1; transform: none } }
-        .mk-ton-pop { display: inline-block; animation: mkTonPop .32s cubic-bezier(.2,.8,.2,1) both; will-change: transform, opacity }
+        @keyframes mkDigUp { from { opacity: 0; transform: translate3d(0,70%,0) } to { opacity: 1; transform: none } }
+        @keyframes mkDigDown { from { opacity: 0; transform: translate3d(0,-70%,0) } to { opacity: 1; transform: none } }
+        .mk-dig-up { animation: mkDigUp .26s cubic-bezier(.2,.8,.2,1) both }
+        .mk-dig-down { animation: mkDigDown .26s cubic-bezier(.2,.8,.2,1) both }
         .mk-fade { animation: mkFade .2s ease-out both; }
         .mk-fade-out { animation: mkFadeOut .2s ease-in both; }
         .mk-slide-in { animation: mkSlideIn .28s cubic-bezier(.22,1,.36,1) both; will-change: transform; }
@@ -1301,7 +1332,7 @@ function MarketplaceContent() {
                 <span className={`w-[18px] h-[18px] rounded-full shrink-0 flex items-center justify-center border-2 ${active ? 'border-[#2481cc]' : 'border-[#5b6678]'}`}>
                   {active && <span className="w-[8px] h-[8px] rounded-full bg-[#2481cc]"></span>}
                 </span>
-                <StarStack n={n} size={17} />
+                <StarStack n={n} size={18} />
                 <span className="text-[14px] font-bold text-white">{fmtStars(n)} Stars</span>
                 <span className="ml-auto flex items-center gap-1 text-[14px] font-bold text-white">
                   <TonIcon size={13} />{fmtTon(starsToTon(n))}
