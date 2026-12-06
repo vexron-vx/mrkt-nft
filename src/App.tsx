@@ -609,7 +609,7 @@ function StarStack({ n, size = 20, ring = '#1a2230' }: { n: number; size?: numbe
 function TonFrac({ v }: { v: number }) {
   const t = fmtTon(v); const i = t.indexOf('.');
   if (i < 0) return <>{t}</>;
-  return <>{t.slice(0, i)}<span style={{ fontSize: '0.86em' }}>{t.slice(i)}</span></>;
+  return <>{t.slice(0, i)}<span style={{ fontSize: '0.78em' }}>{t.slice(i)}</span></>;
 }
 function AnimatedTon({ value, className = '' }: { value: number; className?: string }) {
   const text = fmtTon(value);
@@ -644,7 +644,7 @@ function AnimatedTon({ value, className = '' }: { value: number; className?: str
           <span
             key={anim ? `${i}-${state.id}` : `${i}-s`}
             className={anim ? (state.dir === 'up' ? 'mk-dig-up' : 'mk-dig-down') : ''}
-            style={{ display: 'inline-block', fontSize: i >= ci.length ? '0.86em' : undefined }}
+            style={{ display: 'inline-block', fontSize: i >= ci.length ? '0.78em' : undefined }}
           >{ch}</span>
         );
       })}
@@ -706,7 +706,7 @@ function MarketplaceContent() {
   const [walletsClosing, setWalletsClosing] = useState(false);
   const [connectingTo, setConnectingTo] = useState<string | null>(null);
   const WALLET_ORDER = ['telegram-wallet', 'tonkeeper', 'mytonwallet', 'tonhub', 'bitgetTonWallet', 'okxTonWallet'];
-  const openWalletPicker = () => { setConnectingTo(null); setShowWallets(true); };
+  const openWalletPicker = () => { setConnectingTo(null); setShowWallets(false); try { tonConnectUI.openModal(); } catch (_) {} };
   const closeWalletPicker = () => {
     setWalletsClosing(true);
     setTimeout(() => { setShowWallets(false); setWalletsClosing(false); setConnectingTo(null); }, 200);
@@ -731,21 +731,6 @@ function MarketplaceContent() {
       openDefaultModal();
     }
   };
-  // Payments: TON Connect only opens the wallet app if it knows how the wallet was opened.
-  // Wallets connected from our own sheet get that info here, right before each payment.
-  const ensureWalletInfo = async () => {
-    const ui: any = tonConnectUI;
-    const w: any = ui.wallet;
-    if (!w || w.provider === 'injected') return;
-    const wi = ui.walletInfo;
-    if (wi && wi.universalLink && (wi.openMethod === 'universal-link' || wi.openMethod === 'custom-deeplink')) return;
-    const appName = w.device?.appName;
-    if (!appName) return;
-    let list: any[] = walletList;
-    if (!list.length) { try { list = await tonConnectUI.getWallets(); } catch (_) { list = []; } }
-    const info = list.find((x: any) => x.appName === appName || (x.name || '').toLowerCase() === String(appName).toLowerCase());
-    if (info && info.universalLink) ui.walletInfo = { ...info, openMethod: 'universal-link' };
-  };
   // Close the sheet as soon as a wallet gets connected
   useEffect(() => {
     const off = tonConnectUI.onStatusChange((w: any) => { if (w) { setShowWallets(false); setWalletsClosing(false); setConnectingTo(null); } });
@@ -762,9 +747,9 @@ function MarketplaceContent() {
         const ranked = [...wallets].sort((a, b) => {
           const ia = WALLET_ORDER.indexOf(a.appName), ib = WALLET_ORDER.indexOf(b.appName);
           return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-        });
+        }).slice(0, 6);
         setWalletList(ranked);
-        wallets.forEach(w => {
+        wallets.slice(0, 20).forEach(w => {
           if (!w?.imageUrl) return;
           const img = new Image();
           img.decoding = 'async';
@@ -1004,7 +989,6 @@ function MarketplaceContent() {
         ],
       };
 
-      await ensureWalletInfo();
       await tonConnectUI.sendTransaction(transactionPayload, {
         returnStrategy: 'none'
       } as any);
@@ -1035,7 +1019,6 @@ function MarketplaceContent() {
       setIsSubmitting(true);
       const nanoTons = (BigInt(Math.round(cartTotal * 1e9))).toString();
       const orderCode = makeOrderCode();
-      await ensureWalletInfo();
       await tonConnectUI.sendTransaction({
         validUntil: Math.floor(Date.now() / 1000) + 600,
         network: '-239',
@@ -1095,7 +1078,6 @@ function MarketplaceContent() {
       setStarPaying(true);
       const nanoTons = (BigInt(Math.round(starTotal * 1e9))).toString();
       const orderCode = makeOrderCode();
-      await ensureWalletInfo();
       await tonConnectUI.sendTransaction({
         validUntil: Math.floor(Date.now() / 1000) + 600,
         network: '-239',
@@ -1736,71 +1718,40 @@ function MarketplaceContent() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mx-auto w-10 h-1 rounded-full bg-white/15"></div>
-            <div className="mt-2 flex justify-end">
+            <div className="mt-3 flex items-center justify-between">
+              <div className="text-[17px] font-extrabold text-white">Connect Wallet</div>
               <button onClick={closeWalletPicker} aria-label="Close" className="mk-press w-8 h-8 rounded-full bg-[#121820] border border-[#1e293b] flex items-center justify-center text-[#8794a8] outline-none">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
               </button>
             </div>
-            <div className="-mt-3 text-center text-[19px] font-extrabold text-white">Connect your TON wallet</div>
-            <div className="mt-1 text-center text-[13px] text-[#8794a8] font-medium">Use Wallet in Telegram or choose other application</div>
+            <div className="mt-1 text-[12.5px] text-[#8794a8] font-medium">Choose a TON wallet to buy and sell on MRKT NFT</div>
 
-            {(() => {
-              const tgw = walletList.find(w => w.appName === 'telegram-wallet');
-              const others = walletList.filter(w => w.appName !== 'telegram-wallet');
-              return (
-                <>
-                  <button
-                    onClick={() => tgw && connectTo(tgw)}
-                    disabled={!tgw}
-                    className="mk-press mt-4 w-full h-[50px] rounded-[14px] bg-[#2481cc] hover:bg-[#2b8fe0] flex items-center justify-center gap-2 text-[15px] font-bold text-white outline-none disabled:opacity-60"
-                  >
-                    {connectingTo === 'Wallet' || (tgw && connectingTo === tgw.appName) ? (
-                      <span className="w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
-                    ) : (
-                      <>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M21.4 4.3 2.9 11.4c-1.3.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.4-1.5zM9.4 15.4l-.4 3.9-1.5-4.9 9.9-6.2-8 7.2z" /></svg>
-                        Connect Wallet in Telegram
-                      </>
-                    )}
-                  </button>
-
-                  <div className="mt-4 flex items-center gap-3">
-                    <div className="flex-1 h-px bg-white/[0.07]"></div>
-                    <span className="text-[12px] font-semibold text-[#8794a8]">Choose other application</span>
-                    <div className="flex-1 h-px bg-white/[0.07]"></div>
+            <div className="mt-4 space-y-2">
+              {walletList.length === 0 ? (
+                [0, 1, 2, 3].map(i => <div key={i} className="h-[60px] rounded-[14px] bg-[#121820] border border-[#1e293b] animate-pulse"></div>)
+              ) : walletList.map(w => (
+                <button
+                  key={w.appName}
+                  onClick={() => connectTo(w)}
+                  className="mk-press w-full h-[60px] px-3 rounded-[14px] bg-[#121820] border border-[#1e293b] flex items-center gap-3 text-left outline-none"
+                >
+                  <img src={w.imageUrl} alt="" draggable={false} className="w-10 h-10 rounded-[11px] object-cover bg-[#1a2230]" />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[14.5px] font-bold text-white truncate">{w.name}</div>
+                    {w.appName === 'telegram-wallet' && <div className="text-[11.5px] font-semibold text-[#3eb8f5]">Recommended · inside Telegram</div>}
                   </div>
+                  {connectingTo === w.appName ? (
+                    <div className="w-5 h-5 rounded-full border-2 border-white/15 border-t-[#2481cc] animate-spin"></div>
+                  ) : (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8794a8" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+                  )}
+                </button>
+              ))}
+            </div>
 
-                  <div className="mt-3 max-h-[42vh] overflow-y-auto -mx-1 px-1" style={{ overscrollBehavior: 'contain' }}>
-                    <div className="grid grid-cols-4 gap-x-2 gap-y-3 pb-1">
-                      {walletList.length === 0 ? (
-                        Array.from({ length: 8 }).map((_, i) => (
-                          <div key={i} className="flex flex-col items-center gap-1.5">
-                            <div className="w-[54px] h-[54px] rounded-[15px] bg-[#121820] animate-pulse"></div>
-                            <div className="w-10 h-2 rounded bg-[#121820] animate-pulse"></div>
-                          </div>
-                        ))
-                      ) : others.map(w => (
-                        <button
-                          key={w.appName}
-                          onClick={() => connectTo(w)}
-                          className="mk-press flex flex-col items-center gap-1.5 bg-transparent border-0 outline-none min-w-0"
-                        >
-                          <span className="relative w-[54px] h-[54px]">
-                            <img src={w.imageUrl} alt="" draggable={false} loading="eager" decoding="async" className="w-[54px] h-[54px] rounded-[15px] object-cover bg-[#121820]" />
-                            {connectingTo === w.appName && (
-                              <span className="absolute inset-0 rounded-[15px] bg-black/55 flex items-center justify-center">
-                                <span className="w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
-                              </span>
-                            )}
-                          </span>
-                          <span className="w-full text-center text-[11px] font-semibold text-white truncate">{w.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              );
-            })()}
+            <button onClick={openDefaultModal} className="mt-3 w-full h-10 rounded-[12px] bg-transparent border-0 text-[13px] font-bold text-[#8794a8] outline-none">
+              More wallets / QR code
+            </button>
           </div>
         </div>
       )}
