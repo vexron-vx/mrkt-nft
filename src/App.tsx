@@ -606,6 +606,11 @@ function StarStack({ n, size = 20, ring = '#1a2230' }: { n: number; size?: numbe
 }
 // Telegram-style rolling digits: only the digits that change slide in,
 // up when the amount grows, down when it shrinks — never counts through other values
+function TonFrac({ v }: { v: number }) {
+  const t = fmtTon(v); const i = t.indexOf('.');
+  if (i < 0) return <>{t}</>;
+  return <>{t.slice(0, i)}<span style={{ fontSize: '0.78em' }}>{t.slice(i)}</span></>;
+}
 function AnimatedTon({ value, className = '' }: { value: number; className?: string }) {
   const text = fmtTon(value);
   const prevRef = useRef<{ text: string; value: number }>({ text, value });
@@ -624,7 +629,7 @@ function AnimatedTon({ value, className = '' }: { value: number; className?: str
   const [pi, pf] = split(prev);
   const lenChanged = ci.length !== pi.length;
   return (
-    <span className={'inline-flex tabular-nums ' + className} style={{ overflow: 'hidden', lineHeight: 1.15 }}>
+    <span className={'inline-flex tabular-nums ' + className} style={{ overflow: 'hidden', lineHeight: 1.15, alignItems: 'baseline' }}>
       {cur.split('').map((ch, i) => {
         let changed: boolean;
         if (i < ci.length) {
@@ -639,7 +644,7 @@ function AnimatedTon({ value, className = '' }: { value: number; className?: str
           <span
             key={anim ? `${i}-${state.id}` : `${i}-s`}
             className={anim ? (state.dir === 'up' ? 'mk-dig-up' : 'mk-dig-down') : ''}
-            style={{ display: 'inline-block' }}
+            style={{ display: 'inline-block', fontSize: i >= ci.length ? '0.78em' : undefined }}
           >{ch}</span>
         );
       })}
@@ -701,7 +706,7 @@ function MarketplaceContent() {
   const [walletsClosing, setWalletsClosing] = useState(false);
   const [connectingTo, setConnectingTo] = useState<string | null>(null);
   const WALLET_ORDER = ['telegram-wallet', 'tonkeeper', 'mytonwallet', 'tonhub', 'bitgetTonWallet', 'okxTonWallet'];
-  const openWalletPicker = () => { setConnectingTo(null); setShowWallets(true); };
+  const openWalletPicker = () => { setConnectingTo(null); setShowWallets(false); try { tonConnectUI.openModal(); } catch (_) {} };
   const closeWalletPicker = () => {
     setWalletsClosing(true);
     setTimeout(() => { setShowWallets(false); setWalletsClosing(false); setConnectingTo(null); }, 200);
@@ -1335,7 +1340,7 @@ function MarketplaceContent() {
                 <StarStack n={n} size={18} />
                 <span className="text-[14px] font-bold text-white">{fmtStars(n)} Stars</span>
                 <span className="ml-auto flex items-center gap-1 text-[14px] font-bold text-white">
-                  <TonIcon size={13} />{fmtTon(starsToTon(n))}
+                  <TonIcon size={13} /><span className="tabular-nums"><TonFrac v={starsToTon(n)} /></span>
                 </span>
               </button>
             );
