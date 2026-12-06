@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   TonConnectUIProvider, 
   useTonConnectUI, 
@@ -558,30 +558,64 @@ function fmtStars(n: number): string {
 function cleanUsername(v: string): string {
   return v.trim().replace(/^https?:\/\/(t\.me|telegram\.me)\//i, '').replace(/^@/, '').split(/[/?\s]/)[0];
 }
-function StarGlyph({ size = 22 }: { size?: number }) {
+function StarGlyph({ size = 22, ring }: { size?: number; ring?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" className="shrink-0">
+    <svg width={size} height={size} viewBox="0 0 24 24" className="shrink-0" style={{ overflow: 'visible' }}>
       <defs>
-        <linearGradient id="mkStarG" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffd75e" />
-          <stop offset="1" stopColor="#f5a70f" />
+        <linearGradient id="mkStarG" x1="0.2" y1="0" x2="0.8" y2="1">
+          <stop offset="0" stopColor="#ffe17a" />
+          <stop offset="0.55" stopColor="#fdbb2d" />
+          <stop offset="1" stopColor="#f3901c" />
         </linearGradient>
       </defs>
-      <path d="M12 2.2l2.95 6.1 6.7.9-4.9 4.6 1.2 6.6L12 17.2l-5.95 3.2 1.2-6.6-4.9-4.6 6.7-.9z" fill="url(#mkStarG)" stroke="#d98a06" strokeWidth="0.8" strokeLinejoin="round" />
+      {ring && <path d="M12 3.6l2.45 5 5.5.8-3.98 3.88.94 5.48L12 16.17l-4.91 2.59.94-5.48L4.05 9.4l5.5-.8z" fill={ring} stroke={ring} strokeWidth="6.2" strokeLinejoin="round" />}
+      <path d="M12 3.6l2.45 5 5.5.8-3.98 3.88.94 5.48L12 16.17l-4.91 2.59.94-5.48L4.05 9.4l5.5-.8z" fill="url(#mkStarG)" stroke="url(#mkStarG)" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M12 6.3l1.5 3.05" stroke="#fff6c9" strokeOpacity=".55" strokeWidth="1.1" strokeLinecap="round" fill="none" />
     </svg>
   );
 }
-function StarStack({ n }: { n: number }) {
+function StarStack({ n, size = 18, ring = '#1a2230' }: { n: number; size?: number; ring?: string }) {
   const count = n >= 2500 ? 3 : n >= 500 ? 2 : 1;
+  const step = Math.round(size * 0.42);
   return (
-    <span className="relative inline-flex items-center shrink-0" style={{ width: 22 + (count - 1) * 7, height: 22 }}>
+    <span className="relative inline-flex items-center shrink-0" style={{ width: size + 2 * step, height: size }}>
       {Array.from({ length: count }).map((_, i) => (
-        <span key={i} className="absolute top-0" style={{ left: (count - 1 - i) * 7, opacity: i === 0 ? 1 : 0.85 - i * 0.15, zIndex: count - i }}>
-          <StarGlyph size={22} />
+        <span key={i} className="absolute top-0" style={{ left: i * step, zIndex: count - i }}>
+          <StarGlyph size={size} ring={ring} />
         </span>
       ))}
     </span>
   );
+}
+// Counts smoothly from the previous TON amount to the new one
+function AnimatedTon({ value, className = '' }: { value: number; className?: string }) {
+  const [shown, setShown] = useState(value);
+  const [bump, setBump] = useState(0);
+  const fromRef = useRef(value);
+  const shownRef = useRef(value);
+  useEffect(() => {
+    const from = shownRef.current;
+    const to = value;
+    if (from === to) return;
+    fromRef.current = from;
+    setBump(b => b + 1);
+    const reduce = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { shownRef.current = to; setShown(to); return; }
+    const dur = 420;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / dur);
+      const e = 1 - Math.pow(1 - k, 3);
+      const v = Math.round((from + (to - from) * e) * 10000) / 10000;
+      shownRef.current = v;
+      setShown(v);
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <span key={bump} className={'mk-ton-pop tabular-nums ' + className}>{fmtTon(shown)}</span>;
 }
 
 function MarketplaceContent() {
@@ -1045,7 +1079,7 @@ function MarketplaceContent() {
       style={{
         overscrollBehavior: 'none',
         WebkitOverflowScrolling: 'touch' as any,
-        paddingBottom: `calc(env(safe-area-inset-bottom) + ${safeBottom}px + 120px)`,
+        paddingBottom: `calc(max(env(safe-area-inset-bottom), ${safeBottom}px) + 88px)`,
         fontFamily: "'Inter', sans-serif",
         ['--bg' as any]: '#121820',
         ['--surface' as any]: '#1a2230',
@@ -1071,6 +1105,8 @@ function MarketplaceContent() {
         @keyframes mkPop { from { opacity: 0; transform: translate3d(0,-6px,0) scale(.96) } to { opacity: 1; transform: none } }
         @keyframes mkUp { from { opacity: 0; transform: translate3d(0,8px,0) } to { opacity: 1; transform: none } }
         @keyframes mkBar { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+        @keyframes mkTonPop { 0% { opacity: .35; transform: translate3d(0,5px,0) } 100% { opacity: 1; transform: none } }
+        .mk-ton-pop { display: inline-block; animation: mkTonPop .32s cubic-bezier(.2,.8,.2,1) both; will-change: transform, opacity }
         .mk-fade { animation: mkFade .2s ease-out both; }
         .mk-fade-out { animation: mkFadeOut .2s ease-in both; }
         .mk-slide-in { animation: mkSlideIn .28s cubic-bezier(.22,1,.36,1) both; will-change: transform; }
@@ -1166,17 +1202,17 @@ function MarketplaceContent() {
         </div>}
       </div>
 
-      {page === 'market' && activeTab === 'stars' && <main key="stars" className="mk-up px-3.5 pt-5 pb-8">
-        <h1 className="text-[22px] leading-[28px] font-extrabold tracking-tight text-center flex items-center justify-center gap-2">
-          Buy Telegram Stars <StarGlyph size={24} />
+      {page === 'market' && activeTab === 'stars' && <main key="stars" className="mk-up px-3.5 pt-5 pb-3">
+        <h1 className="text-[20px] leading-[26px] font-extrabold tracking-tight text-center flex items-center justify-center gap-1.5">
+          Buy Telegram Stars <StarGlyph size={17} />
         </h1>
-        <p className="mt-1.5 text-[14px] leading-[20px] text-[#8794a8] text-center font-medium">
+        <p className="mt-1 text-[13px] leading-[18px] text-[#8794a8] text-center font-medium">
           Top up Stars Balance for yourself or your friends and colleagues.
         </p>
 
         {/* Recipient */}
-        <div className="mt-5 px-1 text-[15px] font-bold text-white">Choose recipient</div>
-        <div className="mt-2.5 flex items-center gap-2.5 h-12 px-3.5 rounded-[12px] bg-white/[0.05] border border-white/[0.06] focus-within:border-[#2481cc] transition-colors">
+        <div className="mt-5 px-1 text-[13px] font-bold text-white">Choose recipient</div>
+        <div className="mt-2 flex items-center gap-2.5 h-11 px-3 rounded-[10px] bg-white/[0.05] border border-white/[0.06] focus-within:border-[#2481cc] transition-colors">
           {starLookup.status === 'found' ? (
             starLookup.photo ? (
               <img src={starLookup.photo} alt="" className="w-7 h-7 rounded-full object-cover shrink-0" />
@@ -1228,9 +1264,9 @@ function MarketplaceContent() {
         )}
 
         {/* Quantity */}
-        <div className="mt-6 px-1 text-[15px] font-bold text-white">Choose quantity of Telegram Stars</div>
-        <div className={`mt-2.5 flex items-center gap-2.5 h-12 px-3.5 rounded-[12px] bg-white/[0.05] border transition-colors ${starCustom && !starAmountValid ? 'border-[#f87171]/70' : 'border-white/[0.06] focus-within:border-[#2481cc]'}`}>
-          <StarGlyph size={20} />
+        <div className="mt-5 px-1 text-[13px] font-bold text-white">Choose quantity of Telegram Stars</div>
+        <div className={`mt-2 flex items-center gap-2.5 h-11 px-3 rounded-[10px] bg-white/[0.05] border transition-colors ${starCustom && !starAmountValid ? 'border-[#f87171]/70' : 'border-white/[0.06] focus-within:border-[#2481cc]'}`}>
+          <StarGlyph size={17} />
           <input
             type="text"
             inputMode="numeric"
@@ -1244,7 +1280,7 @@ function MarketplaceContent() {
             className="w-full bg-transparent text-sm text-white placeholder-[#8794a8] focus:outline-none font-medium"
           />
           {starCustom && starAmountValid && (
-            <span className="flex items-center gap-1 shrink-0 text-[14px] font-extrabold text-white"><TonIcon size={14} />{fmtTon(starTotal)}</span>
+            <span className="flex items-center gap-1 shrink-0 text-[13px] font-bold text-white"><TonIcon size={13} /><AnimatedTon value={starTotal} /></span>
           )}
         </div>
         {starCustom && !starAmountValid && (
@@ -1252,45 +1288,45 @@ function MarketplaceContent() {
         )}
 
         {/* Packages */}
-        <div className="mt-6 px-1 text-[15px] font-bold text-white">Or select a package</div>
-        <div className="mt-2.5 flex flex-col gap-2">
+        <div className="mt-5 px-1 text-[13px] font-bold text-white">Or select a package</div>
+        <div className="mt-2 flex flex-col gap-1.5">
           {[...STAR_PACKAGES, ...(starShowMore ? STAR_PACKAGES_MORE : [])].map(n => {
             const active = !starCustom && starPackage === n;
             return (
               <button
                 key={n}
                 onClick={() => { setStarPackage(n); setStarCustom(''); setStarDone(''); }}
-                className={`mk-press mk-up w-full h-[54px] px-4 rounded-[12px] flex items-center gap-3 border-2 outline-none transition-colors ${active ? 'bg-[#1a2230] border-[#2481cc]' : 'bg-[#1a2230] border-transparent hover:bg-[#202b3d]'}`}
+                className={`mk-press mk-up w-full h-[44px] px-3 rounded-[10px] flex items-center gap-2.5 border-[1.5px] outline-none transition-colors ${active ? 'bg-[#1a2230] border-[#2481cc]' : 'bg-[#1a2230] border-transparent hover:bg-[#202b3d]'}`}
               >
-                <span className={`w-[22px] h-[22px] rounded-full shrink-0 flex items-center justify-center border-2 ${active ? 'border-[#2481cc]' : 'border-[#5b6678]'}`}>
-                  {active && <span className="w-[12px] h-[12px] rounded-full bg-[#2481cc]"></span>}
+                <span className={`w-[18px] h-[18px] rounded-full shrink-0 flex items-center justify-center border-2 ${active ? 'border-[#2481cc]' : 'border-[#5b6678]'}`}>
+                  {active && <span className="w-[8px] h-[8px] rounded-full bg-[#2481cc]"></span>}
                 </span>
-                <StarStack n={n} />
-                <span className="text-[16px] font-extrabold text-white">{fmtStars(n)} Stars</span>
-                <span className="ml-auto flex items-center gap-1.5 text-[16px] font-extrabold text-white">
-                  <TonIcon size={15} />{fmtTon(starsToTon(n))}
+                <StarStack n={n} size={17} />
+                <span className="text-[14px] font-bold text-white">{fmtStars(n)} Stars</span>
+                <span className="ml-auto flex items-center gap-1 text-[14px] font-bold text-white">
+                  <TonIcon size={13} />{fmtTon(starsToTon(n))}
                 </span>
               </button>
             );
           })}
           <button
             onClick={() => setStarShowMore(v => !v)}
-            className="mk-press w-full h-[50px] rounded-[12px] bg-[#1a2230] hover:bg-[#202b3d] flex items-center justify-center gap-2 text-[15px] font-bold text-[#3b9cf0] outline-none"
+            className="mk-press w-full h-[42px] rounded-[10px] bg-[#1a2230] hover:bg-[#202b3d] flex items-center justify-center gap-1.5 text-[13px] font-bold text-[#3b9cf0] outline-none"
           >
             {starShowMore ? 'Show Less Options' : 'Show More Options'}
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" style={{ transform: starShowMore ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}><path d="M6 9l6 6 6-6" /></svg>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" style={{ transform: starShowMore ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}><path d="M6 9l6 6 6-6" /></svg>
           </button>
         </div>
 
         {/* Pay with TON */}
-        <div className="mt-6 rounded-[12px] bg-[#1a2230] border border-[#1e293b] px-4 py-3 flex items-center justify-between">
-          <span className="text-[14px] font-bold text-[#8794a8]">Total</span>
-          <span className="flex items-center gap-1.5 text-[18px] font-extrabold text-white"><TonIcon size={16} />{starAmountValid ? fmtTon(starTotal) : '—'}</span>
+        <div className="mt-5 rounded-[10px] bg-[#1a2230] border border-[#1e293b] px-3.5 py-2.5 flex items-center justify-between">
+          <span className="text-[13px] font-bold text-[#8794a8]">Total</span>
+          <span className="flex items-center gap-1 text-[15px] font-bold text-white"><TonIcon size={14} />{starAmountValid ? <AnimatedTon value={starTotal} /> : '—'}</span>
         </div>
         <button
           onClick={handleBuyStars}
           disabled={!!(activeAddress || userFriendlyAddress) && !starCanBuy}
-          className={`mk-press mt-3 w-full h-[52px] rounded-[12px] flex items-center justify-center gap-2 text-[15px] font-bold outline-none transition-colors ${(!(activeAddress || userFriendlyAddress) || starCanBuy) ? 'bg-[#2481cc] text-white hover:bg-[#2b8fe0]' : 'bg-[#2481cc]/45 text-white/60'}`}
+          className={`mk-press mt-2.5 w-full h-[46px] rounded-[10px] flex items-center justify-center gap-2 text-[14px] font-bold outline-none transition-colors ${(!(activeAddress || userFriendlyAddress) || starCanBuy) ? 'bg-[#2481cc] text-white hover:bg-[#2b8fe0]' : 'bg-[#2481cc]/45 text-white/60'}`}
         >
           {starPaying ? (
             <span className="w-5 h-5 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
@@ -1310,7 +1346,7 @@ function MarketplaceContent() {
         )}
       </main>}
 
-      {page === 'market' && activeTab !== 'stars' && <main key={activeTab} className="mk-up px-3.5 pt-5 pb-8">
+      {page === 'market' && activeTab !== 'stars' && <main key={activeTab} className="mk-up px-3.5 pt-5 pb-3">
         <h1 data-kit-slot="title" className="text-[22px] leading-[28px] font-extrabold tracking-tight text-center" style={{ textWrap: 'balance' }}>
           {currentCategory.title}
         </h1>
