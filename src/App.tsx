@@ -538,6 +538,52 @@ const DATA: Record<string, { title: string; subtitle: string; notice: string; pr
   }
 };
 
+// ---- Stars: 50 Stars = 0.7623 TON ----
+const STARS_PRICE_PER_50 = 0.7623;
+const STARS_MIN = 50;
+const STARS_MAX = 10000000;
+const STAR_PACKAGES = [50, 500, 2500];
+const STAR_PACKAGES_MORE = [5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000, 2500000, 5000000, 10000000];
+function starsToTon(n: number): number {
+  return Math.round((n / 50) * STARS_PRICE_PER_50 * 10000) / 10000;
+}
+function fmtTon(v: number): string {
+  return v.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
+}
+function fmtStars(n: number): string {
+  if (n >= 1000000) return (n / 1000000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'M';
+  if (n >= 1000) return (n / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'K';
+  return String(n);
+}
+function cleanUsername(v: string): string {
+  return v.trim().replace(/^https?:\/\/(t\.me|telegram\.me)\//i, '').replace(/^@/, '').split(/[/?\s]/)[0];
+}
+function StarGlyph({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className="shrink-0">
+      <defs>
+        <linearGradient id="mkStarG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffd75e" />
+          <stop offset="1" stopColor="#f5a70f" />
+        </linearGradient>
+      </defs>
+      <path d="M12 2.2l2.95 6.1 6.7.9-4.9 4.6 1.2 6.6L12 17.2l-5.95 3.2 1.2-6.6-4.9-4.6 6.7-.9z" fill="url(#mkStarG)" stroke="#d98a06" strokeWidth="0.8" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function StarStack({ n }: { n: number }) {
+  const count = n >= 2500 ? 3 : n >= 500 ? 2 : 1;
+  return (
+    <span className="relative inline-flex items-center shrink-0" style={{ width: 22 + (count - 1) * 7, height: 22 }}>
+      {Array.from({ length: count }).map((_, i) => (
+        <span key={i} className="absolute top-0" style={{ left: (count - 1 - i) * 7, opacity: i === 0 ? 1 : 0.85 - i * 0.15, zIndex: count - i }}>
+          <StarGlyph size={22} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function MarketplaceContent() {
   const [activeTab, setActiveTab] = useState<'numbers' | 'gifts' | 'stars' | 'premium' | 'escrow'>('numbers');
   const [search, setSearch] = useState('');
@@ -556,6 +602,14 @@ function MarketplaceContent() {
   const [cartBump, setCartBump] = useState(0);
   const [page, setPage] = useState<'games' | 'market' | 'gifts' | 'event' | 'profile'>('market');
   const [tgUser, setTgUser] = useState<any>(null);
+  // Stars tab
+  const [starRecipient, setStarRecipient] = useState('');
+  const [starLookup, setStarLookup] = useState<{ status: 'idle' | 'loading' | 'found' | 'notfound' | 'error'; name?: string; photo?: string; username?: string }>({ status: 'idle' });
+  const [starCustom, setStarCustom] = useState('');
+  const [starPackage, setStarPackage] = useState<number>(50);
+  const [starShowMore, setStarShowMore] = useState(false);
+  const [starPaying, setStarPaying] = useState(false);
+  const [starDone, setStarDone] = useState('');
   const inCart = (id: string) => cart.some(c => c.id === id);
   const toggleCart = (item: Item) => {
     setCart(prev => prev.some(c => c.id === item.id) ? prev.filter(c => c.id !== item.id) : [...prev, item]);
@@ -917,6 +971,64 @@ function MarketplaceContent() {
     }
   };
 
+  // Find the Telegram profile for the username typed in the Stars tab
+  useEffect(() => {
+    const u = cleanUsername(starRecipient);
+    if (!u) { setStarLookup({ status: 'idle' }); return; }
+    if (!/^[a-zA-Z][a-zA-Z0-9_]{3,31}$/.test(u)) { setStarLookup({ status: 'notfound', username: u }); return; }
+    setStarLookup({ status: 'loading', username: u });
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      try {
+        const ctrl = new AbortController();
+        const to = setTimeout(() => ctrl.abort(), 9000);
+        const r = await fetch('/api/tg-user?u=' + encodeURIComponent(u), { signal: ctrl.signal });
+        clearTimeout(to);
+        const j = await r.json().catch(() => ({}));
+        if (cancelled) return;
+        if (j && j.found) setStarLookup({ status: 'found', name: j.name || u, photo: j.photo || '', username: j.username || u });
+        else if (j && j.found === false) setStarLookup({ status: 'notfound', username: u });
+        else setStarLookup({ status: 'error', username: u });
+      } catch (_) {
+        if (!cancelled) setStarLookup({ status: 'error', username: u });
+      }
+    }, 550);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [starRecipient]);
+
+  const starCustomNum = parseInt(starCustom.replace(/[^0-9]/g, ''), 10);
+  const starAmount = starCustom ? (isNaN(starCustomNum) ? 0 : starCustomNum) : starPackage;
+  const starAmountValid = starAmount >= STARS_MIN && starAmount <= STARS_MAX;
+  const starTotal = starAmountValid ? starsToTon(starAmount) : 0;
+  const starCanBuy = starAmountValid && starLookup.status === 'found' && !starPaying;
+
+  const handleBuyStars = async () => {
+    const targetAddress = activeAddress || userFriendlyAddress || (rawWallet?.account ? rawWallet.account.address : '');
+    if (!targetAddress) { openWalletPicker(); return; }
+    if (!starCanBuy) return;
+    try {
+      setStarPaying(true);
+      const nanoTons = (BigInt(Math.round(starTotal * 1e9))).toString();
+      const orderCode = makeOrderCode();
+      await tonConnectUI.sendTransaction({
+        validUntil: Math.floor(Date.now() / 1000) + 600,
+        network: '-239',
+        messages: [{ address: OWNER_RECIPIENT_WALLET, amount: nanoTons, payload: commentPayload(orderCode) }],
+      } as any, { returnStrategy: 'none' } as any);
+      reportOrder({
+        code: orderCode,
+        items: [{ name: `${starAmount.toLocaleString('en-US')} Telegram Stars → @${starLookup.username}`, priceTon: starTotal }],
+        totalTon: starTotal,
+        buyerWallet: targetAddress
+      });
+      setStarDone(`${starAmount.toLocaleString('en-US')} Stars for @${starLookup.username} — order ${orderCode}`);
+    } catch (err: any) {
+      console.log('Stars transaction error or cancelled:', err);
+    } finally {
+      setStarPaying(false);
+    }
+  };
+
   const CartIcon = ({ size = 18 }: { size?: number }) => (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
       <path d="M3 4h2l2.4 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"></path>
@@ -1054,7 +1166,151 @@ function MarketplaceContent() {
         </div>}
       </div>
 
-      {page === 'market' && <main key={activeTab} className="mk-up px-3.5 pt-5 pb-8">
+      {page === 'market' && activeTab === 'stars' && <main key="stars" className="mk-up px-3.5 pt-5 pb-8">
+        <h1 className="text-[22px] leading-[28px] font-extrabold tracking-tight text-center flex items-center justify-center gap-2">
+          Buy Telegram Stars <StarGlyph size={24} />
+        </h1>
+        <p className="mt-1.5 text-[14px] leading-[20px] text-[#8794a8] text-center font-medium">
+          Top up Stars Balance for yourself or your friends and colleagues.
+        </p>
+
+        {/* Recipient */}
+        <div className="mt-5 px-1 text-[15px] font-bold text-white">Choose recipient</div>
+        <div className="mt-2.5 flex items-center gap-2.5 h-12 px-3.5 rounded-[12px] bg-white/[0.05] border border-white/[0.06] focus-within:border-[#2481cc] transition-colors">
+          {starLookup.status === 'found' ? (
+            starLookup.photo ? (
+              <img src={starLookup.photo} alt="" className="w-7 h-7 rounded-full object-cover shrink-0" />
+            ) : (
+              <div className="w-7 h-7 rounded-full bg-[#2481cc] flex items-center justify-center text-[12px] font-extrabold shrink-0">{(starLookup.name || 'U').charAt(0)}</div>
+            )
+          ) : (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8794a8" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="M21 21l-4.35-4.35"></path>
+            </svg>
+          )}
+          <input
+            type="text"
+            placeholder="Enter Telegram username..."
+            value={starRecipient}
+            onChange={e => { setStarRecipient(e.target.value); setStarDone(''); }}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            className="w-full bg-transparent text-sm text-white placeholder-[#8794a8] focus:outline-none font-medium"
+          />
+          {starLookup.status === 'loading' && (
+            <span className="w-4 h-4 rounded-full border-2 border-[#2481cc] border-t-transparent animate-spin shrink-0"></span>
+          )}
+          {starRecipient && starLookup.status !== 'loading' && (
+            <button onClick={() => { setStarRecipient(''); setStarDone(''); }} className="text-xs text-[#8794a8] hover:text-white px-1">✕</button>
+          )}
+        </div>
+        {starLookup.status === 'found' && (
+          <div className="mk-up mt-2 flex items-center gap-3 rounded-[12px] bg-[#1a2230] border border-[#2481cc]/40 px-3.5 py-2.5">
+            {starLookup.photo ? (
+              <img src={starLookup.photo} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-[#2481cc] flex items-center justify-center text-[16px] font-extrabold shrink-0">{(starLookup.name || 'U').charAt(0)}</div>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="text-[14px] font-bold text-white truncate">{starLookup.name}</div>
+              <div className="text-[12px] font-medium text-[#8794a8] truncate">@{starLookup.username}</div>
+            </div>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34d399" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+          </div>
+        )}
+        {starLookup.status === 'notfound' && (
+          <div className="mt-2 px-1 text-[12px] font-semibold text-[#f87171]">No Telegram user found for @{starLookup.username}</div>
+        )}
+        {starLookup.status === 'error' && (
+          <div className="mt-2 px-1 text-[12px] font-semibold text-[#fbbf24]">Couldn't check this username right now. Try again in a moment.</div>
+        )}
+
+        {/* Quantity */}
+        <div className="mt-6 px-1 text-[15px] font-bold text-white">Choose quantity of Telegram Stars</div>
+        <div className={`mt-2.5 flex items-center gap-2.5 h-12 px-3.5 rounded-[12px] bg-white/[0.05] border transition-colors ${starCustom && !starAmountValid ? 'border-[#f87171]/70' : 'border-white/[0.06] focus-within:border-[#2481cc]'}`}>
+          <StarGlyph size={20} />
+          <input
+            type="text"
+            inputMode="numeric"
+            placeholder="Enter amount from 50 to 10,000,000"
+            value={starCustom}
+            onChange={e => {
+              const digits = e.target.value.replace(/[^0-9]/g, '').slice(0, 8);
+              setStarCustom(digits ? parseInt(digits, 10).toLocaleString('en-US') : '');
+              setStarDone('');
+            }}
+            className="w-full bg-transparent text-sm text-white placeholder-[#8794a8] focus:outline-none font-medium"
+          />
+          {starCustom && starAmountValid && (
+            <span className="flex items-center gap-1 shrink-0 text-[14px] font-extrabold text-white"><TonIcon size={14} />{fmtTon(starTotal)}</span>
+          )}
+        </div>
+        {starCustom && !starAmountValid && (
+          <div className="mt-2 px-1 text-[12px] font-semibold text-[#f87171]">Enter an amount from 50 to 10,000,000 Stars</div>
+        )}
+
+        {/* Packages */}
+        <div className="mt-6 px-1 text-[15px] font-bold text-white">Or select a package</div>
+        <div className="mt-2.5 flex flex-col gap-2">
+          {[...STAR_PACKAGES, ...(starShowMore ? STAR_PACKAGES_MORE : [])].map(n => {
+            const active = !starCustom && starPackage === n;
+            return (
+              <button
+                key={n}
+                onClick={() => { setStarPackage(n); setStarCustom(''); setStarDone(''); }}
+                className={`mk-press mk-up w-full h-[54px] px-4 rounded-[12px] flex items-center gap-3 border-2 outline-none transition-colors ${active ? 'bg-[#1a2230] border-[#2481cc]' : 'bg-[#1a2230] border-transparent hover:bg-[#202b3d]'}`}
+              >
+                <span className={`w-[22px] h-[22px] rounded-full shrink-0 flex items-center justify-center border-2 ${active ? 'border-[#2481cc]' : 'border-[#5b6678]'}`}>
+                  {active && <span className="w-[12px] h-[12px] rounded-full bg-[#2481cc]"></span>}
+                </span>
+                <StarStack n={n} />
+                <span className="text-[16px] font-extrabold text-white">{fmtStars(n)} Stars</span>
+                <span className="ml-auto flex items-center gap-1.5 text-[16px] font-extrabold text-white">
+                  <TonIcon size={15} />{fmtTon(starsToTon(n))}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            onClick={() => setStarShowMore(v => !v)}
+            className="mk-press w-full h-[50px] rounded-[12px] bg-[#1a2230] hover:bg-[#202b3d] flex items-center justify-center gap-2 text-[15px] font-bold text-[#3b9cf0] outline-none"
+          >
+            {starShowMore ? 'Show Less Options' : 'Show More Options'}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" style={{ transform: starShowMore ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+        </div>
+
+        {/* Pay with TON */}
+        <div className="mt-6 rounded-[12px] bg-[#1a2230] border border-[#1e293b] px-4 py-3 flex items-center justify-between">
+          <span className="text-[14px] font-bold text-[#8794a8]">Total</span>
+          <span className="flex items-center gap-1.5 text-[18px] font-extrabold text-white"><TonIcon size={16} />{starAmountValid ? fmtTon(starTotal) : '—'}</span>
+        </div>
+        <button
+          onClick={handleBuyStars}
+          disabled={!!(activeAddress || userFriendlyAddress) && !starCanBuy}
+          className={`mk-press mt-3 w-full h-[52px] rounded-[12px] flex items-center justify-center gap-2 text-[15px] font-bold outline-none transition-colors ${(!(activeAddress || userFriendlyAddress) || starCanBuy) ? 'bg-[#2481cc] text-white hover:bg-[#2b8fe0]' : 'bg-[#2481cc]/45 text-white/60'}`}
+        >
+          {starPaying ? (
+            <span className="w-5 h-5 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
+          ) : !(activeAddress || userFriendlyAddress) ? (
+            <>Connect Wallet to Buy</>
+          ) : (
+            <>Buy {starAmountValid ? starAmount.toLocaleString('en-US') : ''} Telegram Stars</>
+          )}
+        </button>
+        {(activeAddress || userFriendlyAddress) && starLookup.status !== 'found' && (
+          <div className="mt-2 text-center text-[12px] font-medium text-[#8794a8]">Enter a Telegram username to continue</div>
+        )}
+        {starDone && (
+          <div className="mk-up mt-3 rounded-[12px] bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-2.5 text-[13px] font-semibold text-emerald-300 text-center">
+            Payment sent: {starDone}
+          </div>
+        )}
+      </main>}
+
+      {page === 'market' && activeTab !== 'stars' && <main key={activeTab} className="mk-up px-3.5 pt-5 pb-8">
         <h1 data-kit-slot="title" className="text-[22px] leading-[28px] font-extrabold tracking-tight text-center" style={{ textWrap: 'balance' }}>
           {currentCategory.title}
         </h1>
