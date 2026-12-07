@@ -12,6 +12,17 @@ import {
 // 🔴 آدرس کیف پول شما برای دریافت تمام پرداخت‌های TON:
 const OWNER_RECIPIENT_WALLET = "UQARMCIP6TFCZ7sm7gzlKRHs9_jFiYwGr4XN-r6griS7VyES";
 
+// 🔴 Your bot's username WITHOUT @ (example: MrktNftBot). After connecting/paying, the wallet sends the user back to the Mini App.
+const BOT_USERNAME = 'mybot';
+const TWA_RETURN_URL = BOT_USERNAME && !BOT_USERNAME.startsWith('YOUR_') ? `https://t.me/${BOT_USERNAME}?startapp` : '';
+// Add the "come back to the Mini App" address to a wallet link (Tonkeeper, MyTonWallet, ...)
+function withReturn(link: string): string {
+  if (!link || /^https:\/\/t\.me\//.test(link)) return link; // Telegram Wallet already stays inside Telegram
+  const sep = link.includes('?') ? '&' : '?';
+  if (/[?&]ret=/.test(link)) return link;
+  return link + sep + 'ret=' + (TWA_RETURN_URL ? encodeURIComponent(TWA_RETURN_URL) : 'back');
+}
+
 // ---- Order system: order code in the TON comment + report to /api/order (bot notifies the owner) ----
 function makeOrderCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -789,7 +800,7 @@ function MarketplaceContent() {
     setConnectingTo(w.appName);
     try {
       const cached = connectLinkRef.current;
-      const fresh = cached && cached.app === w.appName && now - cached.at < 5 * 60 * 1000;
+      const fresh = cached && cached.app === w.appName && now - cached.at < 3 * 60 * 1000;
       if ((w.injected || w.embedded) && w.jsBridgeKey) {
         if (fresh) return;
         connectLinkRef.current = { app: w.appName, link: '', at: now };
@@ -806,7 +817,7 @@ function MarketplaceContent() {
         connectLinkRef.current = { app: w.appName, link, at: now };
         qrRef.current = null;
       }
-      openExternal(link);
+      openExternal(withReturn(link));
     } catch (_) {
       openDefaultModal();
     }
@@ -825,7 +836,7 @@ function MarketplaceContent() {
     const ul: string = info?.universalLink || '';
     if (!ul) return;
     if (/^https:\/\/t\.me\//.test(ul)) { openExternal(ul); return; }
-    openExternal(ul + (ul.includes('?') ? '&' : '?') + 'ret=back'); // return to the Mini App after confirming
+    openExternal(withReturn(ul)); // return to the Mini App after confirming
   };
   const payWithWallet = async (tx: any) => {
     const p = tonConnectUI.sendTransaction(tx, { returnStrategy: 'none', skipRedirectToWallet: 'always' } as any);
@@ -836,6 +847,29 @@ function MarketplaceContent() {
   useEffect(() => {
     const off = tonConnectUI.onStatusChange((w: any) => { connectLinkRef.current = null; qrRef.current = null; if (w) { setShowWallets(false); setWalletsClosing(false); setConnectingTo(null); } });
     return () => { try { off(); } catch (_) {} };
+  }, [tonConnectUI]);
+
+  // Coming back from the wallet app (or after the Mini App sat in the background for a long time):
+  // reopen the bridge connection so the wallet's answer arrives right away, and drop old requests.
+  useEffect(() => {
+    const resume = () => {
+      if (document.visibilityState === 'hidden') return;
+      const c: any = (tonConnectUI as any).connector;
+      try { c?.unPauseConnection?.(); } catch (_) {}
+      const now = Date.now();
+      if (connectLinkRef.current && now - connectLinkRef.current.at > 3 * 60 * 1000) connectLinkRef.current = null;
+      if (qrRef.current && now - qrRef.current.at > 3 * 60 * 1000) qrRef.current = null;
+      if (!(tonConnectUI as any).connected) setConnectingTo(null);
+    };
+    const tg = (window as any).Telegram?.WebApp;
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('focus', resume);
+    try { tg?.onEvent?.('activated', resume); } catch (_) {}
+    return () => {
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('focus', resume);
+      try { tg?.offEvent?.('activated', resume); } catch (_) {}
+    };
   }, [tonConnectUI]);
 
   // Warm up the Connect Wallet window: fetch the wallets list and their icons in the background
@@ -2321,7 +2355,8 @@ export default function App() {
     <TonConnectUIProvider 
       manifestUrl={MANIFEST_URL}
       actionsConfiguration={{
-        returnStrategy: 'none'
+        returnStrategy: 'none',
+        ...(TWA_RETURN_URL ? { twaReturnUrl: TWA_RETURN_URL as any } : {})
       }}
     >
       <MarketplaceContent />
