@@ -404,6 +404,22 @@ const GIFT_ATTRS: Record<string, Item['attrs']> = {
   "issued": "109153 of 129350"
  }
 } as any;
+// 10,000 gifts list: loaded from /gifts-data.json (our own site), Black backdrops & most valuable first
+function giftsFromData(data: any): Item[] {
+  const names = data?.names || {};
+  return (data?.items || []).map((r: any[], i: number) => {
+    const slug = r[0] + '-' + r[1];
+    const black = r[3] === 'Black' || r[3] === 'Onyx Black';
+    return {
+      id: 'd' + i, name: names[r[0]] || r[0], subtext: '#' + r[1], badge: black ? 'Black' : undefined,
+      priceTon: r[5], timeLeft: 'Instant Sale', image: giftImgRemote(slug), slug,
+      attrs: { model: [r[2], ''], backdrop: [r[3], ''], symbol: [r[4], ''] }
+    } as Item;
+  });
+}
+const isBlackGift = (i: Item) => i.badge === 'Black' || /Black/.test(i.attrs?.backdrop?.[0] || '');
+const GIFT_PAGE = 60;
+
 const gift = (id: string, name: string, slug: string, priceTon: number, badge?: string): Item => ({
   id, name, subtext: '#' + slug.split('-').pop(), badge, priceTon, timeLeft: 'Instant Sale', image: giftImg(slug), slug, attrs: GIFT_ATTRS[slug]
 });
@@ -657,6 +673,10 @@ function MarketplaceContent() {
   const [activeTab, setActiveTab] = useState<'numbers' | 'gifts' | 'stars' | 'premium' | 'escrow'>('numbers');
   const [search, setSearch] = useState('');
   const [sortAsc, setSortAsc] = useState(true);
+  const [sortTouched, setSortTouched] = useState(false);
+  const [giftData, setGiftData] = useState<Item[] | null>(null);
+  const [giftShown, setGiftShown] = useState(GIFT_PAGE);
+  const giftSentinel = React.useRef<HTMLDivElement>(null);
   const [filterAuction, setFilterAuction] = useState<'all' | 'auctions' | 'direct'>('all');
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
@@ -805,7 +825,7 @@ function MarketplaceContent() {
     const ul: string = info?.universalLink || '';
     if (!ul) return;
     if (/^https:\/\/t\.me\//.test(ul)) { openExternal(ul); return; }
-    openExternal(ul + (ul.includes('?') ? '&' : '?') + 'ret=none');
+    openExternal(ul + (ul.includes('?') ? '&' : '?') + 'ret=back'); // return to the Mini App after confirming
   };
   const payWithWallet = async (tx: any) => {
     const p = tonConnectUI.sendTransaction(tx, { returnStrategy: 'none', skipRedirectToWallet: 'always' } as any);
@@ -1030,16 +1050,43 @@ function MarketplaceContent() {
 
   const currentCategory = DATA[activeTab] || DATA.numbers;
 
-  let items = currentCategory.items.filter(item => {
-    if (search && !item.name.toLowerCase().includes(search.toLowerCase())) return false;
-    return true;
+  // Load the big gifts list once, only when the Gifts tab is opened
+  useEffect(() => {
+    if (activeTab !== 'gifts' || giftData) return;
+    let off = false;
+    fetchJsonWithFallback(['/gifts-data.json'], 15000).then(d => { if (!off) setGiftData(giftsFromData(d)); }).catch(() => {});
+    return () => { off = true; };
+  }, [activeTab, giftData]);
+  useEffect(() => { setGiftShown(GIFT_PAGE); }, [activeTab, search, sortAsc, sortTouched]);
+
+  const allItems = activeTab === 'gifts' && giftData && giftData.length ? giftData : currentCategory.items;
+  const q = search.trim().toLowerCase();
+  let items = allItems.filter(item => {
+    if (!q) return true;
+    if (item.name.toLowerCase().includes(q) || item.subtext.toLowerCase().includes(q)) return true;
+    const a = item.attrs;
+    return !!a && [a.model?.[0], a.backdrop?.[0], a.symbol?.[0]].some(v => v && v.toLowerCase().includes(q));
   });
 
-  if (sortAsc) {
+  if (activeTab === 'gifts' && !sortTouched) {
+    // default: Black backdrops first, then the most valuable
+    items = [...items].sort((a, b) => (Number(isBlackGift(b)) - Number(isBlackGift(a))) || (b.priceTon - a.priceTon));
+  } else if (sortAsc) {
     items = [...items].sort((a, b) => a.priceTon - b.priceTon);
   } else {
     items = [...items].sort((a, b) => b.priceTon - a.priceTon);
   }
+  const giftTotal = items.length;
+  const giftItems = activeTab === 'gifts' ? items.slice(0, giftShown) : items;
+
+  // Show 60 more gifts each time the bottom of the grid comes into view
+  useEffect(() => {
+    const el = giftSentinel.current;
+    if (!el || activeTab !== 'gifts' || giftShown >= giftTotal) return;
+    const io = new IntersectionObserver(es => { if (es[0].isIntersecting) setGiftShown(n => n + GIFT_PAGE); }, { rootMargin: '600px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [activeTab, giftShown, giftTotal]);
 
   // Handle real bid or buy transaction via TON Connect
   const handlePlaceBid = async () => {
@@ -1533,7 +1580,7 @@ function MarketplaceContent() {
           </div>
 
           <button 
-            onClick={() => setSortAsc(!sortAsc)}
+            onClick={() => { setSortAsc(sortTouched ? !sortAsc : true); setSortTouched(true); }}
             className="h-9 px-3.5 rounded-[10px] bg-[#1a2230] text-[13px] font-bold text-white flex items-center gap-1.5 border border-[#1e293b] hover:bg-[#202b3d] transition-colors outline-none"
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
@@ -1548,20 +1595,21 @@ function MarketplaceContent() {
           items.length === 0 ? (
             <div className="mt-3 py-10 text-center text-[#8794a8] text-xs font-semibold rounded-[12px] bg-[#1a2230] border border-[#1e293b]">No matching gifts found.</div>
           ) : (
+            <>
             <div className="mt-3 grid grid-cols-3 gap-2">
-              {items.map((item, index) => {
+              {giftItems.map((item, index) => {
                 const added = inCart(item.id);
                 return (
                   <div
                     key={item.id}
-                    style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}
+                    style={{ animationDelay: `${Math.min(index % GIFT_PAGE, 12) * 25}ms`, contentVisibility: 'auto', containIntrinsicSize: '160px' } as any}
                     className="mk-up rounded-[12px] bg-[#1a2230] border border-[#1e293b] overflow-hidden flex flex-col"
                   >
                     <button
                       onClick={() => { setSelectedItem(item); setBidAmount(item.priceTon.toString()); }}
                       className="mk-press relative block w-full aspect-square bg-[#121820] outline-none border-0 p-0"
                     >
-                      <img src={item.image} alt={item.name} onError={imgFallback(item.slug)} loading="eager" decoding="async" draggable={false} className="w-full h-full object-cover" />
+                      <img src={item.image} alt={item.name} onError={imgFallback(item.slug)} loading={index < 12 ? 'eager' : 'lazy'} decoding="async" draggable={false} className="w-full h-full object-cover" />
                       <span className="absolute left-1.5 bottom-1.5 px-1.5 py-[2px] rounded-md bg-black/45 text-[10px] font-bold text-white leading-none">
                         {item.subtext}
                       </span>
@@ -1595,6 +1643,12 @@ function MarketplaceContent() {
                 );
               })}
             </div>
+            {giftShown < giftTotal && (
+              <div ref={giftSentinel} className="py-4 flex justify-center">
+                <span className="w-5 h-5 rounded-full border-2 border-[#3eb8f5] border-t-transparent animate-spin" />
+              </div>
+            )}
+            </>
           )
         ) : (
         /* Compact Table With Right Arrow & Whiter Headers */
@@ -2118,7 +2172,7 @@ function MarketplaceContent() {
                   <div key={label} className="flex items-center px-3 py-[7px] border-b border-[#1e293b] text-[12px]">
                     <span className="w-[34%] shrink-0 text-[#8794a8] font-medium">{label}</span>
                     <span className="font-extrabold text-white truncate">{val![0]}</span>
-                    <span className="ml-2 shrink-0 px-1 py-[2px] rounded bg-[#2481cc]/20 text-[#3eb8f5] text-[9.5px] font-bold leading-none">{val![1]}</span>
+                    {val![1] && <span className="ml-2 shrink-0 px-1 py-[2px] rounded bg-[#2481cc]/20 text-[#3eb8f5] text-[9.5px] font-bold leading-none">{val![1]}</span>}
                   </div>
                 ))}
                 {selectedItem.attrs.issued && (
