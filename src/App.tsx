@@ -417,6 +417,17 @@ function giftsFromData(data: any): Item[] {
     } as Item;
   });
 }
+// Start downloading the gifts list right away (during the splash), so the Gifts tab opens already filled
+let giftsListPromise: Promise<Item[]> | null = null;
+function loadGiftsList(): Promise<Item[]> {
+  if (!giftsListPromise) {
+    giftsListPromise = fetchJsonWithFallback(['/gifts-data.json'], 15000)
+      .then(d => giftsFromData(d))
+      .catch(e => { giftsListPromise = null; throw e; });
+  }
+  return giftsListPromise;
+}
+if (typeof window !== 'undefined') { loadGiftsList().catch(() => {}); }
 const isBlackGift = (i: Item) => i.badge === 'Black' || /Black/.test(i.attrs?.backdrop?.[0] || '');
 const GIFT_PAGE = 60;
 
@@ -774,6 +785,15 @@ function MarketplaceContent() {
     setQrLink(link);
     try { setQrImg(await QRCode.toDataURL(link, { margin: 1, width: 520, errorCorrectionLevel: 'M', color: { dark: '#0f0f0f', light: '#f1f2f4' } })); } catch (_) {}
   };
+  // Keeps the wallet connection alive: after the Mini App sits in the background for a long time the
+  // live line to the wallet can die silently, so requests never reach the wallet. Reopen it (cheap, no UI).
+  const wakeRef = useRef(0);
+  const wakeBridge = (force = false) => {
+    const now = Date.now();
+    if (!force && now - wakeRef.current < 1500) return;
+    wakeRef.current = now;
+    try { const c: any = (tonConnectUI as any).connector; const r = c?.unPauseConnection?.(); if (r && r.catch) r.catch(() => {}); } catch (_) {}
+  };
   const rememberWallet = (w: any) => {
     try { localStorage.setItem('mrkt_wallet', JSON.stringify({ appName: w.appName, name: w.name, universalLink: w.universalLink || '', deepLink: w.deepLink || '' })); } catch (_) {}
   };
@@ -787,9 +807,11 @@ function MarketplaceContent() {
     tapLockRef.current = now;
     rememberWallet(w);
     setConnectingTo(w.appName);
+    // an old unanswered request (older than 2 minutes) is dropped, so a fresh one is made
+    if (connectLinkRef.current && now - connectLinkRef.current.at > 2 * 60 * 1000) connectLinkRef.current = null;
     try {
       const cached = connectLinkRef.current;
-      const fresh = cached && cached.app === w.appName && now - cached.at < 5 * 60 * 1000;
+      const fresh = cached && cached.app === w.appName && now - cached.at < 2 * 60 * 1000;
       if ((w.injected || w.embedded) && w.jsBridgeKey) {
         if (fresh) return;
         connectLinkRef.current = { app: w.appName, link: '', at: now };
@@ -828,10 +850,29 @@ function MarketplaceContent() {
     openExternal(ul + (ul.includes('?') ? '&' : '?') + 'ret=back'); // return to the Mini App after confirming
   };
   const payWithWallet = async (tx: any) => {
+    wakeBridge(true); // make sure the wallet's answer can come back, even after a long pause
     const p = tonConnectUI.sendTransaction(tx, { returnStrategy: 'none', skipRedirectToWallet: 'always' } as any);
     openWalletForPayment(); // same tap = Telegram lets the wallet open instantly
     return p;
   };
+  // Reopen the wallet line every time the Mini App comes back to the front
+  useEffect(() => {
+    const onVis = () => { if (!document.hidden) wakeBridge(); };
+    const onFront = () => wakeBridge();
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', onFront);
+    window.addEventListener('pageshow', onFront);
+    window.addEventListener('online', onFront);
+    const tg = (window as any).Telegram?.WebApp;
+    try { tg?.onEvent?.('activated', onFront); } catch (_) {}
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', onFront);
+      window.removeEventListener('pageshow', onFront);
+      window.removeEventListener('online', onFront);
+      try { tg?.offEvent?.('activated', onFront); } catch (_) {}
+    };
+  }, [tonConnectUI]);
   // Close the sheet as soon as a wallet gets connected
   useEffect(() => {
     const off = tonConnectUI.onStatusChange((w: any) => { connectLinkRef.current = null; qrRef.current = null; if (w) { setShowWallets(false); setWalletsClosing(false); setConnectingTo(null); } });
@@ -910,7 +951,7 @@ function MarketplaceContent() {
       setTimeout(() => { setSplashOut(true); setTimeout(() => setBooting(false), 400); }, 350);
     };
     const slugs = Array.from(new Set(Object.values(DATA).flatMap(d => d.items).filter(i => i.slug).map(i => i.slug as string)));
-    const total = slugs.length + 1; // +1 for fonts
+    const total = slugs.length + 2; // +1 fonts, +1 gifts list
     let loaded = 0;
     const tick = () => { loaded++; setLoadPct(Math.min(99, Math.round((loaded / total) * 100))); };
     const preload = (slug: string) => new Promise<void>(resolve => {
@@ -923,7 +964,19 @@ function MarketplaceContent() {
     });
     const fonts = ((document as any).fonts?.ready ?? Promise.resolve()).then(tick);
     const minWait = new Promise(r => setTimeout(r, 1200));
-    Promise.all([minWait, fonts, ...slugs.map(preload)]).then(finish);
+    // Real gifts list: fetch it and preload the first cards' pictures, so Gifts looks final from the first moment
+    const giftsReady = loadGiftsList().then(list => {
+      setGiftData(list);
+      const first = [...list].sort((a, b) => (Number(isBlackGift(b)) - Number(isBlackGift(a))) || (b.priceTon - a.priceTon)).slice(0, 12);
+      return Promise.all(first.map(it => new Promise<void>(resolve => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => { (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => resolve()); };
+        img.onerror = () => resolve();
+        img.src = it.image as string;
+      })));
+    }).catch(() => {}).then(tick);
+    Promise.all([minWait, fonts, giftsReady, ...slugs.map(preload)]).then(finish);
     const cap = setTimeout(finish, 15000);
     return () => clearTimeout(cap);
   }, []);
@@ -1054,12 +1107,12 @@ function MarketplaceContent() {
   useEffect(() => {
     if (activeTab !== 'gifts' || giftData) return;
     let off = false;
-    fetchJsonWithFallback(['/gifts-data.json'], 15000).then(d => { if (!off) setGiftData(giftsFromData(d)); }).catch(() => {});
+    loadGiftsList().then(list => { if (!off) setGiftData(list); }).catch(() => { if (!off) setGiftData([]); });
     return () => { off = true; };
   }, [activeTab, giftData]);
   useEffect(() => { setGiftShown(GIFT_PAGE); }, [activeTab, search, sortAsc, sortTouched]);
 
-  const allItems = activeTab === 'gifts' && giftData && giftData.length ? giftData : currentCategory.items;
+  const allItems = activeTab === 'gifts' ? (giftData === null ? [] : giftData.length ? giftData : currentCategory.items) : currentCategory.items;
   const q = search.trim().toLowerCase();
   let items = allItems.filter(item => {
     if (!q) return true;
@@ -1592,7 +1645,16 @@ function MarketplaceContent() {
 
         {activeTab === 'gifts' ? (
           /* Fragment-style 3-column gift grid */
-          items.length === 0 ? (
+          giftData === null ? (
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {Array.from({ length: 9 }).map((_, i) => (
+                <div key={i} className="rounded-[12px] bg-[#1a2230] border border-[#1e293b] overflow-hidden">
+                  <div className="aspect-square bg-[#202a3a]"></div>
+                  <div className="p-2"><div className="h-3 w-2/3 rounded bg-[#263243]"></div><div className="mt-2 h-6 rounded-[8px] bg-[#263243]"></div></div>
+                </div>
+              ))}
+            </div>
+          ) : items.length === 0 ? (
             <div className="mt-3 py-10 text-center text-[#8794a8] text-xs font-semibold rounded-[12px] bg-[#1a2230] border border-[#1e293b]">No matching gifts found.</div>
           ) : (
             <>
