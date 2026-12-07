@@ -1763,11 +1763,11 @@ function MarketplaceContent() {
       {showWallets && (
         <div className={`fixed inset-0 z-[60] bg-black/60 flex items-end justify-center ${walletsClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeWalletPicker}>
           <div
-            className={`w-full max-w-md px-2 ${walletsClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`}
-            style={{ paddingBottom: `max(calc(env(safe-area-inset-bottom) + 10px), ${safeBottom + 10}px)` }}
+            className={`w-full max-w-md px-1.5 ${walletsClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`}
+            style={{ paddingBottom: `max(calc(env(safe-area-inset-bottom) + 4px), ${safeBottom + 4}px)` }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="relative w-full rounded-[34px] bg-[#e9ebef] px-5 pt-5 pb-6 shadow-[0_10px_40px_rgba(0,0,0,0.45)]" style={{ color: '#0f1115' }}>
+            <div className="relative w-full rounded-[36px] bg-[#e9ebef] px-5 pt-4 pb-9 shadow-[0_10px_40px_rgba(0,0,0,0.45)]" style={{ color: '#0f1115' }}>
               {(() => {
                 const tgw = walletList.find(w => w.appName === 'telegram-wallet');
                 const others = walletList.filter(w => w.appName !== 'telegram-wallet');
@@ -1776,17 +1776,17 @@ function MarketplaceContent() {
                 const Spinner = () => <span className="w-5 h-5 rounded-full border-2 border-black/15 border-t-[#1f9bf0] animate-spin"></span>;
                 const Tile = ({ w }: { w: any }) => (
                   <button onClick={() => connectTo(w)} className="mk-press flex flex-col items-center gap-2 bg-transparent border-0 outline-none min-w-0">
-                    <span className="relative w-[58px] h-[58px]">
-                      <img src={w.imageUrl} alt="" draggable={false} loading="eager" decoding="async" className="w-[58px] h-[58px] rounded-[16px] object-cover bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]" />
+                    <span className="relative w-[64px] h-[64px]">
+                      <img src={w.imageUrl} alt="" draggable={false} loading="eager" decoding="async" className="w-[64px] h-[64px] rounded-[18px] object-cover bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]" />
                       {connectingTo === w.appName && (
-                        <span className="absolute inset-0 rounded-[16px] bg-white/75 flex items-center justify-center"><Spinner /></span>
+                        <span className="absolute inset-0 rounded-[18px] bg-white/75 flex items-center justify-center"><Spinner /></span>
                       )}
                     </span>
-                    <span className="w-full text-center text-[12.5px] font-medium text-[#0f1115] truncate">{w.name}</span>
+                    <span className="w-full text-center text-[13px] font-medium text-[#0f1115] truncate">{w.name}</span>
                   </button>
                 );
                 const CloseBtn = () => (
-                  <button onClick={closeWalletPicker} aria-label="Close" className="mk-press absolute right-4 top-4 w-10 h-10 rounded-full bg-white flex items-center justify-center text-[#0f1115] shadow-[0_1px_4px_rgba(0,0,0,0.12)] outline-none">
+                  <button onClick={closeWalletPicker} aria-label="Close" className="mk-press shrink-0 w-11 h-11 rounded-full bg-white flex items-center justify-center text-[#0f1115] shadow-[0_1px_4px_rgba(0,0,0,0.12)] outline-none">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
                   </button>
                 );
@@ -1794,12 +1794,14 @@ function MarketplaceContent() {
                 if (walletView === 'all') {
                   return (
                     <div key="all" className="mk-up">
-                      <button onClick={() => setWalletView('main')} aria-label="Back" className="mk-press absolute left-4 top-4 w-10 h-10 rounded-full bg-white flex items-center justify-center text-[#0f1115] shadow-[0_1px_4px_rgba(0,0,0,0.12)] outline-none">
+                      <div className="flex items-center justify-between gap-3">
+                        <button onClick={() => setWalletView('main')} aria-label="Back" className="mk-press shrink-0 w-11 h-11 rounded-full bg-white flex items-center justify-center text-[#0f1115] shadow-[0_1px_4px_rgba(0,0,0,0.12)] outline-none">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>
                       </button>
-                      <CloseBtn />
-                      <div className="h-10 flex items-center justify-center text-[17px] font-bold">All wallets</div>
-                      <div className="mt-4 max-h-[52vh] overflow-y-auto -mx-1 px-1" style={{ overscrollBehavior: 'contain' }}>
+                        <div className="flex-1 text-center text-[18px] font-bold truncate">All wallets</div>
+                        <CloseBtn />
+                      </div>
+                      <div className="mt-4 max-h-[58vh] overflow-y-auto -mx-1 px-1" style={{ overscrollBehavior: 'contain' }}>
                         <div className="grid grid-cols-4 gap-x-2 gap-y-4 pb-1">
                           {others.map(w => <Tile key={w.appName} w={w} />)}
                         </div>
@@ -1810,13 +1812,13 @@ function MarketplaceContent() {
 
                 return (
                   <div key="main" className="mk-up">
-                    <CloseBtn />
-                    <div className="pt-12 text-center text-[22px] font-bold tracking-[-0.01em]">Use your Telegram wallet</div>
+                    <div className="flex justify-end"><CloseBtn /></div>
+                    <div className="mt-4 px-2 text-center text-[24px] font-bold tracking-[-0.01em] leading-tight">Use your Telegram wallet</div>
 
                     <button
                       onClick={() => tgw && connectTo(tgw)}
                       disabled={!tgw}
-                      className="mk-press mt-6 w-full h-[54px] rounded-full flex items-center justify-center gap-2.5 text-[17px] font-semibold text-white outline-none disabled:opacity-60 shadow-[0_4px_14px_rgba(31,155,240,0.35)]"
+                      className="mk-press mt-7 w-full h-[58px] rounded-full flex items-center justify-center gap-2.5 text-[17px] font-semibold text-white outline-none disabled:opacity-60 shadow-[0_4px_14px_rgba(31,155,240,0.35)]"
                       style={{ background: 'linear-gradient(180deg,#2aa8f5 0%,#1690e6 100%)' }}
                     >
                       {tgw && connectingTo === tgw.appName ? (
@@ -1829,13 +1831,13 @@ function MarketplaceContent() {
                       )}
                     </button>
 
-                    <div className="mt-6 text-center text-[14px] text-[#6b7280]">Or choose another app:</div>
+                    <div className="mt-7 text-center text-[15px] text-[#6b7280]">Or choose another app:</div>
 
-                    <div className="mt-4 grid grid-cols-4 gap-x-2">
+                    <div className="mt-5 grid grid-cols-4 gap-x-2">
                       {walletList.length === 0 ? (
                         Array.from({ length: 4 }).map((_, i) => (
                           <div key={i} className="flex flex-col items-center gap-2">
-                            <div className="w-[58px] h-[58px] rounded-[16px] bg-white/70 animate-pulse"></div>
+                            <div className="w-[64px] h-[64px] rounded-[18px] bg-white/70 animate-pulse"></div>
                             <div className="w-12 h-2.5 rounded bg-white/70 animate-pulse"></div>
                           </div>
                         ))
@@ -1843,12 +1845,12 @@ function MarketplaceContent() {
                         <>
                           {top3.map(w => <Tile key={w.appName} w={w} />)}
                           <button onClick={() => setWalletView('all')} className="mk-press flex flex-col items-center gap-2 bg-transparent border-0 outline-none min-w-0">
-                            <span className="w-[58px] h-[58px] rounded-[16px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)] grid grid-cols-2 gap-[3px] p-[6px]">
+                            <span className="w-[64px] h-[64px] rounded-[18px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)] grid grid-cols-2 gap-[3px] p-[6px]">
                               {rest.slice(0, 4).map(w => (
                                 <img key={w.appName} src={w.imageUrl} alt="" draggable={false} className="w-full h-full rounded-[6px] object-cover" />
                               ))}
                             </span>
-                            <span className="w-full text-center text-[12.5px] font-medium text-[#0f1115] leading-tight">View all<br />wallets</span>
+                            <span className="w-full text-center text-[13px] font-medium text-[#0f1115] leading-tight">View all<br />wallets</span>
                           </button>
                         </>
                       )}
