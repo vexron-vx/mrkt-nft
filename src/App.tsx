@@ -91,6 +91,9 @@ interface Item {
   image?: string;
   slug?: string;
   attrs?: { model?: [string, string]; backdrop?: [string, string]; symbol?: [string, string]; issued?: string };
+  col?: string;
+  listed?: number;
+  endsAt?: number;
 }
 
 // Reliability: everything is served from our own site (public/), online sources are only a backup
@@ -405,29 +408,45 @@ const GIFT_ATTRS: Record<string, Item['attrs']> = {
  }
 } as any;
 // 10,000 gifts list: loaded from /gifts-data.json (our own site), Black backdrops & most valuable first
-function giftsFromData(data: any): Item[] {
+type GiftCol = { slug: string; name: string; count: number };
+const colThumb = (slug: string) => `/collections/${slug}.webp`;
+const colThumbRemote = (slug: string) => `https://fragment.com/file/gifts/${slug}/thumb.webp`;
+// gifts-data.json v2: real Fragment listings, rarity %, our price = 15% below the Fragment price
+function giftsFromData(data: any): { items: Item[]; cols: GiftCol[] } {
+  const cols: GiftCol[] = (data?.cols || []).map((c: any[]) => ({ slug: c[0], name: c[1], count: c[2] }));
   const names = data?.names || {};
-  return (data?.items || []).map((r: any[], i: number) => {
-    const slug = r[0] + '-' + r[1];
-    const black = r[3] === 'Black' || r[3] === 'Onyx Black';
+  const items = (data?.items || []).map((r: any[], i: number) => {
+    const [col, num, nm, m, mp, b, bp, sy, sp, issued, price, listed, ends] = r;
+    const slug = col + '-' + num;
+    const black = b === 'Black' || b === 'Onyx Black';
     return {
-      id: 'd' + i, name: names[r[0]] || r[0], subtext: '#' + r[1], badge: black ? 'Black' : undefined,
-      priceTon: r[5], timeLeft: 'Instant Sale', image: giftImgRemote(slug), slug,
-      attrs: { model: [r[2], ''], backdrop: [r[3], ''], symbol: [r[4], ''] }
+      id: 'd' + i, name: nm || names[col] || col, subtext: '#' + num, badge: black ? 'Black' : undefined,
+      priceTon: price, timeLeft: 'Instant Sale', image: giftImgRemote(slug), slug, col,
+      listed: listed ?? 99999, endsAt: ends || 0,
+      attrs: { model: m ? [m, mp || ''] : undefined, backdrop: b ? [b, bp || ''] : undefined, symbol: sy ? [sy, sp || ''] : undefined, issued: issued || undefined }
     } as Item;
   });
+  return { items, cols };
 }
+let GIFT_COLS_CACHE: GiftCol[] = [];
 // Start downloading the gifts list right away (during the splash), so the Gifts tab opens already filled
 let giftsListPromise: Promise<Item[]> | null = null;
 function loadGiftsList(): Promise<Item[]> {
   if (!giftsListPromise) {
     giftsListPromise = fetchJsonWithFallback(['/gifts-data.json'], 15000)
-      .then(d => giftsFromData(d))
+      .then(d => { const r = giftsFromData(d); GIFT_COLS_CACHE = r.cols; return r.items; })
       .catch(e => { giftsListPromise = null; throw e; });
   }
   return giftsListPromise;
 }
 if (typeof window !== 'undefined') { loadGiftsList().catch(() => {}); }
+type SortMode = 'desc' | 'asc' | 'recent' | 'ending';
+const SORT_LABELS: [SortMode, string][] = [['desc', 'Price high to low'], ['asc', 'Price low to high'], ['recent', 'Recently listed'], ['ending', 'Ending soon']];
+const hoursLeft = (i: Item) => {
+  if (i.endsAt) return (i.endsAt - Date.now() / 1000) / 3600;
+  const d = /(\d+)\s*day/.exec(i.timeLeft); const h = /(\d+)\s*hour/.exec(i.timeLeft);
+  return d || h ? (d ? +d[1] * 24 : 0) + (h ? +h[1] : 0) : 1e9;
+};
 const isBlackGift = (i: Item) => i.badge === 'Black' || /Black/.test(i.attrs?.backdrop?.[0] || '');
 const GIFT_PAGE = 60;
 
@@ -683,12 +702,17 @@ function AnimatedTon({ value, className = '' }: { value: number; className?: str
 function MarketplaceContent() {
   const [activeTab, setActiveTab] = useState<'numbers' | 'gifts' | 'stars' | 'premium' | 'escrow'>('numbers');
   const [search, setSearch] = useState('');
-  const [sortAsc, setSortAsc] = useState(true);
-  const [sortTouched, setSortTouched] = useState(false);
+  const [sortMode, setSortMode] = useState<SortMode>('desc');
+  const [showSortMenu, setShowSortMenu] = useState(false);
   const [giftData, setGiftData] = useState<Item[] | null>(null);
+  const [giftCol, setGiftCol] = useState('');
+  const [giftFilter, setGiftFilter] = useState<'all' | 'sale' | 'black'>('all');
+  const [showColSheet, setShowColSheet] = useState(false);
+  const [colClosing, setColClosing] = useState(false);
+  const [colSearch, setColSearch] = useState('');
   const [giftShown, setGiftShown] = useState(GIFT_PAGE);
   const giftSentinel = React.useRef<HTMLDivElement>(null);
-  const [filterAuction, setFilterAuction] = useState<'all' | 'auctions' | 'direct'>('all');
+  const [filterAuction, setFilterAuction] = useState<'all' | 'auctions' | 'direct'>('auctions');
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [bidAmount, setBidAmount] = useState('');
@@ -1110,25 +1134,38 @@ function MarketplaceContent() {
     loadGiftsList().then(list => { if (!off) setGiftData(list); }).catch(() => { if (!off) setGiftData([]); });
     return () => { off = true; };
   }, [activeTab, giftData]);
-  useEffect(() => { setGiftShown(GIFT_PAGE); }, [activeTab, search, sortAsc, sortTouched]);
+  useEffect(() => { setGiftShown(GIFT_PAGE); }, [activeTab, search, sortMode, giftCol, giftFilter]);
+  useEffect(() => { setShowSortMenu(false); setShowFilterMenu(false); }, [activeTab]);
 
   const allItems = activeTab === 'gifts' ? (giftData === null ? [] : giftData.length ? giftData : currentCategory.items) : currentCategory.items;
   const q = search.trim().toLowerCase();
   let items = allItems.filter(item => {
+    if (activeTab === 'gifts') {
+      if (giftCol && item.col !== giftCol) return false;
+      if (giftFilter === 'black' && !isBlackGift(item)) return false;
+    }
+    if (activeTab === 'numbers' && filterAuction === 'auctions' && !/left/.test(item.timeLeft)) return false;
     if (!q) return true;
     if (item.name.toLowerCase().includes(q) || item.subtext.toLowerCase().includes(q)) return true;
     const a = item.attrs;
     return !!a && [a.model?.[0], a.backdrop?.[0], a.symbol?.[0]].some(v => v && v.toLowerCase().includes(q));
   });
 
-  if (activeTab === 'gifts' && !sortTouched) {
+  if (sortMode === 'desc' && activeTab === 'gifts') {
     // default: Black backdrops first, then the most valuable
     items = [...items].sort((a, b) => (Number(isBlackGift(b)) - Number(isBlackGift(a))) || (b.priceTon - a.priceTon));
-  } else if (sortAsc) {
-    items = [...items].sort((a, b) => a.priceTon - b.priceTon);
-  } else {
+  } else if (sortMode === 'desc') {
     items = [...items].sort((a, b) => b.priceTon - a.priceTon);
+  } else if (sortMode === 'asc') {
+    items = [...items].sort((a, b) => a.priceTon - b.priceTon);
+  } else if (sortMode === 'recent') {
+    items = [...items].sort((a, b) => (a.listed ?? 99999) - (b.listed ?? 99999));
+  } else {
+    items = [...items].sort((a, b) => hoursLeft(a) - hoursLeft(b));
   }
+  const closeColSheet = () => { setColClosing(true); setTimeout(() => { setShowColSheet(false); setColClosing(false); setColSearch(''); }, 200); };
+  const giftCols = giftData ? GIFT_COLS_CACHE : [];
+  const giftColName = giftCols.find(c => c.slug === giftCol)?.name;
   const giftTotal = items.length;
   const giftItems = activeTab === 'gifts' ? items.slice(0, giftShown) : items;
 
@@ -1563,85 +1600,111 @@ function MarketplaceContent() {
         )}
       </main>}
 
-      {page === 'market' && activeTab !== 'stars' && <main key={activeTab} className="mk-up px-3.5 pt-5 pb-3">
+      {page === 'market' && activeTab !== 'stars' && <main key={activeTab} className={`mk-up px-3.5 ${activeTab === 'gifts' ? 'pt-4' : 'pt-5'} pb-3`}>
+        {activeTab !== 'gifts' && (<>
         <h1 data-kit-slot="title" className="text-[22px] leading-[28px] font-extrabold tracking-tight text-center" style={{ textWrap: 'balance' }}>
           {currentCategory.title}
         </h1>
-        
-        <p data-kit-slot="subtitle" className="mt-1.5 text-[14px] leading-[20px] text-[#8794a8] text-center font-medium">
-          {currentCategory.subtitle}
-        </p>
+        {activeTab === 'numbers' ? (
+          <>
+            <p data-kit-slot="subtitle" className="mt-1.5 text-[14px] leading-[20px] text-[#8794a8] text-center font-medium">
+              Trade IDs not tied to a SIM card which allow logging into <b className="text-white/90 font-bold">Telegram</b> with your blockchain account. These numbers only work on Telegram.{' '}
+              <a href="https://fragment.com/about" onClick={e => { e.preventDefault(); openExternal('https://fragment.com/about'); }} className="text-[#3eb8f5] font-semibold whitespace-nowrap">Learn more ›</a>
+            </p>
+            <p className="mt-3 text-[14px] leading-[20px] text-[#8794a8] text-center font-medium">
+              All <b className="text-white/90 font-bold">136,566</b> numbers sold out in <b className="text-white/90 font-bold">December 2022</b>. Now, you can only buy from an existing owner.
+            </p>
+          </>
+        ) : (
+          <>
+            <p data-kit-slot="subtitle" className="mt-1.5 text-[14px] leading-[20px] text-[#8794a8] text-center font-medium">
+              {currentCategory.subtitle}
+            </p>
+            <div className="mt-4 flex items-center gap-2.5 rounded-[12px] border border-[#1e293b] px-3.5 py-2.5 text-[13px] leading-[18px] text-[#8794a8]">
+              <span className="relative flex h-2 w-2 shrink-0"><span className="rounded-full h-2 w-2 bg-emerald-400"></span></span>
+              <span>{currentCategory.notice}</span>
+            </div>
+          </>
+        )}
+        </>)}
 
-        {/* Notice Badge */}
-        <div className="mt-4 flex items-center gap-2.5 rounded-[12px] border border-[#1e293b] px-3.5 py-2.5 text-[13px] leading-[18px] text-[#8794a8]">
-          <span className="relative flex h-2 w-2 shrink-0">
-            <span className="rounded-full h-2 w-2 bg-emerald-400"></span>
-          </span>
-          <span>{currentCategory.notice}</span>
-        </div>
-
-        {/* Live Search With Full SVG */}
-        <div className="mt-3.5 flex items-center gap-2.5 h-11 px-3.5 rounded-[12px] bg-white/[0.05] border border-white/[0.06] focus-within:border-[#2481cc] transition-colors">
-          <svg 
-            width="18" 
-            height="18" 
-            viewBox="0 0 24 24" 
-            fill="none" 
-            stroke="#8794a8" 
-            strokeWidth="2.2" 
-            strokeLinecap="round" 
-            strokeLinejoin="round" 
-            className="shrink-0"
-          >
-            <circle cx="11" cy="11" r="8"></circle>
-            <path d="M21 21l-4.35-4.35"></path>
-          </svg>
-          <input
-            type="text"
-            placeholder={currentCategory.placeholder}
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="w-full bg-transparent text-sm text-white placeholder-[#8794a8] focus:outline-none font-medium"
-          />
-          {search && (
-            <button onClick={() => setSearch('')} className="text-xs text-[#8794a8] hover:text-white px-1">
-              ✕
+        {/* Search (+ Collections picker on Gifts) */}
+        <div className={`${activeTab === 'gifts' ? 'mt-0' : 'mt-4'} flex items-center gap-2`}>
+          <div className="flex-1 min-w-0 flex items-center gap-2.5 h-11 px-3.5 rounded-[12px] bg-white/[0.05] border border-white/[0.06] focus-within:border-[#2481cc] transition-colors">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8794a8" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.35-4.35"></path></svg>
+            {activeTab === 'numbers' && <span className="shrink-0 text-sm font-semibold text-white">+888</span>}
+            <input
+              type="text"
+              placeholder={activeTab === 'gifts' ? 'Search name and attributes...' : activeTab === 'numbers' ? 'Enter a phone number...' : currentCategory.placeholder}
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="w-full min-w-0 bg-transparent text-sm text-white placeholder-[#8794a8] focus:outline-none font-medium"
+            />
+            {search && (
+              <button onClick={() => setSearch('')} className="text-xs text-[#8794a8] hover:text-white px-1">✕</button>
+            )}
+          </div>
+          {activeTab === 'gifts' && (
+            <button onClick={() => setShowColSheet(true)} className="mk-press shrink-0 max-w-[46%] h-11 px-3.5 rounded-[12px] bg-[#1a2230] border border-[#1e293b] flex items-center gap-2 text-[13.5px] font-bold text-white outline-none">
+              <span className="truncate">{giftColName || 'Collections'}</span>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8794a8" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
             </button>
           )}
         </div>
 
-        {/* Filters and Sorting Row */}
-        <div className="mt-3.5 flex items-center justify-between gap-2 select-none">
-          <div className="relative">
-            <button
-              onClick={() => setShowFilterMenu(!showFilterMenu)}
-              className="h-9 px-3.5 rounded-[10px] bg-[#1a2230] text-[13px] font-bold text-white flex items-center gap-1.5 border border-[#1e293b] hover:bg-[#202b3d] transition-colors outline-none"
-            >
-              <span>{filterAuction === 'all' ? 'All' : filterAuction === 'auctions' ? 'Auctions' : 'Direct'}</span>
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#8794a8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6 9l6 6 6-6"/>
-              </svg>
-            </button>
-
-            {showFilterMenu && (
-              <div className="mk-pop absolute left-0 top-11 z-20 w-36 bg-[#1a2230] border border-[#1e293b] rounded-xl overflow-hidden shadow-xl py-1 text-xs">
-                <button onClick={() => { setFilterAuction('all'); setShowFilterMenu(false); }} className="w-full text-left px-3 py-2 text-white font-medium hover:bg-[#2481cc]/20">All Listings</button>
-                <button onClick={() => { setFilterAuction('auctions'); setShowFilterMenu(false); }} className="w-full text-left px-3 py-2 text-white font-medium hover:bg-[#2481cc]/20">Auctions Only</button>
-                <button onClick={() => { setFilterAuction('direct'); setShowFilterMenu(false); }} className="w-full text-left px-3 py-2 text-white font-medium hover:bg-[#2481cc]/20">Direct Sale</button>
-              </div>
-            )}
+        {/* Section title + filter / sort dropdowns (Fragment style) */}
+        <div className="mt-4 flex items-center justify-between gap-2 select-none">
+          <h2 className="text-[19px] font-extrabold tracking-tight text-white truncate">{activeTab === 'gifts' ? 'Top Gifts' : activeTab === 'numbers' ? 'Auctions' : 'Listings'}</h2>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="relative">
+              <button
+                onClick={() => { setShowFilterMenu(!showFilterMenu); setShowSortMenu(false); }}
+                className="h-9 px-3 rounded-[10px] bg-[#1a2230] text-[13px] font-bold text-white flex items-center gap-1.5 border border-[#1e293b] transition-colors outline-none"
+              >
+                <span>{activeTab === 'gifts'
+                  ? (giftFilter === 'all' ? 'All gifts' : giftFilter === 'sale' ? 'For sale' : 'Black')
+                  : (filterAuction === 'auctions' ? 'Auction' : 'All')}</span>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8794a8" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+              {showFilterMenu && (
+                <div className="mk-pop absolute right-0 top-11 z-30 w-44 bg-[#1e2836] border border-[#2a3646] rounded-[12px] overflow-hidden shadow-xl py-1">
+                  {(activeTab === 'gifts'
+                    ? [['all', 'All gifts'], ['sale', 'For sale'], ['black', 'Black backdrop']]
+                    : [['auctions', 'Auction'], ['all', 'All']]).map(([k, label]) => {
+                    const on = activeTab === 'gifts' ? giftFilter === k : filterAuction === k;
+                    return (
+                      <button key={k} onClick={() => { activeTab === 'gifts' ? setGiftFilter(k as any) : setFilterAuction(k as any); setShowFilterMenu(false); }} className="w-full flex items-center justify-between text-left px-3.5 py-2.5 text-[13.5px] text-white font-medium active:bg-white/[0.06]">
+                        <span>{label}</span>
+                        {on && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3eb8f5" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7"/></svg>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            <div className="relative">
+              <button
+                onClick={() => { setShowSortMenu(!showSortMenu); setShowFilterMenu(false); }}
+                className={`h-9 px-3 rounded-[10px] text-[13px] font-bold text-white flex items-center gap-1.5 border transition-colors outline-none ${showSortMenu ? 'bg-[#2481cc] border-[#2481cc]' : 'bg-[#1a2230] border-[#1e293b]'}`}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M7 3v18M3 7l4-4 4 4M17 21V3M13 17l4 4 4-4"></path></svg>
+                <span>Price</span>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={showSortMenu ? '#fff' : '#8794a8'} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+              {showSortMenu && (
+                <div className="mk-pop absolute right-0 top-11 z-30 w-52 bg-[#1e2836] border border-[#2a3646] rounded-[12px] overflow-hidden shadow-xl py-1" style={{ transformOrigin: 'top right' }}>
+                  {SORT_LABELS.map(([k, label]) => (
+                    <button key={k} onClick={() => { setSortMode(k); setShowSortMenu(false); }} className="w-full flex items-center justify-between text-left px-3.5 py-2.5 text-[13.5px] text-white font-medium active:bg-white/[0.06]">
+                      <span>{label}</span>
+                      {sortMode === k && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3eb8f5" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7"/></svg>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-
-          <button 
-            onClick={() => { setSortAsc(sortTouched ? !sortAsc : true); setSortTouched(true); }}
-            className="h-9 px-3.5 rounded-[10px] bg-[#1a2230] text-[13px] font-bold text-white flex items-center gap-1.5 border border-[#1e293b] hover:bg-[#202b3d] transition-colors outline-none"
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
-              <path d="M7 3v18M3 7l4-4 4 4M17 21V3M13 17l4 4 4-4"></path>
-            </svg>
-            <span>{sortAsc ? 'Price: Low' : 'Price: High'}</span>
-          </button>
         </div>
+        {(showSortMenu || showFilterMenu) && <div className="fixed inset-0 z-20" onClick={() => { setShowSortMenu(false); setShowFilterMenu(false); }} />}
 
         {activeTab === 'gifts' ? (
           /* Fragment-style 3-column gift grid */
@@ -2205,6 +2268,61 @@ function MarketplaceContent() {
       )}
 
       {/* Gift Detail Sheet (Fragment style) */}
+      {showColSheet && (
+        <div className={`fixed inset-0 z-50 bg-black/70 flex items-end justify-center ${colClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeColSheet}>
+          <div
+            className={`w-full max-w-md h-[84vh] bg-[#121820] border-t border-[#1e293b] rounded-t-[22px] flex flex-col shadow-2xl ${colClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 pt-5 pb-3">
+              <span className="text-[20px] font-extrabold tracking-tight text-white">Select Collection</span>
+              <button onClick={closeColSheet} aria-label="Close" className="mk-press w-9 h-9 rounded-full bg-white/[0.08] flex items-center justify-center text-white">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+              </button>
+            </div>
+            <div className="px-4 pb-2">
+              <div className="flex items-center gap-2.5 h-10 px-3 rounded-[11px] bg-white/[0.05] border border-white/[0.06]">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8794a8" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.35-4.35"></path></svg>
+                <input value={colSearch} onChange={e => setColSearch(e.target.value)} placeholder="Search collections..." className="w-full bg-transparent text-[13.5px] text-white placeholder-[#8794a8] focus:outline-none font-medium" />
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto px-4" style={{ overscrollBehavior: 'contain', paddingBottom: `max(calc(env(safe-area-inset-bottom) + 20px), ${safeBottom + 20}px)` }}>
+              <div className="rounded-[12px] bg-[#1a2230] overflow-hidden">
+                {[{ slug: '', name: 'All Collections', count: giftCols.reduce((n, c) => n + c.count, 0) } as GiftCol, ...giftCols]
+                  .filter(c => !colSearch || c.name.toLowerCase().includes(colSearch.toLowerCase()))
+                  .map((c, i) => (
+                  <button
+                    key={c.slug || 'all'}
+                    onClick={() => { setGiftCol(c.slug); closeColSheet(); }}
+                    className={`mk-press w-full flex items-center gap-3 px-3.5 py-2.5 text-left outline-none ${i ? 'border-t border-[#121820]' : ''}`}
+                    style={{ contentVisibility: 'auto', containIntrinsicSize: '58px' } as any}
+                  >
+                    <span className="w-10 h-10 shrink-0 flex items-center justify-center">
+                      {c.slug ? (
+                        <img src={colThumb(c.slug)} alt="" loading="lazy" decoding="async" draggable={false}
+                          onError={e => { const el = e.currentTarget; if (!el.dataset.fb) { el.dataset.fb = '1'; el.src = colThumbRemote(c.slug); } else el.style.visibility = 'hidden'; }}
+                          className="w-10 h-10 object-contain" />
+                      ) : (
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3eb8f5" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                      )}
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[15px] font-bold text-white truncate leading-tight">{c.name}</span>
+                      <span className="block mt-0.5 text-[13px] text-[#8794a8] font-medium leading-tight">{c.count.toLocaleString('en-US').replace(/,/g, c.slug ? '' : ',')} items</span>
+                    </span>
+                    {giftCol === c.slug ? (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3eb8f5" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7"/></svg>
+                    ) : (
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5c6878" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {selectedItem && selectedItem.slug && (
         <div className={`fixed inset-0 z-50 bg-black/80 flex items-end justify-center ${modalClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeModal}>
           <div
