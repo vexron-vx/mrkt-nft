@@ -57,6 +57,14 @@ function reportOrder(order: { code: string; items: { name: string; priceTon: num
   setTimeout(tick, 8000);
 }
 
+function Check({ on }: { on: boolean }) {
+  return (
+    <span className={`w-[22px] h-[22px] shrink-0 rounded-[7px] flex items-center justify-center transition-colors ${on ? 'bg-[#2481cc]' : 'border-2 border-[#3a4556]'}`}>
+      {on && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7"/></svg>}
+    </span>
+  );
+}
+
 function TonIcon({ size = 18, className = "" }: { size?: number; className?: string }) {
   const width = Math.round(size * (14 / 17));
   return (
@@ -415,7 +423,10 @@ const colThumbRemote = (slug: string) => `https://fragment.com/file/gifts/${slug
 function giftsFromData(data: any): { items: Item[]; cols: GiftCol[] } {
   const cols: GiftCol[] = (data?.cols || []).map((c: any[]) => ({ slug: c[0], name: c[1], count: c[2] }));
   const names = data?.names || {};
-  const items = (data?.items || []).map((r: any[], i: number) => {
+  // v3 = compact format (string table + collection index), split in 2 files so phone downloads stay small
+  const S: string[] | null = data?.v === 3 ? (data.s || []) : null;
+  const rows: any[][] = S ? (data?.items || []).map((r: any[]) => [data.cols[r[0]][0], r[1], S[r[2]], S[r[3]], S[r[4]], S[r[5]], S[r[6]], S[r[7]], S[r[8]], S[r[9]], r[10], r[11], r[12]]) : (data?.items || []);
+  const items = rows.map((r: any[], i: number) => {
     const [col, num, nm, m, mp, b, bp, sy, sp, issued, price, listed, ends] = r;
     const slug = col + '-' + num;
     const black = b === 'Black' || b === 'Onyx Black';
@@ -429,12 +440,23 @@ function giftsFromData(data: any): { items: Item[]; cols: GiftCol[] } {
   return { items, cols };
 }
 let GIFT_COLS_CACHE: GiftCol[] = [];
+// Backdrop colours (centre, edge) from Fragment, for the colour dots in Filters
+let GIFT_BD: Record<string, string[]> = {};
+type AttrKey = 'model' | 'backdrop' | 'symbol';
+const NONE = '__none__';
 // Start downloading the gifts list right away (during the splash), so the Gifts tab opens already filled
 let giftsListPromise: Promise<Item[]> | null = null;
 function loadGiftsList(): Promise<Item[]> {
   if (!giftsListPromise) {
     giftsListPromise = fetchJsonWithFallback(['/gifts-data.json'], 15000)
-      .then(d => { const r = giftsFromData(d); GIFT_COLS_CACHE = r.cols; return r.items; })
+      .then(async d => {
+        const r = giftsFromData(d); GIFT_COLS_CACHE = r.cols; GIFT_BD = d?.bd || {};
+        let items = r.items;
+        if (d?.parts > 1) {
+          try { const d2 = await fetchJsonWithFallback(['/gifts-data-2.json'], 15000); items = items.concat(giftsFromData(d2).items.map((it, i) => ({ ...it, id: 'e' + i }))); } catch { /* part 2 missing: show part 1 only */ }
+        }
+        return items;
+      })
       .catch(e => { giftsListPromise = null; throw e; });
   }
   return giftsListPromise;
@@ -709,6 +731,12 @@ function MarketplaceContent() {
   const [giftFilter, setGiftFilter] = useState<'all' | 'sale' | 'black'>('all');
   const [showColSheet, setShowColSheet] = useState(false);
   const [colClosing, setColClosing] = useState(false);
+  // Fragment-style Filters sheet: Collection / Model / Backdrop / Symbol
+  const [giftAttr, setGiftAttr] = useState<Record<AttrKey, string[]>>({ model: [], backdrop: [], symbol: [] });
+  const [showFilters, setShowFilters] = useState(false);
+  const [filtersClosing, setFiltersClosing] = useState(false);
+  const [openAttr, setOpenAttr] = useState<AttrKey | ''>('');
+  const [attrSearch, setAttrSearch] = useState('');
   const [colSearch, setColSearch] = useState('');
   const [giftShown, setGiftShown] = useState(GIFT_PAGE);
   const giftSentinel = React.useRef<HTMLDivElement>(null);
@@ -1134,7 +1162,8 @@ function MarketplaceContent() {
     loadGiftsList().then(list => { if (!off) setGiftData(list); }).catch(() => { if (!off) setGiftData([]); });
     return () => { off = true; };
   }, [activeTab, giftData]);
-  useEffect(() => { setGiftShown(GIFT_PAGE); }, [activeTab, search, sortMode, giftCol, giftFilter]);
+  useEffect(() => { setGiftShown(GIFT_PAGE); }, [activeTab, search, sortMode, giftCol, giftFilter, giftAttr]);
+  useEffect(() => { setGiftAttr({ model: [], backdrop: [], symbol: [] }); setAttrSearch(''); }, [giftCol]);
   useEffect(() => { setShowSortMenu(false); setShowFilterMenu(false); }, [activeTab]);
 
   const allItems = activeTab === 'gifts' ? (giftData === null ? [] : giftData.length ? giftData : currentCategory.items) : currentCategory.items;
@@ -1143,6 +1172,10 @@ function MarketplaceContent() {
     if (activeTab === 'gifts') {
       if (giftCol && item.col !== giftCol) return false;
       if (giftFilter === 'black' && !isBlackGift(item)) return false;
+      for (const k of ['model', 'backdrop', 'symbol'] as AttrKey[]) {
+        const sel = giftAttr[k];
+        if (sel.length && !sel.includes(item.attrs?.[k]?.[0] || '')) return false;
+      }
     }
     if (activeTab === 'numbers' && filterAuction === 'auctions' && !/left/.test(item.timeLeft)) return false;
     if (!q) return true;
@@ -1166,6 +1199,33 @@ function MarketplaceContent() {
   const closeColSheet = () => { setColClosing(true); setTimeout(() => { setShowColSheet(false); setColClosing(false); setColSearch(''); }, 200); };
   const giftCols = giftData ? GIFT_COLS_CACHE : [];
   const giftColName = giftCols.find(c => c.slug === giftCol)?.name;
+  // Values (with how many gifts have each) for Model / Backdrop / Symbol, inside the chosen collection
+  const attrValues = React.useMemo(() => {
+    const out: Record<AttrKey, [string, number][]> = { model: [], backdrop: [], symbol: [] };
+    if (!giftData) return out;
+    const maps: Record<AttrKey, Map<string, number>> = { model: new Map(), backdrop: new Map(), symbol: new Map() };
+    for (const it of giftData) {
+      if (giftCol && it.col !== giftCol) continue;
+      for (const k of ['model', 'backdrop', 'symbol'] as AttrKey[]) {
+        const v = it.attrs?.[k]?.[0];
+        if (v) maps[k].set(v, (maps[k].get(v) || 0) + 1);
+      }
+    }
+    for (const k of ['model', 'backdrop', 'symbol'] as AttrKey[]) out[k] = [...maps[k].entries()].sort((a, b) => b[1] - a[1]);
+    return out;
+  }, [giftData, giftCol]);
+  const attrActive = (['model', 'backdrop', 'symbol'] as AttrKey[]).filter(k => giftAttr[k].length);
+  const isChecked = (k: AttrKey, v: string) => !giftAttr[k].length || giftAttr[k].includes(v);
+  const toggleAttr = (k: AttrKey, v: string) => {
+    const all = attrValues[k].map(x => x[0]);
+    const cur = giftAttr[k].length ? giftAttr[k].filter(x => x !== NONE) : all;
+    let next = cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v];
+    if (next.length === all.length) next = [];
+    else if (!next.length) next = [NONE];
+    setGiftAttr(a => ({ ...a, [k]: next }));
+  };
+  const closeFilters = () => { setFiltersClosing(true); setTimeout(() => { setShowFilters(false); setFiltersClosing(false); setOpenAttr(''); setAttrSearch(''); }, 200); };
+  const filterCount = (giftCol ? 1 : 0) + attrActive.length;
   const giftTotal = items.length;
   const giftItems = activeTab === 'gifts' ? items.slice(0, giftShown) : items;
 
@@ -1645,8 +1705,10 @@ function MarketplaceContent() {
             )}
           </div>
           {activeTab === 'gifts' && (
-            <button onClick={() => setShowColSheet(true)} className="mk-press shrink-0 max-w-[46%] h-11 px-3.5 rounded-[12px] bg-[#1a2230] border border-[#1e293b] flex items-center gap-2 text-[13.5px] font-bold text-white outline-none">
-              <span className="truncate">{giftColName || 'Collections'}</span>
+            <button onClick={() => setShowFilters(true)} className="mk-press shrink-0 h-11 px-3.5 rounded-[12px] bg-[#1a2230] border border-[#1e293b] flex items-center gap-2 text-[13.5px] font-bold text-white outline-none">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
+              <span>Filters</span>
+              {filterCount > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#2481cc] text-[11px] leading-[18px] text-center font-bold">{filterCount}</span>}
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8794a8" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
             </button>
           )}
@@ -1654,7 +1716,28 @@ function MarketplaceContent() {
 
         {/* Section title + filter / sort dropdowns (Fragment style) */}
         <div className="mt-4 flex items-center justify-between gap-2 select-none">
+          {activeTab === 'gifts' && (giftCol || attrActive.length) ? (
+            <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+              {giftCol && (
+                <span className="mk-up shrink-0 h-9 pl-3 pr-1.5 rounded-full bg-[#1a2230] border border-[#1e293b] flex items-center gap-1.5 text-[13.5px] font-bold text-white max-w-[170px]">
+                  <span className="truncate">{giftColName || giftCol}</span>
+                  <button onClick={() => setGiftCol('')} aria-label="Clear collection" className="mk-press w-6 h-6 shrink-0 rounded-full bg-white/[0.1] flex items-center justify-center">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                  </button>
+                </span>
+              )}
+              {attrActive.map(k => (
+                <span key={k} className="mk-up shrink-0 h-9 pl-3 pr-1.5 rounded-full bg-[#1a2230] border border-[#1e293b] flex items-center gap-1.5 text-[13px] font-bold text-white">
+                  <span className="capitalize">{k}</span><span className="text-[#8794a8]">{giftAttr[k][0] === NONE ? 0 : giftAttr[k].length}</span>
+                  <button onClick={() => setGiftAttr(a => ({ ...a, [k]: [] }))} aria-label={'Clear ' + k} className="mk-press w-6 h-6 shrink-0 rounded-full bg-white/[0.1] flex items-center justify-center">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : (
           <h2 className="text-[19px] font-extrabold tracking-tight text-white truncate">{activeTab === 'gifts' ? 'Top Gifts' : activeTab === 'numbers' ? 'Auctions' : 'Listings'}</h2>
+          )}
           <div className="flex items-center gap-1.5 shrink-0">
             <div className="relative">
               <button
@@ -2267,9 +2350,76 @@ function MarketplaceContent() {
         </div>
       )}
 
+      {/* Filters sheet (Fragment style) */}
+      {showFilters && (
+        <div className={`fixed inset-0 z-50 bg-black/70 flex items-end justify-center ${filtersClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeFilters}>
+          <div
+            className={`w-full max-w-md max-h-[84vh] bg-[#121820] border-t border-[#1e293b] rounded-t-[22px] flex flex-col shadow-2xl ${filtersClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 pt-5 pb-3">
+              <span className="text-[20px] font-extrabold tracking-tight text-white">Filters</span>
+              <button onClick={closeFilters} aria-label="Close" className="mk-press w-9 h-9 rounded-full bg-white/[0.08] flex items-center justify-center text-white">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-4 space-y-2" style={{ overscrollBehavior: 'contain', paddingBottom: `max(calc(env(safe-area-inset-bottom) + 20px), ${safeBottom + 20}px)` }}>
+              <button onClick={() => setShowColSheet(true)} className="mk-press w-full h-[52px] px-3.5 rounded-[12px] bg-[#1a2230] flex items-center justify-between text-left outline-none">
+                <span className="text-[15.5px] font-semibold text-white">Collection</span>
+                <span className="flex items-center gap-2 text-[15px] text-[#8794a8] font-medium">
+                  <span className="truncate max-w-[150px]">{giftCol ? (giftColName || giftCol) : giftCols.length}</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8794a8" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+                </span>
+              </button>
+              {(['model', 'backdrop', 'symbol'] as AttrKey[]).map(k => {
+                const open = openAttr === k;
+                const vals = attrValues[k];
+                const qq = attrSearch.trim().toLowerCase();
+                const shown = open ? vals.filter(([v]) => !qq || v.toLowerCase().includes(qq)).slice(0, 200) : [];
+                const sel = giftAttr[k];
+                return (
+                  <div key={k} className="rounded-[12px] bg-[#1a2230] overflow-hidden">
+                    <button onClick={() => { setOpenAttr(open ? '' : k); setAttrSearch(''); }} className="mk-press w-full h-[52px] px-3.5 flex items-center justify-between text-left outline-none">
+                      <span className="text-[15.5px] font-semibold text-white capitalize">{k}</span>
+                      <span className="flex items-center gap-2 text-[15px] text-[#8794a8] font-medium">
+                        <span>{sel.length ? `${sel[0] === NONE ? 0 : sel.length}/${vals.length}` : vals.length}</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8794a8" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}><path d="M6 9l6 6 6-6"/></svg>
+                      </span>
+                    </button>
+                    {open && (
+                      <div className="mk-up px-3 pb-3">
+                        <div className="flex items-center gap-2 h-9 px-3 rounded-[10px] bg-white/[0.05] border border-white/[0.06]">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8794a8" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.35-4.35"></path></svg>
+                          <input value={attrSearch} onChange={e => setAttrSearch(e.target.value)} placeholder={`Search ${k}s...`} className="w-full bg-transparent text-[13px] text-white placeholder-[#8794a8] focus:outline-none font-medium" />
+                        </div>
+                        <button onClick={() => setGiftAttr(a => ({ ...a, [k]: a[k].length ? [] : [NONE] }))} className="w-full flex items-center gap-3 py-2.5 text-left outline-none">
+                          <Check on={!sel.length} />
+                          <span className="text-[14px] font-semibold text-white">Select All</span>
+                        </button>
+                        {shown.map(([v, n]) => (
+                          <button key={v} onClick={() => toggleAttr(k, v)} className="w-full flex items-center gap-3 py-2 text-left outline-none" style={{ contentVisibility: 'auto', containIntrinsicSize: '40px' } as any}>
+                            <Check on={isChecked(k, v)} />
+                            {k === 'backdrop' && (
+                              <span className="w-7 h-7 shrink-0 rounded-full" style={{ background: GIFT_BD[v] ? `radial-gradient(circle, ${GIFT_BD[v][0]} 0%, ${GIFT_BD[v][1] || GIFT_BD[v][0]} 100%)` : '#3a4556' }}></span>
+                            )}
+                            <span className="flex-1 min-w-0 text-[14px] font-medium text-white truncate">{v}</span>
+                            <span className="text-[13px] text-[#8794a8] font-medium">{n}</span>
+                          </button>
+                        ))}
+                        {open && vals.length > shown.length && !qq && <div className="pt-1 text-[12px] text-[#8794a8]">Search to find more…</div>}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Gift Detail Sheet (Fragment style) */}
       {showColSheet && (
-        <div className={`fixed inset-0 z-50 bg-black/70 flex items-end justify-center ${colClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeColSheet}>
+        <div className={`fixed inset-0 z-[60] bg-black/70 flex items-end justify-center ${colClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeColSheet}>
           <div
             className={`w-full max-w-md h-[84vh] bg-[#121820] border-t border-[#1e293b] rounded-t-[22px] flex flex-col shadow-2xl ${colClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`}
             onClick={(e) => e.stopPropagation()}
