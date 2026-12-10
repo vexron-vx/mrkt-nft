@@ -1,3 +1,4 @@
+// MRKT NFT v37: all v36 features, wallet connection code restored exactly as in v33
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { 
@@ -909,16 +910,7 @@ function MarketplaceContent() {
   };
   // Reopen the wallet line every time the Mini App comes back to the front
   useEffect(() => {
-    const onVis = () => {
-      if (document.hidden) return;
-      wakeBridge();
-      // back from the wallet without connecting: the next tap starts one fresh request (an old, already
-      // opened request can make the wallet show "unknown error")
-      setTimeout(() => {
-        const cl = connectLinkRef.current;
-        if (cl && !(tonConnectUI as any).connected && Date.now() - cl.at > 8000) { connectLinkRef.current = null; setConnectingTo(null); }
-      }, 3000);
-    };
+    const onVis = () => { if (!document.hidden) wakeBridge(); };
     const onFront = () => wakeBridge();
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('focus', onFront);
@@ -2652,8 +2644,7 @@ class SafeBoundary extends React.Component<{ children: React.ReactNode }, { fail
   }
 }
 
-// Fixed manifest address on the main domain: wallets always load it (no preview/redirect domains)
-const MANIFEST_URL = 'https://portals-mrkt.vercel.app/tonconnect-manifest.json';
+const MANIFEST_URL = (typeof window !== 'undefined' ? window.location.origin : '') + '/tonconnect-manifest.json';
 
 export default function App() {
   return (
