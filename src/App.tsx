@@ -1,4 +1,4 @@
-// MRKT NFT v38: v37 + ret=none on wallet connect links (no "unknown error" in Tonkeeper after approving)
+// MRKT NFT v39: v38 + one connect request only (Android deep link, no re-open within 15s)
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { 
@@ -872,7 +872,10 @@ function MarketplaceContent() {
         c.connect({ jsBridgeKey: w.jsBridgeKey });
         return;
       }
-      // Same wallet tapped again: reopen the SAME request instead of creating a new one
+      // Same wallet tapped again within 15s of opening it: do nothing (the wallet already has the
+      // request; reopening it made the wallet show the same request a second time)
+      if (fresh && cached!.link && now - cached!.at < 15000) return;
+      // Same wallet tapped again later: reopen the SAME request instead of creating a new one
       let link = fresh && cached!.link ? cached!.link : '';
       if (!link) {
         const l = c.connect({ universalLink: w.universalLink, bridgeUrl: w.bridgeUrl });
@@ -884,6 +887,28 @@ function MarketplaceContent() {
       // ret=none: after approving, the wallet does not try to jump back by itself
       // (Tonkeeper shows "unknown error" when that jump back fails). The user returns with Back.
       if (!/^https:\/\/t\.me\//.test(link) && !/[?&]ret=/.test(link)) link += (link.includes('?') ? '&' : '?') + 'ret=none';
+      if (connectLinkRef.current) connectLinkRef.current.at = now;
+      // Android: open the wallet app straight through its own deep link (e.g. tonkeeper-tc://), so the
+      // request is not passed through a browser page that can hand it to the wallet a second time.
+      // If the wallet app does not open within 1.2s, fall back to the normal link (only once).
+      const tgp = (window as any).Telegram?.WebApp?.platform;
+      const dl: string = w.deepLink || '';
+      if (tgp === 'android' && dl && /^[a-z][a-z0-9+.-]*:\/\//i.test(dl) && !/^https?:/i.test(dl) && !/^https:\/\/t\.me\//.test(link)) {
+        const q = link.indexOf('?');
+        const deep = dl + (dl.includes('?') ? '&' : '?') + (q >= 0 ? link.slice(q + 1) : '');
+        let left = false;
+        const onHide = () => { if (document.hidden) left = true; };
+        document.addEventListener('visibilitychange', onHide);
+        const blur = () => { left = true; };
+        window.addEventListener('blur', blur, { once: true });
+        try { window.location.href = deep; } catch (_) { left = false; }
+        setTimeout(() => {
+          document.removeEventListener('visibilitychange', onHide);
+          window.removeEventListener('blur', blur);
+          if (!left && !document.hidden) openExternal(link);
+        }, 1200);
+        return;
+      }
       openExternal(link);
     } catch (_) {
       openDefaultModal();
