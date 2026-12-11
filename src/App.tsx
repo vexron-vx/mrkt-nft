@@ -1,4 +1,4 @@
-// MRKT NFT v37: all v36 features, wallet connection code restored exactly as in v33
+// MRKT NFT v38: v37 + ret=none on wallet connect links (no "unknown error" in Tonkeeper after approving)
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { 
@@ -881,6 +881,9 @@ function MarketplaceContent() {
         connectLinkRef.current = { app: w.appName, link, at: now };
         qrRef.current = null;
       }
+      // ret=none: after approving, the wallet does not try to jump back by itself
+      // (Tonkeeper shows "unknown error" when that jump back fails). The user returns with Back.
+      if (!/^https:\/\/t\.me\//.test(link) && !/[?&]ret=/.test(link)) link += (link.includes('?') ? '&' : '?') + 'ret=none';
       openExternal(link);
     } catch (_) {
       openDefaultModal();
