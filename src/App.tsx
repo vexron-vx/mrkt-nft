@@ -1,4 +1,4 @@
-// MRKT NFT v41: v40 + Fragment-style Premium tab (blue Premium star, 3/6/12 months, TON only)
+// MRKT NFT v42: v41 + real Escrow Trade (create deal, share link, buyer pays MRKT, seller sends item, 3% seller fee)
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { 
@@ -653,6 +653,19 @@ function useTgLookup(value: string) {
   return res;
 }
 
+// ---- Escrow deal statuses ----
+const ESC_STATUS: Record<string, { label: string; cls: string }> = {
+  open: { label: 'Waiting', cls: 'bg-white/10 text-[#c3cbd6]' },
+  accepted: { label: 'Awaiting payment', cls: 'bg-amber-400/15 text-amber-300' },
+  paid: { label: 'Funds locked', cls: 'bg-[#2481cc]/20 text-[#5fb1f5]' },
+  item_sent: { label: 'Item sent', cls: 'bg-[#2481cc]/20 text-[#5fb1f5]' },
+  item_received: { label: 'Item at MRKT', cls: 'bg-[#2481cc]/20 text-[#5fb1f5]' },
+  completed: { label: 'Completed', cls: 'bg-emerald-500/15 text-emerald-300' },
+  disputed: { label: 'Dispute', cls: 'bg-red-500/15 text-red-300' },
+  cancelled: { label: 'Cancelled', cls: 'bg-white/[0.06] text-[#8794a8]' },
+  refunded: { label: 'Refunded', cls: 'bg-white/[0.06] text-[#8794a8]' },
+};
+
 // ---- Stars: 50 Stars = 0.7623 TON ----
 const STARS_PRICE_PER_50 = 0.7623;
 const STARS_MIN = 50;
@@ -814,6 +827,16 @@ function MarketplaceContent() {
   const [premMonths, setPremMonths] = useState<number>(12);
   const [premPaying, setPremPaying] = useState(false);
   const [premDone, setPremDone] = useState('');
+  // Escrow tab (real deals through /api/deal)
+  const [escView, setEscView] = useState<'home' | 'create' | 'deal'>('home');
+  const [escDeals, setEscDeals] = useState<any[] | null>(null);
+  const [escDeal, setEscDeal] = useState<any>(null);
+  const [escSearch, setEscSearch] = useState('');
+  const [escBusy, setEscBusy] = useState('');
+  const [escErr, setEscErr] = useState('');
+  const [escCopied, setEscCopied] = useState('');
+  const [escForm, setEscForm] = useState<{ role: 'seller' | 'buyer'; type: 'nft' | 'gift'; title: string; itemRef: string; price: string }>({ role: 'seller', type: 'nft', title: '', itemRef: '', price: '' });
+  const escPollRef = useRef<any>(null);
   const inCart = (id: string) => cart.some(c => c.id === id);
   const toggleCart = (item: Item) => {
     setCart(prev => prev.some(c => c.id === item.id) ? prev.filter(c => c.id !== item.id) : [...prev, item]);
@@ -1461,6 +1484,100 @@ function MarketplaceContent() {
     }
   };
 
+  // ---- Escrow deals ----
+  const escApi = async (action: string, extra: any = {}) => {
+    const initData = (window as any).Telegram?.WebApp?.initData || '';
+    const r = await fetch('/api/deal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, initData, ...extra }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error(j.error || 'Connection problem, try again');
+    return j;
+  };
+  const escWallet = () => activeAddress || userFriendlyAddress || '';
+  const escLoadMine = async () => {
+    try { const j = await escApi('mine'); setEscDeals(j.deals || []); } catch (e: any) { setEscDeals([]); setEscErr(e.message); }
+  };
+  const escOpen = async (id: string) => {
+    const clean = id.trim().toUpperCase().replace(/^.*(DEAL-[A-Z0-9]{6}).*$/, '$1');
+    if (!/^DEAL-[A-Z0-9]{6}$/.test(clean)) { setEscErr('Enter a Deal ID like DEAL-7K2P9Q'); return; }
+    setEscErr(''); setEscBusy('open');
+    try { const j = await escApi('get', { id: clean }); setEscDeal(j.deal); setEscView('deal'); }
+    catch (e: any) { setEscErr(e.message); }
+    finally { setEscBusy(''); }
+  };
+  const escAct = async (action: string, extra: any = {}) => {
+    if (!escDeal) return;
+    setEscErr(''); setEscBusy(action);
+    try { const j = await escApi(action, { id: escDeal.id, ...extra }); setEscDeal(j.deal); }
+    catch (e: any) { setEscErr(e.message); }
+    finally { setEscBusy(''); }
+  };
+  const escCreate = async () => {
+    const price = parseFloat(escForm.price.replace(',', '.'));
+    if (!escForm.itemRef.trim()) { setEscErr(escForm.type === 'nft' ? 'Add the NFT address or link' : 'Add the gift link'); return; }
+    if (!(price >= 0.1)) { setEscErr('Enter a price of at least 0.1 TON'); return; }
+    if (escForm.role === 'seller' && !escWallet()) { openWalletPicker(); return; }
+    setEscErr(''); setEscBusy('create');
+    try {
+      const j = await escApi('create', { ...escForm, priceTon: price, wallet: escWallet() });
+      setEscDeal(j.deal); setEscView('deal');
+      setEscForm(f => ({ ...f, title: '', itemRef: '', price: '' }));
+      setEscDeals(null);
+    } catch (e: any) { setEscErr(e.message); }
+    finally { setEscBusy(''); }
+  };
+  const escAccept = async () => {
+    if (escDeal?.creatorRole === 'buyer' && !escWallet()) { openWalletPicker(); return; }
+    await escAct('accept', { wallet: escWallet() });
+  };
+  const escPay = async () => {
+    if (!escDeal) return;
+    if (!escWallet()) { openWalletPicker(); return; }
+    setEscErr(''); setEscBusy('pay');
+    try {
+      await payWithWallet({
+        validUntil: Math.floor(Date.now() / 1000) + 600,
+        network: '-239',
+        messages: [{ address: escDeal.escrowWallet || OWNER_RECIPIENT_WALLET, amount: (BigInt(Math.round(escDeal.priceTon * 1e9))).toString(), payload: commentPayload(escDeal.id) }],
+      } as any);
+      setEscDeal((d: any) => d ? { ...d, _checking: true } : d);
+    } catch (_) {}
+    finally { setEscBusy(''); }
+  };
+  const escCopy = (text: string, key: string) => {
+    try { navigator.clipboard?.writeText(text); } catch (_) {}
+    setEscCopied(key); setTimeout(() => setEscCopied(''), 1400);
+  };
+  const escShare = () => {
+    if (!escDeal?.link) { escCopy(escDeal?.id || '', 'id'); return; }
+    const text = `MRKT secure deal ${escDeal.id}: ${escDeal.title} for ${escDeal.priceTon} TON`;
+    const url = `https://t.me/share/url?url=${encodeURIComponent(escDeal.link)}&text=${encodeURIComponent(text)}`;
+    const tg = (window as any).Telegram?.WebApp;
+    if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+  };
+  // Load my deals when the tab opens
+  useEffect(() => {
+    if (activeTab === 'escrow' && escView === 'home' && escDeals === null) escLoadMine();
+  }, [activeTab, escView, escDeals]);
+  // While a deal waits for payment / item, refresh it every 6s
+  useEffect(() => {
+    clearInterval(escPollRef.current);
+    const d = escDeal;
+    if (!d || escView !== 'deal' || activeTab !== 'escrow') return;
+    const waitPay = d.status === 'accepted';
+    const waitOther = ['open', 'paid', 'item_sent', 'item_received', 'disputed'].includes(d.status);
+    if (!waitPay && !waitOther) return;
+    escPollRef.current = setInterval(async () => {
+      try { const j = await escApi(waitPay ? 'checkPay' : 'get', { id: d.id }); if (j.deal && (j.deal.status !== d.status || j.deal.buyer?.name !== d.buyer?.name || j.deal.seller?.name !== d.seller?.name)) setEscDeal(j.deal); } catch (_) {}
+    }, 6000);
+    return () => clearInterval(escPollRef.current);
+  }, [escDeal?.id, escDeal?.status, escView, activeTab]);
+  // Opened from a deal link (t.me/bot?startapp=DEAL-XXXXXX)
+  useEffect(() => {
+    const tg = (window as any).Telegram?.WebApp;
+    const sp = tg?.initDataUnsafe?.start_param || new URLSearchParams(window.location.search).get('deal') || '';
+    if (/^DEAL-[A-Z0-9]{6}$/i.test(sp)) { setPage('market'); setActiveTab('escrow'); escOpen(sp); }
+  }, [tgReady]);
+
   const CartIcon = ({ size = 18 }: { size?: number }) => (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
       <path d="M3 4h2l2.4 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"></path>
@@ -1863,7 +1980,245 @@ function MarketplaceContent() {
         )}
       </main>}
 
-      {page === 'market' && activeTab !== 'stars' && activeTab !== 'premium' && <main key={activeTab} className={`mk-up px-3.5 ${activeTab === 'gifts' ? 'pt-4' : 'pt-5'} pb-3`}>
+      {page === 'market' && activeTab === 'escrow' && <main key={'escrow-' + escView} className="mk-up px-3.5 pt-5 pb-3">
+        {escView === 'home' && (<>
+          <h1 className="text-[20px] leading-[26px] font-extrabold tracking-tight text-center">Secure Escrow Trading</h1>
+          <p className="mt-1 text-[13px] leading-[18px] text-[#8794a8] text-center font-medium">
+            Buy and sell TON NFTs and Telegram Gifts safely with MRKT as the middleman.
+          </p>
+          <div className="mt-4 flex items-start gap-2.5 rounded-[12px] bg-[#1a2230] border border-[#1e293b] px-3.5 py-3">
+            <span className="mt-[5px] w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+            <span className="text-[12.5px] leading-[18px] text-[#aab4c3] font-medium">The buyer's TON is held by MRKT until the seller's item arrives. Seller pays a 3% fee.</span>
+          </div>
+
+          <div className="mt-4 flex items-center gap-2">
+            <div className="flex-1 flex items-center gap-2.5 h-11 px-3 rounded-[10px] bg-white/[0.05] border border-white/[0.06] focus-within:border-[#2481cc] transition-colors">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8794a8" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.35-4.35"></path></svg>
+              <input
+                type="text" placeholder="Enter Deal ID..." value={escSearch}
+                onChange={e => { setEscSearch(e.target.value.toUpperCase()); setEscErr(''); }}
+                onKeyDown={e => { if (e.key === 'Enter') escOpen(escSearch); }}
+                autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+                className="w-full bg-transparent text-sm text-white placeholder-[#8794a8] focus:outline-none font-medium"
+              />
+            </div>
+            <button onClick={() => escOpen(escSearch)} className="mk-press h-11 px-4 rounded-[10px] bg-[#1a2230] border border-white/[0.06] text-[13px] font-bold text-white outline-none">
+              {escBusy === 'open' ? <span className="block w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin"></span> : 'Open'}
+            </button>
+          </div>
+          <button onClick={() => { setEscErr(''); setEscView('create'); }} className="mk-press mt-2.5 w-full h-[46px] rounded-[10px] bg-[#2481cc] hover:bg-[#2b8fe0] text-white text-[14px] font-bold flex items-center justify-center gap-2 outline-none">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            Create Deal
+          </button>
+          {escErr && <div className="mt-2 px-1 text-[12px] font-semibold text-[#f87171]">{escErr}</div>}
+
+          <div className="mt-6 flex items-center justify-between px-1">
+            <h2 className="text-[17px] font-extrabold tracking-tight text-white">My Deals</h2>
+            <button onClick={() => { setEscDeals(null); }} className="mk-press text-[12.5px] font-bold text-[#3b9cf0] outline-none">Refresh</button>
+          </div>
+          <div className="mt-2 flex flex-col gap-1.5">
+            {escDeals === null ? (
+              [0, 1].map(i => <div key={i} className="h-[58px] rounded-[10px] bg-[#1a2230] animate-pulse"></div>)
+            ) : escDeals.length === 0 ? (
+              <div className="rounded-[12px] bg-[#1a2230] border border-[#1e293b] px-4 py-6 text-center">
+                <div className="text-[14px] font-bold text-white">No deals yet</div>
+                <div className="mt-1 text-[12.5px] font-medium text-[#8794a8]">Create a deal and send its link to the other side.</div>
+              </div>
+            ) : escDeals.map((d: any) => (
+              <button key={d.id} onClick={() => { setEscDeal(d); setEscErr(''); setEscView('deal'); }} className="mk-press mk-up w-full px-3 py-2.5 rounded-[10px] bg-[#1a2230] hover:bg-[#202b3d] flex items-center gap-3 text-left outline-none">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[14px] font-bold text-white truncate">{d.title}</div>
+                  <div className="mt-0.5 text-[11.5px] font-medium text-[#8794a8] truncate">{d.id} · {d.type === 'nft' ? 'TON NFT' : 'Telegram Gift'} · you're the {d.myRole}</div>
+                </div>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span className="flex items-center gap-1 text-[13.5px] font-bold text-white"><TonIcon size={12} /><TonFrac v={d.priceTon} /></span>
+                  <span className={`text-[10.5px] font-bold px-1.5 py-[1px] rounded-[5px] ${ESC_STATUS[d.status]?.cls || 'bg-white/10 text-white'}`}>{ESC_STATUS[d.status]?.label || d.status}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </>)}
+
+        {escView === 'create' && (<>
+          <div className="flex items-center gap-2">
+            <button onClick={() => { setEscErr(''); setEscView('home'); }} className="mk-press w-9 h-9 -ml-1 rounded-full flex items-center justify-center text-white outline-none">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+            <h1 className="text-[19px] font-extrabold tracking-tight">Create Deal</h1>
+          </div>
+
+          <div className="mt-4 px-1 text-[13px] font-bold text-white">I am the</div>
+          <div className="mt-2 grid grid-cols-2 gap-1.5 p-1 rounded-[11px] bg-[#1a2230]">
+            {(['seller', 'buyer'] as const).map(r => (
+              <button key={r} onClick={() => setEscForm(f => ({ ...f, role: r }))} className={`mk-press h-9 rounded-[8px] text-[13.5px] font-bold outline-none transition-colors ${escForm.role === r ? 'bg-[#2481cc] text-white' : 'text-[#8794a8]'}`}>{r === 'seller' ? 'Seller' : 'Buyer'}</button>
+            ))}
+          </div>
+
+          <div className="mt-4 px-1 text-[13px] font-bold text-white">Item type</div>
+          <div className="mt-2 grid grid-cols-2 gap-1.5 p-1 rounded-[11px] bg-[#1a2230]">
+            {(['nft', 'gift'] as const).map(t => (
+              <button key={t} onClick={() => setEscForm(f => ({ ...f, type: t }))} className={`mk-press h-9 rounded-[8px] text-[13.5px] font-bold outline-none transition-colors ${escForm.type === t ? 'bg-[#2481cc] text-white' : 'text-[#8794a8]'}`}>{t === 'nft' ? 'TON NFT' : 'Telegram Gift'}</button>
+            ))}
+          </div>
+
+          <div className="mt-4 px-1 text-[13px] font-bold text-white">{escForm.type === 'nft' ? 'NFT address or link' : 'Gift link'}</div>
+          <input
+            type="text" value={escForm.itemRef} onChange={e => { setEscForm(f => ({ ...f, itemRef: e.target.value })); setEscErr(''); }}
+            placeholder={escForm.type === 'nft' ? 'EQ… or a Getgems / Tonviewer link' : 't.me/nft/PlushPepe-123'}
+            autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            className="mt-2 w-full h-11 px-3 rounded-[10px] bg-white/[0.05] border border-white/[0.06] focus:border-[#2481cc] text-sm text-white placeholder-[#8794a8] outline-none font-medium transition-colors"
+          />
+          <div className="mt-4 px-1 text-[13px] font-bold text-white">Name <span className="text-[#8794a8] font-medium">(optional)</span></div>
+          <input
+            type="text" value={escForm.title} maxLength={80} onChange={e => setEscForm(f => ({ ...f, title: e.target.value }))}
+            placeholder={escForm.type === 'nft' ? 'e.g. Anonymous Number +888…' : 'e.g. Plush Pepe #123'}
+            className="mt-2 w-full h-11 px-3 rounded-[10px] bg-white/[0.05] border border-white/[0.06] focus:border-[#2481cc] text-sm text-white placeholder-[#8794a8] outline-none font-medium transition-colors"
+          />
+          <div className="mt-4 px-1 text-[13px] font-bold text-white">Price</div>
+          <div className="mt-2 flex items-center gap-2.5 h-11 px-3 rounded-[10px] bg-white/[0.05] border border-white/[0.06] focus-within:border-[#2481cc] transition-colors">
+            <TonIcon size={15} />
+            <input
+              type="text" inputMode="decimal" value={escForm.price}
+              onChange={e => { setEscForm(f => ({ ...f, price: e.target.value.replace(/[^0-9.,]/g, '').slice(0, 12) })); setEscErr(''); }}
+              placeholder="Amount in TON"
+              className="w-full bg-transparent text-sm text-white placeholder-[#8794a8] focus:outline-none font-medium"
+            />
+          </div>
+          {(() => {
+            const p = parseFloat(escForm.price.replace(',', '.')) || 0;
+            const fee = Math.round(p * 0.03 * 10000) / 10000;
+            return (
+              <div className="mt-3 rounded-[10px] bg-[#1a2230] border border-[#1e293b] px-3.5 py-2.5 flex flex-col gap-1.5 text-[13px] font-semibold">
+                <div className="flex justify-between"><span className="text-[#8794a8]">Buyer pays</span><span className="flex items-center gap-1 text-white"><TonIcon size={12} /><TonFrac v={p} /></span></div>
+                <div className="flex justify-between"><span className="text-[#8794a8]">MRKT fee (3%, seller)</span><span className="flex items-center gap-1 text-white"><TonIcon size={12} /><TonFrac v={fee} /></span></div>
+                <div className="flex justify-between"><span className="text-[#8794a8]">Seller gets</span><span className="flex items-center gap-1 text-white font-bold"><TonIcon size={12} /><TonFrac v={Math.max(0, Math.round((p - fee) * 10000) / 10000)} /></span></div>
+              </div>
+            );
+          })()}
+          {escForm.role === 'seller' && (
+            <div className="mt-2 px-1 text-[12px] font-medium text-[#8794a8]">
+              {escWallet() ? <>Payout goes to your connected wallet {escWallet().slice(0, 6)}…{escWallet().slice(-4)}</> : 'Connect the wallet you want to be paid to.'}
+            </div>
+          )}
+          {escErr && <div className="mt-2 px-1 text-[12px] font-semibold text-[#f87171]">{escErr}</div>}
+          <button onClick={escCreate} className="mk-press mt-4 w-full h-[46px] rounded-[10px] bg-[#2481cc] hover:bg-[#2b8fe0] text-white text-[14px] font-bold flex items-center justify-center outline-none">
+            {escBusy === 'create' ? <span className="w-5 h-5 rounded-full border-2 border-white border-t-transparent animate-spin"></span> : (escForm.role === 'seller' && !escWallet()) ? 'Connect Wallet' : 'Create Deal'}
+          </button>
+        </>)}
+
+        {escView === 'deal' && escDeal && (() => {
+          const d = escDeal;
+          const me = d.myRole;
+          const steps = ['Created', 'Accepted', 'Paid', 'Item at MRKT', 'Completed'];
+          const stepIdx = ({ open: 0, accepted: 1, paid: 2, item_sent: 2, item_received: 3, completed: 4, disputed: 2 } as any)[d.status] ?? 0;
+          const ended = ['cancelled', 'refunded'].includes(d.status);
+          const busy = (k: string) => escBusy === k;
+          const Btn = ({ k, onClick, children, kind = 'primary' }: any) => (
+            <button onClick={onClick} disabled={!!escBusy} className={`mk-press w-full h-[46px] rounded-[10px] text-[14px] font-bold flex items-center justify-center gap-2 outline-none transition-colors ${kind === 'primary' ? 'bg-[#2481cc] hover:bg-[#2b8fe0] text-white' : kind === 'danger' ? 'bg-red-500/10 border border-red-500/30 text-red-400' : 'bg-[#1a2230] border border-white/[0.06] text-white'}`}>
+              {busy(k) ? <span className="w-5 h-5 rounded-full border-2 border-current border-t-transparent animate-spin"></span> : children}
+            </button>
+          );
+          const Note = ({ children }: any) => <div className="rounded-[12px] bg-[#1a2230] border border-[#2481cc]/30 px-3.5 py-3 text-[12.5px] leading-[18px] font-medium text-[#c3cbd6]">{children}</div>;
+          return (<>
+            <div className="flex items-center gap-2">
+              <button onClick={() => { setEscErr(''); setEscView('home'); setEscDeals(null); }} className="mk-press w-9 h-9 -ml-1 rounded-full flex items-center justify-center text-white outline-none">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+              </button>
+              <div className="min-w-0 flex-1">
+                <h1 className="text-[18px] font-extrabold tracking-tight truncate">{d.title}</h1>
+                <button onClick={() => escCopy(d.id, 'id')} className="text-[12px] font-semibold text-[#8794a8] outline-none">{escCopied === 'id' ? 'Copied ✓' : d.id + ' · copy'}</button>
+              </div>
+              <span className={`text-[11px] font-bold px-2 py-[3px] rounded-[6px] shrink-0 ${ESC_STATUS[d.status]?.cls || ''}`}>{ESC_STATUS[d.status]?.label || d.status}</span>
+            </div>
+
+            {!ended && (
+              <div className="mt-4 flex items-center">
+                {steps.map((s, i) => (
+                  <React.Fragment key={s}>
+                    <div className="flex flex-col items-center gap-1 w-[52px] shrink-0">
+                      <span className={`w-[22px] h-[22px] rounded-full flex items-center justify-center text-[11px] font-extrabold transition-colors ${i <= stepIdx ? 'bg-[#2481cc] text-white' : 'bg-[#1a2230] text-[#5b6678] border border-[#2a3444]'}`}>
+                        {i < stepIdx || d.status === 'completed' ? '✓' : i + 1}
+                      </span>
+                      <span className={`text-[9.5px] leading-[12px] font-bold text-center ${i <= stepIdx ? 'text-white' : 'text-[#5b6678]'}`}>{s}</span>
+                    </div>
+                    {i < steps.length - 1 && <div className={`flex-1 h-[2px] -mt-4 rounded ${i < stepIdx ? 'bg-[#2481cc]' : 'bg-[#2a3444]'}`}></div>}
+                  </React.Fragment>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-4 rounded-[12px] bg-[#1a2230] border border-[#1e293b] px-3.5 py-3 flex flex-col gap-2 text-[13px] font-semibold">
+              <div className="flex justify-between gap-3"><span className="text-[#8794a8] shrink-0">Item</span><span className="text-white truncate text-right">{d.type === 'nft' ? 'TON NFT' : 'Telegram Gift'}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-[#8794a8] shrink-0">Link</span>
+                <button onClick={() => { const l = /^https?:|^t\.me/.test(d.itemRef) ? (d.itemRef.startsWith('http') ? d.itemRef : 'https://' + d.itemRef) : 'https://tonviewer.com/' + d.itemRef; openExternal(l); }} className="text-[#3b9cf0] truncate text-right outline-none">{d.itemRef}</button>
+              </div>
+              <div className="flex justify-between"><span className="text-[#8794a8]">Price</span><span className="flex items-center gap-1 text-white font-bold"><TonIcon size={12} /><TonFrac v={d.priceTon} /></span></div>
+              <div className="flex justify-between"><span className="text-[#8794a8]">Seller gets (−3%)</span><span className="flex items-center gap-1 text-white"><TonIcon size={12} /><TonFrac v={d.sellerGets} /></span></div>
+              <div className="h-px bg-white/[0.06] my-0.5"></div>
+              <div className="flex justify-between gap-3"><span className="text-[#8794a8]">Seller</span><span className="text-white truncate">{d.seller ? (d.seller.username ? '@' + d.seller.username : d.seller.name) + (me === 'seller' ? ' (you)' : '') : 'Waiting…'}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-[#8794a8]">Buyer</span><span className="text-white truncate">{d.buyer ? (d.buyer.username ? '@' + d.buyer.username : d.buyer.name) + (me === 'buyer' ? ' (you)' : '') : 'Waiting…'}</span></div>
+            </div>
+
+            <div className="mt-3 flex flex-col gap-2">
+              {d.status === 'open' && me !== 'guest' && (<>
+                <Note>Send this link to the {me === 'seller' ? 'buyer' : 'seller'}. The deal starts when they open it and tap Accept.</Note>
+                {d.link && (
+                  <button onClick={() => escCopy(d.link, 'link')} className="mk-press w-full h-11 px-3 rounded-[10px] bg-white/[0.05] border border-white/[0.06] flex items-center gap-2 text-left outline-none">
+                    <span className="flex-1 truncate text-[12.5px] font-medium text-[#c3cbd6]">{d.link}</span>
+                    <span className="text-[12px] font-bold text-[#3b9cf0] shrink-0">{escCopied === 'link' ? 'Copied ✓' : 'Copy'}</span>
+                  </button>
+                )}
+                <Btn k="share" onClick={escShare}>Share Deal Link</Btn>
+                <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
+              </>)}
+              {d.status === 'open' && me === 'guest' && (<>
+                <Note>You're invited as the <b className="text-white">{d.creatorRole === 'seller' ? 'buyer' : 'seller'}</b>. {d.creatorRole === 'seller' ? 'After accepting, you pay the price to MRKT. The seller gets it only after MRKT receives the item.' : 'After accepting, the buyer pays MRKT, then you send the item and get paid (minus 3%) to your connected wallet.'}</Note>
+                <Btn k="accept" onClick={escAccept}>{d.creatorRole === 'buyer' && !escWallet() ? 'Connect Wallet to Accept' : 'Accept Deal'}</Btn>
+              </>)}
+              {d.status === 'accepted' && me === 'buyer' && (<>
+                <Note>Pay <b className="text-white">{d.priceTon} TON</b> to MRKT. It stays locked until the seller's item arrives. Payment is detected automatically.</Note>
+                {d._checking && <div className="flex items-center justify-center gap-2 text-[12.5px] font-semibold text-[#8794a8]"><span className="w-3.5 h-3.5 rounded-full border-2 border-[#2481cc] border-t-transparent animate-spin"></span>Checking payment on TON…</div>}
+                <Btn k="pay" onClick={escPay}>{escWallet() ? <>Pay <TonIcon size={13} /> {d.priceTon}</> : 'Connect Wallet to Pay'}</Btn>
+                <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
+              </>)}
+              {d.status === 'accepted' && me === 'seller' && (<>
+                <Note>Waiting for the buyer to pay. Don't send the item yet — you'll get a message when the TON is locked.</Note>
+                <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
+              </>)}
+              {(d.status === 'paid' || d.status === 'item_sent') && me === 'seller' && (<>
+                {d.type === 'nft' ? (<>
+                  <Note>The buyer's TON is locked. Send the NFT to the MRKT escrow address below, then tap <b className="text-white">I've sent the item</b>.</Note>
+                  <button onClick={() => escCopy(d.escrowWallet, 'addr')} className="mk-press w-full h-11 px-3 rounded-[10px] bg-white/[0.05] border border-white/[0.06] flex items-center gap-2 text-left outline-none">
+                    <span className="flex-1 truncate text-[12.5px] font-medium text-[#c3cbd6]">{d.escrowWallet}</span>
+                    <span className="text-[12px] font-bold text-[#3b9cf0] shrink-0">{escCopied === 'addr' ? 'Copied ✓' : 'Copy'}</span>
+                  </button>
+                </>) : (<>
+                  <Note>The buyer's TON is locked. Send the gift in Telegram to <b className="text-white">@{d.adminUsername || 'MRKT'}</b>, then tap <b className="text-white">I've sent the item</b>.</Note>
+                  {d.adminUsername && <Btn k="tg" kind="ghost" onClick={() => openExternal('https://t.me/' + d.adminUsername)}>Open @{d.adminUsername}</Btn>}
+                </>)}
+                {d.status === 'item_sent' && <div className="text-center text-[12.5px] font-semibold text-[#8794a8]">MRKT is checking the item…</div>}
+                <Btn k="itemSent" onClick={() => escAct('itemSent')}>{d.status === 'item_sent' ? 'Check again' : "I've sent the item"}</Btn>
+              </>)}
+              {(d.status === 'paid' || d.status === 'item_sent') && me === 'buyer' && (
+                <Note>Your TON is locked by MRKT. Waiting for the seller to send the item — you'll get a message.</Note>
+              )}
+              {d.status === 'item_received' && (
+                <Note>{me === 'buyer' ? (d.type === 'nft' ? 'MRKT received the NFT. It will be sent to the wallet you paid from.' : 'MRKT received the gift. It will be sent to your Telegram account.') : 'MRKT received your item. Your payout is being sent to your wallet.'}</Note>
+              )}
+              {d.status === 'completed' && <Note>Deal complete 🎉 {me === 'buyer' ? 'The item was sent to you.' : 'Your TON was sent to your wallet.'}</Note>}
+              {d.status === 'disputed' && <Note>A dispute is open. MRKT will contact both sides{d.adminUsername ? <> — or message <b className="text-white">@{d.adminUsername}</b></> : ''}.</Note>}
+              {d.status === 'cancelled' && <Note>This deal was cancelled.</Note>}
+              {d.status === 'refunded' && <Note>This deal was refunded to the buyer.</Note>}
+              {['paid', 'item_sent', 'item_received'].includes(d.status) && me !== 'guest' && (
+                <Btn k="dispute" kind="ghost" onClick={() => escAct('dispute')}>Open Dispute</Btn>
+              )}
+              {escErr && <div className="px-1 text-[12px] font-semibold text-[#f87171]">{escErr}</div>}
+            </div>
+          </>);
+        })()}
+      </main>}
+
+      {page === 'market' && activeTab !== 'stars' && activeTab !== 'premium' && activeTab !== 'escrow' && <main key={activeTab} className={`mk-up px-3.5 ${activeTab === 'gifts' ? 'pt-4' : 'pt-5'} pb-3`}>
         {activeTab !== 'gifts' && (<>
         <h1 data-kit-slot="title" className="text-[22px] leading-[28px] font-extrabold tracking-tight text-center" style={{ textWrap: 'balance' }}>
           {currentCategory.title}
