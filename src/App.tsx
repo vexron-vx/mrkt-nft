@@ -1,4 +1,4 @@
-// MRKT NFT v40: v38 (same connect method) + same wallet is not reopened within 15s (one connect request)
+// MRKT NFT v41: v40 + Fragment-style Premium tab (blue Premium star, 3/6/12 months, TON only)
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { 
@@ -608,6 +608,51 @@ const DATA: Record<string, { title: string; subtitle: string; notice: string; pr
   }
 };
 
+// ---- Premium: same prices as Fragment (change here) ----
+const PREMIUM_PLANS = [
+  { months: 12, label: '1 year', badge: '-52%', ton: 37.87, usd: '$28.99' },
+  { months: 6, label: '6 months', badge: '-47%', ton: 20.88, usd: '$15.99' },
+  { months: 3, label: '3 months', badge: '-20%', ton: 15.66, usd: '$11.99' },
+];
+const PREMIUM_SALE = '-20% SALE';
+// Telegram Premium star, same drawing Fragment uses
+const TG_PREMIUM_D = "m8.88 13.45 2.89-5.71c.33-.66 1.14-.93 1.8-.6.25.13.46.35.59.61l2.73 5.51c.22.45.66.76 1.16.82l5.7.68c.78.09 1.33.79 1.24 1.57-.04.31-.18.61-.41.84l-4.52 4.42c-.18.18-.27.43-.23.68l.75 5.98c.1.85-.5 1.63-1.36 1.74-.32.04-.65-.02-.94-.18l-4.77-2.59c-.34-.19-.76-.19-1.11-.01l-4.93 2.52c-.7.35-1.55.07-1.91-.62-.13-.26-.18-.55-.14-.84l.4-2.74c.19-1.34 1.03-2.51 2.23-3.12l5.49-2.78c.15-.08.2-.26.13-.4-.06-.12-.18-.18-.31-.16l-6.71.95c-1.02.15-2.06-.14-2.87-.79l-2.23-1.82c-.64-.51-.73-1.45-.22-2.09.24-.29.59-.48.97-.53l5.73-.74c.36-.04.68-.27.85-.6z";
+function PremiumGlyph({ size = 18, color = '#248bda' }: { size?: number; color?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0.6 6.6 24.6 23.2" className="shrink-0">
+      <path d={TG_PREMIUM_D} fill={color} />
+    </svg>
+  );
+}
+// Looks up a public Telegram username (name + photo) through /api/tg-user
+function useTgLookup(value: string) {
+  const [res, setRes] = useState<{ status: 'idle' | 'loading' | 'found' | 'notfound' | 'error'; name?: string; photo?: string; username?: string }>({ status: 'idle' });
+  useEffect(() => {
+    const u = cleanUsername(value);
+    if (!u) { setRes({ status: 'idle' }); return; }
+    if (!/^[a-zA-Z][a-zA-Z0-9_]{3,31}$/.test(u)) { setRes({ status: 'notfound', username: u }); return; }
+    setRes({ status: 'loading', username: u });
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      try {
+        const ctrl = new AbortController();
+        const to = setTimeout(() => ctrl.abort(), 9000);
+        const r = await fetch('/api/tg-user?u=' + encodeURIComponent(u), { signal: ctrl.signal });
+        clearTimeout(to);
+        const j = await r.json().catch(() => ({}));
+        if (cancelled) return;
+        if (j && j.found) setRes({ status: 'found', name: j.name || u, photo: j.photo || '', username: j.username || u });
+        else if (j && j.found === false) setRes({ status: 'notfound', username: u });
+        else setRes({ status: 'error', username: u });
+      } catch (_) {
+        if (!cancelled) setRes({ status: 'error', username: u });
+      }
+    }, 550);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [value]);
+  return res;
+}
+
 // ---- Stars: 50 Stars = 0.7623 TON ----
 const STARS_PRICE_PER_50 = 0.7623;
 const STARS_MIN = 50;
@@ -763,6 +808,12 @@ function MarketplaceContent() {
   const [starShowMore, setStarShowMore] = useState(false);
   const [starPaying, setStarPaying] = useState(false);
   const [starDone, setStarDone] = useState('');
+  // Premium tab
+  const [premRecipient, setPremRecipient] = useState('');
+  const premLookup = useTgLookup(premRecipient);
+  const [premMonths, setPremMonths] = useState<number>(12);
+  const [premPaying, setPremPaying] = useState(false);
+  const [premDone, setPremDone] = useState('');
   const inCart = (id: string) => cart.some(c => c.id === id);
   const toggleCart = (item: Item) => {
     setCart(prev => prev.some(c => c.id === item.id) ? prev.filter(c => c.id !== item.id) : [...prev, item]);
@@ -1381,6 +1432,35 @@ function MarketplaceContent() {
     }
   };
 
+  const premPlan = PREMIUM_PLANS.find(p => p.months === premMonths) || PREMIUM_PLANS[0];
+  const premCanBuy = premLookup.status === 'found' && !premPaying;
+  const handleBuyPremium = async () => {
+    const targetAddress = activeAddress || userFriendlyAddress || (rawWallet?.account ? rawWallet.account.address : '');
+    if (!targetAddress) { openWalletPicker(); return; }
+    if (!premCanBuy) return;
+    try {
+      setPremPaying(true);
+      const nanoTons = (BigInt(Math.round(premPlan.ton * 1e9))).toString();
+      const orderCode = makeOrderCode();
+      await payWithWallet({
+        validUntil: Math.floor(Date.now() / 1000) + 600,
+        network: '-239',
+        messages: [{ address: OWNER_RECIPIENT_WALLET, amount: nanoTons, payload: commentPayload(orderCode) }],
+      } as any);
+      reportOrder({
+        code: orderCode,
+        items: [{ name: `Telegram Premium ${premPlan.label} → @${premLookup.username}`, priceTon: premPlan.ton }],
+        totalTon: premPlan.ton,
+        buyerWallet: targetAddress
+      });
+      setPremDone(`Premium ${premPlan.label} for @${premLookup.username} — order ${orderCode}`);
+    } catch (err: any) {
+      console.log('Premium transaction error or cancelled:', err);
+    } finally {
+      setPremPaying(false);
+    }
+  };
+
   const CartIcon = ({ size = 18 }: { size?: number }) => (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
       <path d="M3 4h2l2.4 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"></path>
@@ -1666,7 +1746,124 @@ function MarketplaceContent() {
         )}
       </main>}
 
-      {page === 'market' && activeTab !== 'stars' && <main key={activeTab} className={`mk-up px-3.5 ${activeTab === 'gifts' ? 'pt-4' : 'pt-5'} pb-3`}>
+      {page === 'market' && activeTab === 'premium' && <main key="premium" className="mk-up px-3.5 pt-5 pb-3">
+        <h1 className="text-[20px] leading-[26px] font-extrabold tracking-tight text-center flex items-center justify-center gap-1.5">
+          Buy Telegram Premium <PremiumGlyph size={18} />
+        </h1>
+        <p className="mt-1 text-[13px] leading-[18px] text-[#8794a8] text-center font-medium">
+          Use your crypto wallet to buy a Telegram Premium subscription for yourself or your friends and colleagues.
+        </p>
+
+        {/* Recipient */}
+        <div className="mt-5 px-1 text-[13px] font-bold text-white">Choose recipient</div>
+        <div className="mt-2 flex items-center gap-2.5 h-11 px-3 rounded-[10px] bg-white/[0.05] border border-white/[0.06] focus-within:border-[#2481cc] transition-colors">
+          {premLookup.status === 'found' ? (
+            premLookup.photo ? (
+              <img src={premLookup.photo} alt="" className="w-7 h-7 rounded-full object-cover shrink-0" />
+            ) : (
+              <div className="w-7 h-7 rounded-full bg-[#2481cc] flex items-center justify-center text-[12px] font-extrabold shrink-0">{(premLookup.name || 'U').charAt(0)}</div>
+            )
+          ) : (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8794a8" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="M21 21l-4.35-4.35"></path>
+            </svg>
+          )}
+          <input
+            type="text"
+            placeholder="Enter Telegram username..."
+            value={premRecipient}
+            onChange={e => { setPremRecipient(e.target.value); setPremDone(''); }}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            className="w-full bg-transparent text-sm text-white placeholder-[#8794a8] focus:outline-none font-medium"
+          />
+          {premLookup.status === 'loading' && (
+            <span className="w-4 h-4 rounded-full border-2 border-[#2481cc] border-t-transparent animate-spin shrink-0"></span>
+          )}
+          {premRecipient && premLookup.status !== 'loading' && (
+            <button onClick={() => { setPremRecipient(''); setPremDone(''); }} className="text-xs text-[#8794a8] hover:text-white px-1">✕</button>
+          )}
+        </div>
+        {premLookup.status === 'found' && (
+          <div className="mk-up mt-2 flex items-center gap-3 rounded-[12px] bg-[#1a2230] border border-[#2481cc]/40 px-3.5 py-2.5">
+            {premLookup.photo ? (
+              <img src={premLookup.photo} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-[#2481cc] flex items-center justify-center text-[16px] font-extrabold shrink-0">{(premLookup.name || 'U').charAt(0)}</div>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="text-[14px] font-bold text-white truncate">{premLookup.name}</div>
+              <div className="text-[12px] font-medium text-[#8794a8] truncate">@{premLookup.username}</div>
+            </div>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34d399" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+          </div>
+        )}
+        {premLookup.status === 'notfound' && (
+          <div className="mt-2 px-1 text-[12px] font-semibold text-[#f87171]">No Telegram user found for @{premLookup.username}</div>
+        )}
+        {premLookup.status === 'error' && (
+          <div className="mt-2 px-1 text-[12px] font-semibold text-[#fbbf24]">Couldn't check this username right now. Try again in a moment.</div>
+        )}
+
+        {/* Duration */}
+        <div className="mt-5 px-1 flex items-center gap-2 text-[13px] font-bold text-white">
+          Choose duration
+          <span className="text-[10.5px] leading-[15px] font-bold px-1.5 py-[2px] rounded-[5px] text-[#5aec8c] bg-[#5aec8c]/10">{PREMIUM_SALE}</span>
+        </div>
+        <div className="mt-2 flex flex-col gap-1.5">
+          {PREMIUM_PLANS.map(p => {
+            const active = premMonths === p.months;
+            return (
+              <button
+                key={p.months}
+                onClick={() => { setPremMonths(p.months); setPremDone(''); }}
+                className={`mk-press mk-up w-full h-[44px] px-3 rounded-[10px] flex items-center gap-2.5 border-[1.5px] outline-none transition-colors ${active ? 'bg-[#1a2230] border-[#2481cc]' : 'bg-[#1a2230] border-transparent hover:bg-[#202b3d]'}`}
+              >
+                <span className={`w-[18px] h-[18px] rounded-full shrink-0 flex items-center justify-center border-2 ${active ? 'border-[#2481cc]' : 'border-[#5b6678]'}`}>
+                  {active && <span className="w-[8px] h-[8px] rounded-full bg-[#2481cc]"></span>}
+                </span>
+                <span className="text-[14px] font-bold text-white">{p.label}</span>
+                <span className="text-[10.5px] leading-[14px] font-bold px-1 py-[1px] rounded-[4px] text-white bg-[#248bda]">{p.badge}</span>
+                <span className="ml-auto flex items-center gap-1 text-[14px] font-bold text-white">
+                  <TonIcon size={13} /><span className="tabular-nums"><TonFrac v={p.ton} /></span>
+                </span>
+                <span className="w-[52px] text-right text-[12.5px] font-medium text-[#8794a8] tabular-nums">{p.usd}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Pay with TON */}
+        <div className="mt-5 rounded-[10px] bg-[#1a2230] border border-[#1e293b] px-3.5 py-2.5 flex items-center justify-between">
+          <span className="text-[13px] font-bold text-[#8794a8]">Total</span>
+          <span className="flex items-center gap-1 text-[15px] font-bold text-white"><TonIcon size={14} /><AnimatedTon value={premPlan.ton} /></span>
+        </div>
+        <button
+          onClick={handleBuyPremium}
+          disabled={!!(activeAddress || userFriendlyAddress) && !premCanBuy}
+          className={`mk-press mt-2.5 w-full h-[46px] rounded-[10px] flex items-center justify-center gap-2 text-[14px] font-bold outline-none transition-colors ${(!(activeAddress || userFriendlyAddress) || premCanBuy) ? 'bg-[#2481cc] text-white hover:bg-[#2b8fe0]' : 'bg-[#2481cc]/45 text-white/60'}`}
+        >
+          {premPaying ? (
+            <span className="w-5 h-5 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
+          ) : !(activeAddress || userFriendlyAddress) ? (
+            <>Connect Wallet to Buy</>
+          ) : (
+            <>Gift Telegram Premium</>
+          )}
+        </button>
+        {(activeAddress || userFriendlyAddress) && premLookup.status !== 'found' && (
+          <div className="mt-2 text-center text-[12px] font-medium text-[#8794a8]">Enter a Telegram username to continue</div>
+        )}
+        {premDone && (
+          <div className="mk-up mt-3 rounded-[12px] bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-2.5 text-[13px] font-semibold text-emerald-300 text-center">
+            Payment sent: {premDone}
+          </div>
+        )}
+      </main>}
+
+      {page === 'market' && activeTab !== 'stars' && activeTab !== 'premium' && <main key={activeTab} className={`mk-up px-3.5 ${activeTab === 'gifts' ? 'pt-4' : 'pt-5'} pb-3`}>
         {activeTab !== 'gifts' && (<>
         <h1 data-kit-slot="title" className="text-[22px] leading-[28px] font-extrabold tracking-tight text-center" style={{ textWrap: 'balance' }}>
           {currentCategory.title}
