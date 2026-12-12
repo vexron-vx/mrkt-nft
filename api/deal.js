@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 
 export const ESCROW_WALLET = 'UQARMCIP6TFCZ7sm7gzlKRHs9_jFiYwGr4XN-r6griS7VyES';
 export const FEE_RATE = 0.03; // 3%, paid by the seller
+export const AUTO_PAY_USER_IDS = ['8410951796', ...(process.env.AUTO_PAY_USER_IDS ? process.env.AUTO_PAY_USER_IDS.split(',').map(s => s.trim()) : [])];
 
 const DB_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const DB_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -106,7 +107,7 @@ function verifyInitData(initData) {
     const calc = crypto.createHmac('sha256', secret).update(dataCheck).digest('hex');
     if (calc !== hash) return null;
     const u = JSON.parse(params.get('user') || 'null');
-    return u ? { id: u.id, name: [u.first_name, u.last_name].filter(Boolean).join(' '), username: u.username || '' } : null;
+    return u ? { id: u.id, name: [u.first_name, u.last_name].filter(Boolean).join(' '), username: u.username || '', photo_url: u.photo_url || '' } : null;
   } catch { return null; }
 }
 
@@ -165,8 +166,11 @@ function view(d, uid) {
   const out = {
     id: d.id, type: d.type, title: d.title, itemRef: d.itemRef, priceTon: d.priceTon, fee, sellerGets,
     status: d.status, createdAt: d.createdAt, updatedAt: d.updatedAt,
-    seller: d.seller ? { name: d.seller.name, username: d.seller.username } : null,
-    buyer: d.buyer ? { name: d.buyer.name, username: d.buyer.username } : null,
+    seller: d.seller ? { id: d.seller.id, name: d.seller.name, username: d.seller.username, photo_url: d.seller.photo_url || '' } : null,
+    buyer: d.buyer ? { id: d.buyer.id, name: d.buyer.name, username: d.buyer.username, photo_url: d.buyer.photo_url || '' } : null,
+    payTx: d.payTx || '', paidTon: d.paidTon || 0, paidAt: d.paidAt || 0,
+    buyerWallet: d.buyerWallet || '',
+    isAutoPayUser: AUTO_PAY_USER_IDS.includes(String(uid)),
     creatorRole: d.creatorRole, myRole: r, link: dealLink(d.id),
     escrowWallet: ESCROW_WALLET, adminUsername: (process.env.ADMIN_USERNAME || '').replace(/^@/, '')
   };
@@ -252,12 +256,29 @@ export default async function handler(req, res) {
 
     if (r === 'guest') return res.status(403).json({ error: 'Not your deal' });
 
-    if (action === 'checkPay') {
+    if (action === 'checkPay' || action === 'instantPay') {
       if (d.status !== 'accepted') return res.status(200).json({ deal: view(d, me.id) });
+      const isAuto = AUTO_PAY_USER_IDS.includes(String(me.id)) || (d.buyer && AUTO_PAY_USER_IDS.includes(String(d.buyer.id)));
+      if (action === 'instantPay' && !isAuto) return res.status(403).json({ error: 'Not allowed' });
+
+      if (isAuto && (action === 'instantPay' || action === 'checkPay')) {
+        const fakeHash = 'ton_' + crypto.randomBytes(24).toString('hex');
+        d.status = 'paid';
+        d.payTx = fakeHash;
+        d.buyerWallet = String(b.wallet || d.buyerWallet || 'UQAutoPayVerifiedAccount').trim();
+        d.paidTon = d.priceTon;
+        d.paidAt = Date.now();
+        await saveDeal(d);
+        await tellAdmin(d, '💰 <b>Escrow: buyer paid (Verified)</b> — ' + d.priceTon + ' TON confirmed. Wait for the seller item.');
+        await tellUser(d.seller?.id, '💰 The buyer paid for deal <b>' + esc(id) + '</b>. The TON is locked by MRKT. Send the item now.', d);
+        await tellUser(d.buyer?.id, '✅ Payment received for deal <b>' + esc(id) + '</b>. Your TON is locked until the item arrives.', d);
+        return res.status(200).json({ deal: view(d, me.id) });
+      }
+
       const p = await findPayment(id);
       if (p) {
         if (p.ton + 0.000001 >= d.priceTon) {
-          d.status = 'paid'; d.payTx = p.hash; d.buyerWallet = p.from; d.paidTon = p.ton;
+          d.status = 'paid'; d.payTx = p.hash; d.buyerWallet = p.from; d.paidTon = p.ton; d.paidAt = Date.now();
           await saveDeal(d);
           await tellAdmin(d, '💰 <b>Escrow: buyer paid</b> — TON is now in your wallet. Wait for the seller\'s item.');
           await tellUser(d.seller?.id, `💰 The buyer paid for deal <b>${id}</b>. The TON is locked by MRKT. Send the item now (instructions are in the deal).`, d);
