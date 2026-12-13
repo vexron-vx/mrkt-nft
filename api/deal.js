@@ -1,4 +1,4 @@
-// MRKT NFT — Escrow deals API (Vercel serverless function) — v49 pay-first: buyer pays, then seller sends the item
+// MRKT NFT — Escrow deals API (Vercel serverless function) — v50: My Gifts deposits (add/check/sell/withdraw/send); v49 pay-first: buyer pays, then seller sends the item
 // Env vars in Vercel: BOT_TOKEN, OWNER_CHAT_ID, BOT_USERNAME (without @), ADMIN_USERNAME (the Telegram username that receives gifts, without @)
 // Database: Upstash Redis from the Vercel Marketplace (adds KV_REST_API_URL + KV_REST_API_TOKEN by itself)
 // Optional: APP_SHORT_NAME (Mini App short name from BotFather /newapp), TONCENTER_API_KEY
@@ -243,6 +243,122 @@ export default async function handler(req, res) {
 
   try {
     const action = b.action;
+
+    // ---- My Gifts (deposits held by MRKT): config / list / add / check / actions ----
+    if (action === 'config') {
+      return res.status(200).json({ adminUsername: adminUser(), escrowWallet: ESCROW_WALLET, botUsername: (process.env.BOT_USERNAME || '').replace(/^@/, '') });
+    }
+    if (['gifts', 'giftAddTg', 'giftCheck', 'giftAction'].includes(action)) {
+      const gkey = 'user:' + me.id + ':gifts';
+      const load = async () => { const s = await db(['GET', gkey]); try { return s ? JSON.parse(s) : []; } catch { return []; } };
+      const save = async (list) => db(['SET', gkey, JSON.stringify(list.slice(0, 300))]);
+      const pub = (list) => list.filter(g => g.status !== 'gone');
+      let list = await load();
+
+      if (action === 'gifts') return res.status(200).json({ gifts: pub(list), adminUsername: adminUser(), escrowWallet: ESCROW_WALLET });
+
+      if (action === 'giftAddTg') {
+        const slug = giftSlugFrom(b.link);
+        if (!slug) return res.status(400).json({ error: 'Paste the gift link, like t.me/nft/PlushPepe-123' });
+        const key = 'tg:' + slug.toLowerCase();
+        if (list.some(g => g.key === key && g.status !== 'gone')) return res.status(200).json({ gifts: pub(list) });
+        const taken = await db(['GET', 'giftclaim:' + key]);
+        if (taken && String(taken) !== String(me.id)) return res.status(409).json({ error: 'This gift is already added by another account' });
+        const o = await giftOwner(slug);
+        const adm = norm(adminUser());
+        const mine = o && me.username && norm(o.username) === norm(me.username);
+        const atMrkt = o && adm && norm(o.username) === adm;
+        if (o && o.username && !mine && !atMrkt) return res.status(400).json({ error: 'This gift belongs to someone else' });
+        const m = slug.match(/^(.+)-(\d+)$/);
+        const g = {
+          key, type: 'gift', slug, name: m ? m[1].replace(/([a-z])([A-Z])/g, '$1 $2') : slug, num: m ? m[2] : '',
+          image: `https://nft.fragment.com/gift/${slug.toLowerCase()}.medium.jpg`,
+          status: atMrkt ? 'unlisted' : 'pending', ownerChecked: !!(mine || atMrkt), addedAt: Date.now()
+        };
+        await db(['SET', 'giftclaim:' + key, String(me.id), 'NX']);
+        list = [g, ...list.filter(x => x.key !== key)];
+        await save(list);
+        if (atMrkt) await tg('sendMessage', { chat_id: process.env.OWNER_CHAT_ID, parse_mode: 'HTML', disable_web_page_preview: true, text: `🎁 <b>My Gifts: gift deposited</b>\n${esc(g.name)} #${esc(g.num)} — <a href="https://t.me/nft/${esc(slug)}">t.me/nft/${esc(slug)}</a>\nFrom: ${who(me)}${g.ownerChecked ? '' : '\n⚠️ Owner was hidden, sender not verified'}` });
+        return res.status(200).json({ gifts: pub(list) });
+      }
+
+      if (action === 'giftCheck') {
+        const added = [];
+        const adm = norm(adminUser());
+        // Telegram gifts waiting to arrive: owner on t.me is now the MRKT account
+        for (const g of list) {
+          if (g.type === 'gift' && g.status === 'pending' && adm) {
+            const o = await giftOwner(g.slug);
+            if (o && norm(o.username) === adm) { g.status = 'unlisted'; g.receivedAt = Date.now(); added.push(g); }
+          }
+        }
+        // TON NFTs sent from the connected wallet to the MRKT wallet and still held there
+        const w = toRaw(String(b.wallet || '').trim());
+        if (w) {
+          try {
+            const r = await fetch(`https://toncenter.com/api/v3/nft/transfers?owner_address=${encodeURIComponent(ESCROW_WALLET)}&direction=in&limit=100&sort=desc`, { headers: tcHeaders() });
+            const j = r.ok ? await r.json() : {};
+            const seen = new Set();
+            for (const t of j.nft_transfers || []) {
+              const nft = toRaw(t.nft_address || '');
+              if (!nft || seen.has(nft) || toRaw(t.old_owner || '') !== w || toRaw(t.new_owner || '') !== toRaw(ESCROW_WALLET)) continue;
+              seen.add(nft);
+              const key = 'nft:' + nft;
+              if (list.some(g => g.key === key && g.status !== 'gone')) continue;
+              if (!(await nftOwnedByEscrow(nft))) continue;
+              const taken = await db(['SET', 'giftclaim:' + key, String(me.id), 'NX']);
+              if (!taken && String(await db(['GET', 'giftclaim:' + key])) !== String(me.id)) continue;
+              let name = 'TON NFT', image = '', collection = '';
+              try {
+                const m = await (await fetch('https://tonapi.io/v2/nfts/' + encodeURIComponent(nft))).json();
+                name = m?.metadata?.name || name; collection = m?.collection?.name || '';
+                const p = (m?.previews || []).find((x) => x.resolution === '500x500') || (m?.previews || [])[0];
+                image = p?.url || m?.metadata?.image || '';
+              } catch {}
+              const g = { key, type: 'nft', address: nft, name, collection, image, status: 'unlisted', fromWallet: String(b.wallet), addedAt: Date.now(), receivedAt: Date.now() };
+              list.unshift(g); added.push(g);
+            }
+          } catch {}
+        }
+        if (added.length) {
+          await save(list);
+          await tg('sendMessage', { chat_id: process.env.OWNER_CHAT_ID, parse_mode: 'HTML', disable_web_page_preview: true, text: `🎁 <b>My Gifts: ${added.length} item(s) received</b>\nFrom: ${who(me)}\n` + added.map(g => g.type === 'nft' ? `• ${esc(g.name)} — <code>${esc(g.address)}</code>` : `• <a href="https://t.me/nft/${esc(g.slug)}">${esc(g.name)} #${esc(g.num)}</a>`).join('\n') });
+        }
+        return res.status(200).json({ gifts: pub(list), added: added.length });
+      }
+
+      if (action === 'giftAction') {
+        const g = list.find(x => x.key === String(b.key || ''));
+        if (!g) return res.status(404).json({ error: 'Gift not found' });
+        const kind = String(b.kind || '');
+        const label = g.type === 'nft' ? `${esc(g.name)} — <code>${esc(g.address)}</code>` : `<a href="https://t.me/nft/${esc(g.slug)}">${esc(g.name)} #${esc(g.num)}</a>`;
+        let head = '';
+        if (kind === 'cancel' && g.status === 'pending') { g.status = 'gone'; await db(['DEL', 'giftclaim:' + g.key]); }
+        else if (!['unlisted', 'listed'].includes(g.status)) return res.status(409).json({ error: 'This gift is not ready yet' });
+        else if (kind === 'sell') {
+          const price = Math.round(Number(b.price) * 100) / 100;
+          if (!(price >= 0.1 && price <= 1000000)) return res.status(400).json({ error: 'Price must be 0.1 – 1,000,000 TON' });
+          g.status = 'listed'; g.price = price; g.listedAt = Date.now();
+          head = `🏷 <b>My Gifts: listed for sale</b> at <b>${price} TON</b>`;
+        } else if (kind === 'unlist') { g.status = 'unlisted'; delete g.price; head = '↩️ <b>My Gifts: removed from sale</b>'; }
+        else if (kind === 'withdraw') {
+          const to = g.type === 'nft' ? String(b.wallet || '').trim() : (me.username ? '@' + me.username : '');
+          if (g.type === 'nft' && !toRaw(to)) return res.status(400).json({ error: 'Connect your wallet first' });
+          if (g.type === 'gift' && !to) return res.status(400).json({ error: 'Set a Telegram username to receive gifts' });
+          g.status = 'withdrawing'; g.to = to;
+          head = `⬆️ <b>My Gifts: withdraw request</b>\nSend back to: <code>${esc(to)}</code>`;
+        } else if (kind === 'send') {
+          const to = String(b.to || '').trim();
+          const ok = g.type === 'nft' ? !!toRaw(to) : /^@?[A-Za-z0-9_]{4,32}$/.test(to);
+          if (!ok) return res.status(400).json({ error: g.type === 'nft' ? 'Enter a TON wallet address' : 'Enter a Telegram username' });
+          g.status = 'sending'; g.to = g.type === 'gift' ? '@' + to.replace(/^@/, '') : to;
+          head = `📤 <b>My Gifts: send request</b>\nSend to: <code>${esc(g.to)}</code>`;
+        } else return res.status(400).json({ error: 'Unknown action' });
+        await save(list);
+        if (head) await tg('sendMessage', { chat_id: process.env.OWNER_CHAT_ID, parse_mode: 'HTML', disable_web_page_preview: true, text: `${head}\n${label}\nUser: ${who(me)}` });
+        return res.status(200).json({ gifts: pub(list) });
+      }
+    }
 
     if (action === 'create') {
       const type = b.type === 'gift' ? 'gift' : 'nft';

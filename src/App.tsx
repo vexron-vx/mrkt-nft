@@ -1,4 +1,4 @@
-// MRKT NFT v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { 
@@ -2795,30 +2795,8 @@ function MarketplaceContent() {
         </div>
       )}
 
-      {/* My Gifts page */}
-      {page === 'gifts' && (
-        <div className="mk-up px-3.5 pt-5">
-          <h1 className="text-[22px] font-extrabold tracking-tight text-center">My Gifts</h1>
-          {cart.length === 0 ? (
-            <div className="mt-10 text-center">
-              <div className="text-[44px]">🎁</div>
-              <div className="mt-2 text-[15px] font-bold">No gifts yet</div>
-              <div className="mt-1 text-[13px] text-[#8794a8]">Gifts you buy will show up here.</div>
-              <button onClick={() => setPage('market')} className="mk-press mt-5 h-10 px-5 rounded-full bg-[#2481cc] text-[13px] font-bold">Go to Market</button>
-            </div>
-          ) : (
-            <div className="mt-4 space-y-2">
-              {cart.map(c => (
-                <div key={c.id} className="flex items-center gap-3 p-3 rounded-[12px] bg-[#1a2230] border border-[#1e293b]">
-                  {c.image && <img src={c.image} alt="" className="w-10 h-10 rounded-[10px] object-cover" />}
-                  <div className="flex-1 min-w-0 text-[14px] font-bold truncate">{c.name}</div>
-                  <div className="text-[13px] font-extrabold">{c.priceTon} TON</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {/* My Gifts page (Portals style) */}
+      {page === 'gifts' && <MyGiftsPage activeAddress={activeAddress} onConnect={handleWalletClick} tgUser={tgUser} />}
 
       {/* Event page */}
       {page === 'event' && (
@@ -3506,4 +3484,398 @@ function SafePic({ src, className, fallback }: { src?: string; className?: strin
   useEffect(() => { setFailed(false); }, [src]);
   if (!src || failed) return <>{fallback}</>;
   return <img src={src} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} className={className} />;
+}
+
+// ---- My Gifts (Portals-style): gifts the user deposited to MRKT — Unlisted / Listed, Add (Telegram / Blockchain), Withdraw, Send, Sell ----
+function GiftHeart({ size = 132 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 120 110" style={{ filter: 'drop-shadow(0 10px 18px rgba(220,30,40,.35))' }}>
+      <defs>
+        <radialGradient id="mgH" cx="38%" cy="30%" r="75%">
+          <stop offset="0" stopColor="#ff7a7a" /><stop offset=".45" stopColor="#f0262e" /><stop offset="1" stopColor="#a50d16" />
+        </radialGradient>
+        <linearGradient id="mgS" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffb3b3" /><stop offset="1" stopColor="#ff6b6b" />
+        </linearGradient>
+      </defs>
+      <path d="M60 104C30 84 6 64 6 37 6 19 19 6 36 6c11 0 19 6 24 14C65 12 73 6 84 6c17 0 30 13 30 31 0 27-24 47-54 67z" fill="url(#mgH)" stroke="#8a0a12" strokeWidth="3" />
+      <path d="M60 30l7 6 9-1 1 9 7 6-6 7 1 9-9 1-6 7-7-6-9 1-1-9-7-6 6-7-1-9 9-1z" fill="url(#mgS)" opacity=".75" />
+      <path d="M60 41l3.6 7.3 8 1.2-5.8 5.6 1.4 8L60 59.3l-7.2 3.8 1.4-8-5.8-5.6 8-1.2z" fill="#e8222b" />
+      <ellipse cx="34" cy="26" rx="14" ry="8" transform="rotate(-28 34 26)" fill="#fff" opacity=".55" />
+      <ellipse cx="25" cy="42" rx="3.2" ry="5" fill="#fff" opacity=".4" />
+    </svg>
+  );
+}
+
+function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: string; onConnect: () => void; tgUser: any }) {
+  const [gifts, setGifts] = useState<any[] | null>(null);
+  const [cfg, setCfg] = useState<{ adminUsername: string; escrowWallet: string }>({ adminUsername: '', escrowWallet: OWNER_RECIPIENT_WALLET });
+  const [tab, setTab] = useState<'unlisted' | 'listed'>('unlisted');
+  const [q, setQ] = useState('');
+  const [col, setCol] = useState('');
+  const [big, setBig] = useState(false);
+  const [toast, setToast] = useState('');
+  const [showAdd, setShowAdd] = useState(false);
+  const [addClosing, setAddClosing] = useState(false);
+  const [addMode, setAddMode] = useState<'telegram' | 'blockchain'>('telegram');
+  const [tgLink, setTgLink] = useState('');
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [sel, setSel] = useState<any>(null);
+  const [selClosing, setSelClosing] = useState(false);
+  const [selMode, setSelMode] = useState<'' | 'sell' | 'withdraw' | 'send'>('');
+  const [price, setPrice] = useState('');
+  const [sendTo, setSendTo] = useState('');
+  const pollRef = useRef<any>(null);
+
+  const api = async (action: string, extra: any = {}) => {
+    const initData = (window as any).Telegram?.WebApp?.initData || '';
+    const r = await fetch('/api/deal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, initData, ...extra }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error(j.error || 'Connection problem, try again');
+    return j;
+  };
+  const flash = (t: string) => { setToast(t); setTimeout(() => setToast(''), 2200); };
+  const openTg = (url: string) => { const tg = (window as any).Telegram?.WebApp; if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank'); };
+
+  const load = async () => {
+    try {
+      const j = await api('gifts');
+      setGifts(j.gifts || []);
+      setCfg({ adminUsername: j.adminUsername || '', escrowWallet: j.escrowWallet || OWNER_RECIPIENT_WALLET });
+    } catch (e: any) { setGifts([]); setErr(e.message); }
+  };
+  const check = async (quiet = false) => {
+    try {
+      const j = await api('giftCheck', { wallet: activeAddress });
+      setGifts(j.gifts || []);
+      if (j.added) flash(`${j.added} gift${j.added > 1 ? 's' : ''} added to Unlisted`);
+      return j.added || 0;
+    } catch (e: any) { if (!quiet) setErr(e.message); return 0; }
+  };
+  useEffect(() => { load(); return () => clearInterval(pollRef.current); }, []);
+  // While a Telegram gift is on its way, check every 15s
+  const hasPending = !!gifts?.some(g => g.status === 'pending');
+  useEffect(() => {
+    if (!hasPending) return;
+    const t = setInterval(() => check(true), 15000);
+    return () => clearInterval(t);
+  }, [hasPending, activeAddress]);
+
+  const all = gifts || [];
+  const unlisted = all.filter(g => g.status !== 'listed');
+  const listed = all.filter(g => g.status === 'listed');
+  const cols = Array.from(new Set(all.map(g => g.collection || g.name).filter(Boolean))) as string[];
+  const shown = (tab === 'listed' ? listed : unlisted).filter(g => {
+    if (col && (g.collection || g.name) !== col) return false;
+    const s = q.trim().toLowerCase();
+    return !s || `${g.name} ${g.num || ''} ${g.collection || ''}`.toLowerCase().includes(s);
+  });
+
+  const openAdd = (m?: 'telegram' | 'blockchain') => { if (m) setAddMode(m); setErr(''); setShowAdd(true); };
+  const closeAdd = () => { setAddClosing(true); setTimeout(() => { setShowAdd(false); setAddClosing(false); setErr(''); }, 200); };
+  const openSel = (g: any, m: '' | 'sell' | 'withdraw' | 'send' = '') => { setSel(g); setSelMode(m); setPrice(g.price ? String(g.price) : ''); setSendTo(''); setErr(''); };
+  const closeSel = () => { setSelClosing(true); setTimeout(() => { setSel(null); setSelClosing(false); setSelMode(''); setErr(''); }, 200); };
+  const topAction = (m: 'sell' | 'withdraw' | 'send') => {
+    const ready = all.filter(g => g.status === 'unlisted' || g.status === 'listed');
+    if (!ready.length) { flash('Add a gift first'); openAdd(); return; }
+    if (ready.length === 1) { openSel(ready[0], m); return; }
+    flash('Tap a gift to choose it');
+  };
+
+  const addTelegram = async () => {
+    if (!cfg.adminUsername) { setErr('MRKT account is not set yet. Try again later.'); return; }
+    if (!tgLink.trim()) { setErr('Paste your gift link first (Gift → ⋯ → Copy link)'); return; }
+    setErr(''); setBusy('tg');
+    try {
+      const j = await api('giftAddTg', { link: tgLink });
+      setGifts(j.gifts || []); setTgLink(''); setTab('unlisted');
+      closeAdd();
+      openTg('https://t.me/' + cfg.adminUsername);
+    } catch (e: any) { setErr(e.message); }
+    finally { setBusy(''); }
+  };
+  const sentOnChain = async () => {
+    if (!activeAddress) { onConnect(); return; }
+    setErr(''); setBusy('chain');
+    let n = await check();
+    for (let i = 0; i < 5 && !n; i++) { await new Promise(r => setTimeout(r, 8000)); n = await check(true); }
+    setBusy('');
+    if (n) { setTab('unlisted'); closeAdd(); }
+    else setErr('Not received yet. Transfers can take a minute — tap again soon.');
+  };
+  const doAction = async (kind: string) => {
+    if (!sel) return;
+    setErr(''); setBusy(kind);
+    try {
+      const j = await api('giftAction', { key: sel.key, kind, price, to: sendTo, wallet: activeAddress });
+      setGifts(j.gifts || []);
+      flash(kind === 'sell' ? 'Listed for sale' : kind === 'unlist' ? 'Removed from sale' : kind === 'cancel' ? 'Removed' : 'Request sent to MRKT');
+      if (kind === 'sell') setTab('listed'); if (kind === 'unlist') setTab('unlisted');
+      closeSel();
+    } catch (e: any) { setErr(e.message); }
+    finally { setBusy(''); }
+  };
+
+  const statusBadge = (g: any) => {
+    const m: Record<string, [string, string]> = {
+      pending: ['Waiting', 'bg-[#f5a524]/15 text-[#f5b84a]'], withdrawing: ['Withdrawing', 'bg-[#3b9cf0]/15 text-[#5cb0f5]'],
+      sending: ['Sending', 'bg-[#3b9cf0]/15 text-[#5cb0f5]'], listed: [`${g.price} TON`, 'bg-white/10 text-white']
+    };
+    const v = m[g.status];
+    return v ? <span className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10.5px] font-bold backdrop-blur ${v[1]}`}>{v[0]}</span> : null;
+  };
+
+  const Ico = ({ d, fill }: { d: string; fill?: boolean }) => (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke={fill ? 'none' : 'currentColor'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+  );
+  const Step = ({ color, icon, title, children }: any) => (
+    <div className="flex gap-3 p-4 rounded-[20px] bg-[#2a2d33]">
+      <span className="shrink-0 w-7 h-7 rounded-[9px] flex items-center justify-center text-white" style={{ background: color }}>{icon}</span>
+      <div className="min-w-0 flex-1">
+        <div className="text-[16px] font-bold text-white leading-tight">{title}</div>
+        <div className="mt-1 text-[13.5px] text-[#9aa0a8] leading-snug">{children}</div>
+      </div>
+    </div>
+  );
+  const Warn = ({ red, title, children }: any) => (
+    <div className={`flex gap-3 p-4 rounded-[20px] ${red ? 'bg-[#3d2a2c]' : 'bg-[#3a3424]'}`}>
+      <span className={`shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-[15px] font-black ${red ? 'bg-[#e5484d] text-white' : 'bg-[#f5a524] text-white'}`}>!</span>
+      <div className="min-w-0 flex-1">
+        <div className="text-[16px] font-bold text-white leading-tight">{title}</div>
+        <div className="mt-1 text-[13.5px] text-[#a8a29a] leading-snug">{children}</div>
+      </div>
+    </div>
+  );
+  const plane = <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 3.5 2.8 10.7c-1 .4-1 1.8.1 2.1l4.6 1.4 1.8 5.6c.3.9 1.4 1.1 2 .4l2.6-2.6 4.6 3.4c.8.6 1.9.1 2.1-.9l3-15c.2-1.1-.9-2-2-1.6zM9.6 14.2l8.2-7.4-6.6 8.6-.3 3z" /></svg>;
+  const link = <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" /></svg>;
+  const tick = <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
+
+  return (
+    <div className="mk-up px-3.5 pt-4 pb-4">
+      <div className="flex items-baseline gap-4">
+        <h1 className="text-[30px] font-extrabold tracking-tight text-white">Gifts</h1>
+      </div>
+
+      {/* Unlisted / Listed */}
+      <div className="mt-3 h-[48px] p-[5px] rounded-full bg-[#2a2d33] grid grid-cols-2">
+        {([['unlisted', 'Unlisted', unlisted.length], ['listed', 'Listed', listed.length]] as const).map(([id, label, n]) => (
+          <button key={id} onClick={() => setTab(id)} className={`mk-press rounded-full flex items-center justify-center gap-2 text-[16px] font-bold outline-none transition-colors ${tab === id ? 'bg-white text-black' : 'text-[#6b7078]'}`}>
+            {label}
+            <span className={`min-w-[24px] h-[24px] px-1.5 rounded-full text-[13px] font-bold flex items-center justify-center ${tab === id ? 'bg-[#6b7078] text-white' : 'bg-white/[0.06] text-[#6b7078]'}`}>{n}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Actions */}
+      <div className="mt-3 rounded-[24px] bg-[#1c1f24] border border-white/[0.06] grid grid-cols-4 py-3">
+        {([
+          ['Add', () => openAdd(), <Ico key="a" fill d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm1.2 5.3v3h3v2.4h-3v3h-2.4v-3h-3v-2.4h3v-3z" />],
+          ['Withdraw', () => topAction('withdraw'), <Ico key="w" d="M12 20V4M6 10l6-6 6 6" />],
+          ['Send', () => topAction('send'), <Ico key="s" d="M4 13h3l3 3h4a2 2 0 0 0 0-4h-3M4 20h12l5-5M14 3h6v6M20 3l-7 7" />],
+          ['Sell', () => topAction('sell'), <Ico key="c" d="M3 4h2.5l2.2 10.5h10.6L20.5 7H7M9.5 19.5h.01M17 19.5h.01" />]
+        ] as [string, () => void, any][]).map(([label, fn, icon]) => (
+          <button key={label} onClick={fn} className="mk-press flex flex-col items-center gap-1.5 text-white bg-transparent border-0 outline-none">
+            {icon}
+            <span className="text-[14.5px] font-medium">{label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Quick find */}
+      <div className="mt-3 flex items-center gap-2">
+        <div className="flex-1 h-[48px] rounded-full bg-[#1c1f24] border border-white/[0.06] flex items-center gap-2.5 px-4">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8a8f98" strokeWidth="2.4" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Quick find" className="flex-1 min-w-0 bg-transparent outline-none text-[16px] text-white placeholder:text-[#6b7078]" />
+        </div>
+        <button onClick={() => setBig(v => !v)} aria-label="Grid size" className="mk-press w-[48px] h-[48px] rounded-full bg-[#3a3d43] flex items-center justify-center text-white outline-none">
+          {big
+            ? <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="18" height="8" rx="3" /><rect x="3" y="13" width="18" height="8" rx="3" /></svg>
+            : <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2.5" /><rect x="13" y="3" width="8" height="8" rx="2.5" /><rect x="3" y="13" width="8" height="8" rx="2.5" /><rect x="13" y="13" width="8" height="8" rx="2.5" /></svg>}
+        </button>
+      </div>
+      {cols.length > 1 && (
+        <div className="mt-3 flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+          {['', ...cols].map(c => (
+            <button key={c || 'all'} onClick={() => setCol(c)} className={`mk-press shrink-0 h-[38px] px-4 rounded-full border text-[14px] font-bold outline-none ${col === c ? 'bg-white text-black border-white' : 'bg-transparent text-white border-white/15'}`}>{c || 'All'}</button>
+          ))}
+        </div>
+      )}
+
+      {/* List */}
+      {gifts === null ? (
+        <div className="mt-16 flex justify-center"><span className="w-7 h-7 rounded-full border-2 border-white/15 border-t-white animate-spin"></span></div>
+      ) : shown.length === 0 ? (
+        <div className="mt-12 flex flex-col items-center text-center">
+          <GiftHeart />
+          {tab === 'unlisted' && !q && !col ? (<>
+            <div className="mt-6 text-[22px] font-bold text-white">Any Telegram gifts?</div>
+            <div className="mt-2 text-[16px] text-[#8a8f98]">You can add them through MRKT</div>
+            <button onClick={() => openAdd()} className="mk-press mt-6 h-[52px] px-7 rounded-full bg-white text-black text-[17px] font-semibold outline-none">How do I add gifts?</button>
+          </>) : (<>
+            <div className="mt-6 text-[20px] font-bold text-white">{q || col ? 'Nothing found' : 'Nothing listed yet'}</div>
+            <div className="mt-2 text-[15px] text-[#8a8f98]">{q || col ? 'Try another name' : 'Pick a gift in Unlisted and tap Sell'}</div>
+          </>)}
+        </div>
+      ) : (
+        <div className={`mt-4 grid gap-2.5 ${big ? 'grid-cols-1' : 'grid-cols-2'}`}>
+          {shown.map(g => (
+            <button key={g.key} onClick={() => openSel(g)} className="mk-press text-left rounded-[18px] bg-[#1c1f24] border border-white/[0.06] overflow-hidden outline-none">
+              <div className="relative">
+                {g.image ? <img src={g.image} alt="" loading="lazy" className={`w-full ${big ? 'aspect-[16/10]' : 'aspect-square'} object-cover bg-[#2a2d33]`} /> : <div className={`w-full ${big ? 'aspect-[16/10]' : 'aspect-square'} bg-[#2a2d33] flex items-center justify-center text-[40px]`}>🎁</div>}
+                {statusBadge(g)}
+              </div>
+              <div className="px-3 py-2.5">
+                <div className="text-[14.5px] font-bold text-white truncate">{g.name}</div>
+                <div className="text-[12.5px] text-[#8a8f98] font-medium truncate">{g.num ? '#' + g.num : g.collection || (g.type === 'nft' ? 'TON NFT' : 'Telegram Gift')}</div>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+      {err && !showAdd && !sel && <div className="mt-4 text-center text-[13px] text-[#ff6b6b] font-medium">{err}</div>}
+
+      {/* Add gift sheet: Telegram / Blockchain */}
+      {showAdd && (
+        <div className={`fixed inset-0 z-[60] bg-black/60 flex items-end justify-center ${addClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeAdd}>
+          <div onClick={e => e.stopPropagation()} className={`w-full max-w-md bg-[#1c1f24] rounded-t-[32px] border-t border-white/10 overflow-hidden flex flex-col ${addClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} style={{ maxHeight: '92vh' }}>
+            <div className="relative h-[92px] shrink-0 mx-0 rounded-b-[44px] overflow-hidden" style={{ background: 'linear-gradient(180deg,#7cc4ff,#55b0ff)' }}>
+              <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-white/60"></div>
+              <svg className="absolute left-[14%] top-[34%]" width="26" height="26" viewBox="0 0 24 24" fill="#a9dbff"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" /></svg>
+              <svg className="absolute right-[14%] top-[44%]" width="26" height="26" viewBox="0 0 24 24" fill="#a9dbff"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" /></svg>
+              <div className="absolute inset-0 flex items-center justify-center"><span className="text-[40px]">🎁</span></div>
+            </div>
+            <div className="px-4 pt-4 pb-5 overflow-y-auto" style={{ overscrollBehavior: 'contain' }}>
+              <div className="h-[52px] p-[5px] rounded-full bg-[#2a2d33] grid grid-cols-2">
+                {([['telegram', 'Telegram', plane], ['blockchain', 'Blockchain', link]] as const).map(([id, label, ic]) => (
+                  <button key={id} onClick={() => { setAddMode(id); setErr(''); }} className={`mk-press rounded-full flex items-center justify-center gap-2 text-[16px] font-bold outline-none ${addMode === id ? 'bg-white text-black' : 'text-[#8a8f98]'}`}>{ic}{label}</button>
+                ))}
+              </div>
+
+              {addMode === 'telegram' ? (
+                <div key="tg" className="mk-up mt-4 space-y-3">
+                  <Step color="#2aa3f0" icon={plane} title="Paste your gift link">
+                    In Telegram open the gift → ⋯ → Copy link
+                    <input value={tgLink} onChange={e => setTgLink(e.target.value)} placeholder="t.me/nft/PlushPepe-123" className="mt-2.5 w-full h-[44px] rounded-[14px] bg-[#1c1f24] border border-white/10 px-3.5 text-[15px] text-white placeholder:text-[#6b7078] outline-none focus:border-[#3b9cf0]" />
+                  </Step>
+                  <Step color="#a259e6" icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M3 8h8v4H3zM13 8h8v4h-8zM4 13.5h7V21H5a1 1 0 0 1-1-1zM13 13.5h7V20a1 1 0 0 1-1 1h-6zM11 7.4C9.3 3.8 5.4 4.2 5.8 6.3c.3 1.2 2.2 1.3 5.2 1.3zM13 7.4c1.7-3.6 5.6-3.2 5.2-1.1-.3 1.2-2.2 1.3-5.2 1.3z" /></svg>} title="Send your gift to MRKT">
+                    The chat with {cfg.adminUsername ? <span className="text-[#3b9cf0] font-semibold">@{cfg.adminUsername}</span> : 'MRKT'} opens: tap 🎁 Gift and pick this gift
+                  </Step>
+                  <Step color="#2fbf5b" icon={tick} title="The gift will appear in Unlisted">
+                    Checked automatically, usually within 2 minutes
+                  </Step>
+                  <Warn red title="Beware of scams">Ignore any links or instructions sent via private messages.</Warn>
+                  <Warn title="Gifts from channels won't count">Please send gifts only from your personal account</Warn>
+                </div>
+              ) : (
+                <div key="chain" className="mk-up mt-4 space-y-3">
+                  <Step color="#2aa3f0" icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="8" width="13" height="13" rx="3" /><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1" fill="none" stroke="currentColor" strokeWidth="2.2" /></svg>} title="Copy the MRKT address">
+                    <button onClick={() => { try { navigator.clipboard?.writeText(cfg.escrowWallet); } catch (_) {} setCopied(true); setTimeout(() => setCopied(false), 1400); }} className="mk-press mt-2.5 w-full flex items-center gap-3 p-3.5 rounded-[16px] bg-[#1c1f24] text-left outline-none">
+                      <span className="flex-1 min-w-0 font-mono text-[14px] text-white break-all leading-relaxed">{cfg.escrowWallet}</span>
+                      <span className="shrink-0 text-[#3b9cf0]">{copied ? tick : <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="8" width="13" height="13" rx="3" /><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1" fill="none" stroke="currentColor" strokeWidth="2.2" /></svg>}</span>
+                    </button>
+                  </Step>
+                  <Step color="#a259e6" icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M4 6a3 3 0 0 1 3-3h11v4h1a2 2 0 0 1 2 2v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zm12 8.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" /></svg>} title="Send the gift NFT to it">
+                    From Tonkeeper, MyTonWallet or any other TON wallet
+                  </Step>
+                  <Step color="#2fbf5b" icon={tick} title="Confirm your wallet">
+                    {activeAddress
+                      ? <>Sent from <span className="text-white font-semibold">{activeAddress.slice(0, 6)}…{activeAddress.slice(-4)}</span>. Tap the button below — the gift will appear in Unlisted</>
+                      : <>Connect the wallet you send from, then tap the button below. <button onClick={onConnect} className="text-[#3b9cf0] font-semibold outline-none">Connect wallet</button></>}
+                  </Step>
+                  <Warn title="Send only from your own wallet">A gift from an exchange or marketplace won't be credited automatically: contact support.</Warn>
+                </div>
+              )}
+
+              {err && <div className="mt-3 text-center text-[13px] text-[#ff6b6b] font-medium">{err}</div>}
+              <button disabled={!!busy} onClick={addMode === 'telegram' ? addTelegram : sentOnChain} className="mk-press mt-4 w-full h-[56px] rounded-full bg-white text-black text-[18px] font-semibold flex items-center justify-center gap-2 outline-none disabled:opacity-70">
+                {busy && <span className="w-5 h-5 rounded-full border-2 border-black/15 border-t-black animate-spin"></span>}
+                {addMode === 'telegram' ? 'Add gift' : busy ? 'Checking…' : "I've sent it"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Gift sheet: Sell / Withdraw / Send */}
+      {sel && (() => {
+        const g = all.find(x => x.key === sel.key) || sel;
+        const ready = g.status === 'unlisted' || g.status === 'listed';
+        const fee = Math.round((Number(price) || 0) * 0.03 * 100) / 100;
+        return (
+          <div className={`fixed inset-0 z-[60] bg-black/60 flex items-end justify-center ${selClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeSel}>
+            <div onClick={e => e.stopPropagation()} className={`w-full max-w-md bg-[#1c1f24] rounded-t-[32px] border-t border-white/10 px-4 pt-3 pb-6 ${selClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`}>
+              <div className="mx-auto w-10 h-1 rounded-full bg-white/20"></div>
+              <div className="mt-4 flex items-center gap-3.5">
+                {g.image ? <img src={g.image} alt="" className="w-[72px] h-[72px] rounded-[18px] object-cover bg-[#2a2d33]" /> : <div className="w-[72px] h-[72px] rounded-[18px] bg-[#2a2d33] flex items-center justify-center text-[32px]">🎁</div>}
+                <div className="min-w-0 flex-1">
+                  <div className="text-[19px] font-extrabold text-white truncate">{g.name}</div>
+                  <div className="text-[13.5px] text-[#8a8f98] font-medium truncate">{g.num ? '#' + g.num + ' · ' : ''}{g.type === 'nft' ? 'TON NFT' : 'Telegram Gift'}</div>
+                  <div className="mt-1 text-[13px] font-bold" style={{ color: ready ? '#4cd17a' : '#f5b84a' }}>
+                    {g.status === 'pending' ? 'Waiting for the gift to arrive' : g.status === 'withdrawing' ? 'Withdraw in progress' : g.status === 'sending' ? `Sending to ${g.to}` : g.status === 'listed' ? `Listed · ${g.price} TON` : 'In MRKT · Unlisted'}
+                  </div>
+                </div>
+              </div>
+
+              {g.status === 'pending' && (
+                <div className="mt-5 space-y-2.5">
+                  <div className="text-[13.5px] text-[#9aa0a8] leading-snug">Send this gift to {cfg.adminUsername ? <b className="text-white">@{cfg.adminUsername}</b> : 'MRKT'}. It moves to Unlisted by itself once it arrives.</div>
+                  {cfg.adminUsername && <button onClick={() => openTg('https://t.me/' + cfg.adminUsername)} className="mk-press w-full h-[52px] rounded-full bg-white text-black text-[16px] font-semibold outline-none">Open chat</button>}
+                  <button disabled={!!busy} onClick={() => check()} className="mk-press w-full h-[48px] rounded-full bg-[#2a2d33] text-white text-[15px] font-semibold outline-none">Check now</button>
+                  <button disabled={!!busy} onClick={() => doAction('cancel')} className="mk-press w-full h-[44px] text-[#ff6b6b] text-[14px] font-semibold outline-none">Remove</button>
+                </div>
+              )}
+
+              {ready && selMode === '' && (
+                <div className="mt-5 grid grid-cols-3 gap-2">
+                  {([['sell', g.status === 'listed' ? 'Change price' : 'Sell'], ['withdraw', 'Withdraw'], ['send', 'Send']] as const).map(([m, l]) => (
+                    <button key={m} onClick={() => { setSelMode(m); setErr(''); }} className={`mk-press h-[50px] rounded-full text-[15px] font-semibold outline-none ${m === 'sell' ? 'bg-white text-black' : 'bg-[#2a2d33] text-white'}`}>{l}</button>
+                  ))}
+                  {g.status === 'listed' && <button disabled={!!busy} onClick={() => doAction('unlist')} className="mk-press col-span-3 h-[44px] text-[#ff6b6b] text-[14px] font-semibold outline-none">Remove from sale</button>}
+                </div>
+              )}
+
+              {ready && selMode === 'sell' && (
+                <div className="mt-5">
+                  <div className="h-[54px] rounded-[16px] bg-[#2a2d33] flex items-center px-4 gap-2">
+                    <input value={price} onChange={e => setPrice(e.target.value.replace(',', '.').replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="Price" className="flex-1 min-w-0 bg-transparent outline-none text-[18px] font-bold text-white placeholder:text-[#6b7078]" />
+                    <span className="text-[15px] font-bold text-[#8a8f98]">TON</span>
+                  </div>
+                  <div className="mt-2 flex justify-between text-[13px] text-[#8a8f98] font-medium px-1">
+                    <span>MRKT fee 3%</span><span>You get <b className="text-white">{Math.max(0, Math.round(((Number(price) || 0) - fee) * 100) / 100)} TON</b></span>
+                  </div>
+                </div>
+              )}
+              {ready && selMode === 'withdraw' && (
+                <div className="mt-5 text-[14px] text-[#9aa0a8] leading-snug">
+                  {g.type === 'nft'
+                    ? (activeAddress ? <>MRKT sends it back to <b className="text-white">{activeAddress.slice(0, 6)}…{activeAddress.slice(-4)}</b>.</> : <>Connect your wallet to withdraw. <button onClick={onConnect} className="text-[#3b9cf0] font-semibold outline-none">Connect wallet</button></>)
+                    : (tgUser?.username ? <>MRKT sends it back to <b className="text-white">@{tgUser.username}</b>.</> : <>Set a Telegram username to receive the gift back.</>)}
+                </div>
+              )}
+              {ready && selMode === 'send' && (
+                <div className="mt-5">
+                  <input value={sendTo} onChange={e => setSendTo(e.target.value.trim())} placeholder={g.type === 'nft' ? 'TON wallet address' : '@username'} className="w-full h-[54px] rounded-[16px] bg-[#2a2d33] px-4 text-[16px] text-white placeholder:text-[#6b7078] outline-none" />
+                  <div className="mt-2 px-1 text-[13px] text-[#8a8f98]">MRKT sends this {g.type === 'nft' ? 'NFT' : 'gift'} to them.</div>
+                </div>
+              )}
+              {ready && selMode !== '' && (
+                <div className="mt-4 grid grid-cols-[1fr_2fr] gap-2">
+                  <button onClick={() => { setSelMode(''); setErr(''); }} className="mk-press h-[52px] rounded-full bg-[#2a2d33] text-white text-[15px] font-semibold outline-none">Back</button>
+                  <button disabled={!!busy} onClick={() => doAction(selMode)} className="mk-press h-[52px] rounded-full bg-white text-black text-[16px] font-semibold flex items-center justify-center gap-2 outline-none disabled:opacity-70">
+                    {busy && <span className="w-5 h-5 rounded-full border-2 border-black/15 border-t-black animate-spin"></span>}
+                    {selMode === 'sell' ? 'List for sale' : selMode === 'withdraw' ? 'Withdraw' : 'Send'}
+                  </button>
+                </div>
+              )}
+              {err && <div className="mt-3 text-center text-[13px] text-[#ff6b6b] font-medium">{err}</div>}
+            </div>
+          </div>
+        );
+      })()}
+
+      {toast && <div className="fixed left-1/2 -translate-x-1/2 bottom-[110px] z-[70] px-4 py-2.5 rounded-full bg-white text-black text-[14px] font-semibold shadow-lg mk-fade">{toast}</div>}
+    </div>
+  );
 }
