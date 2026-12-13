@@ -1,4 +1,4 @@
-// MRKT NFT v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { 
@@ -694,10 +694,10 @@ function useTgLookup(value: string) {
 // ---- Escrow deal statuses ----
 const ESC_STATUS: Record<string, { label: string; cls: string }> = {
   open: { label: 'Waiting', cls: 'bg-white/10 text-[#c3cbd6]' },
-  accepted: { label: 'Waiting for Item', cls: 'bg-amber-400/15 text-amber-300' },
+  accepted: { label: 'Waiting for Payment', cls: 'bg-amber-400/15 text-amber-300' },
   item_sent: { label: 'Item in Transit', cls: 'bg-[#2481cc]/20 text-[#5fb1f5]' },
-  item_received: { label: 'Item at MRKT', cls: 'bg-emerald-500/15 text-emerald-300' },
-  paid: { label: 'Paid & Processing', cls: 'bg-[#2481cc]/20 text-[#5fb1f5]' },
+  item_received: { label: 'Item at MRKT · Delivering', cls: 'bg-emerald-500/15 text-emerald-300' },
+  paid: { label: 'Paid · Waiting for Item', cls: 'bg-[#2481cc]/20 text-[#5fb1f5]' },
   completed: { label: 'Completed', cls: 'bg-emerald-500/15 text-emerald-300' },
   disputed: { label: 'Dispute', cls: 'bg-red-500/15 text-red-300' },
   cancelled: { label: 'Cancelled', cls: 'bg-white/[0.06] text-[#8794a8]' },
@@ -1630,7 +1630,7 @@ function MarketplaceContent() {
   };
   useEffect(() => {
     setEscItem(null);
-    if (escDeal?.myRole === 'seller' && ['accepted', 'item_sent'].includes(escDeal?.status) && escView === 'deal') escCheckItem();
+    if (escDeal?.myRole === 'seller' && ['accepted', 'paid', 'item_sent'].includes(escDeal?.status) && escView === 'deal') escCheckItem();
   }, [escDeal?.id, escDeal?.status, escView]);
   const escCopy = (text: string, key: string) => {
     try { navigator.clipboard?.writeText(text); } catch (_) {}
@@ -1652,8 +1652,8 @@ function MarketplaceContent() {
     clearInterval(escPollRef.current);
     const d = escDeal;
     if (!d || escView !== 'deal' || activeTab !== 'escrow') return;
-    const waitPay = d.status === 'item_received';
-    const waitOther = ['open', 'accepted', 'item_sent', 'paid', 'disputed'].includes(d.status);
+    const waitPay = d.status === 'accepted';
+    const waitOther = ['open', 'paid', 'item_sent', 'item_received', 'disputed'].includes(d.status);
     if (!waitPay && !waitOther) return;
     escPollRef.current = setInterval(async () => {
       try { const j = await escApi(waitPay ? 'checkPay' : 'get', { id: d.id }); if (j.deal && (j.deal.status !== d.status || j.deal.buyer?.name !== d.buyer?.name || j.deal.seller?.name !== d.seller?.name)) setEscDeal(j.deal); } catch (_) {}
@@ -2221,8 +2221,8 @@ function MarketplaceContent() {
             </div>
 
             {!ended && (() => {
-              const itemArrived = ['item_received', 'paid', 'completed'].includes(d.status);
-              const buyerPaid = ['paid', 'completed'].includes(d.status);
+              const itemArrived = ['item_received', 'completed'].includes(d.status);
+              const buyerPaid = ['paid', 'item_sent', 'item_received', 'completed'].includes(d.status);
               const isCompleted = d.status === 'completed';
 
               // Show photos for both sides
@@ -2239,7 +2239,7 @@ function MarketplaceContent() {
                     <span className="text-[11.5px] font-bold flex items-center gap-1.5">
                       <span className={`w-2 h-2 rounded-full ${isCompleted ? 'bg-emerald-400 animate-pulse' : buyerPaid ? 'bg-emerald-400' : itemArrived ? 'bg-emerald-400' : 'bg-[#2481cc]'}`}></span>
                       <span className={isCompleted ? 'text-emerald-400' : buyerPaid ? 'text-emerald-400' : itemArrived ? 'text-emerald-400' : 'text-[#3eb8f5]'}>
-                        {isCompleted ? 'Deal Complete' : buyerPaid ? 'Paid · Delivering' : itemArrived ? 'Item at MRKT Escrow' : d.status === 'item_sent' ? 'Item in Transit' : d.status === 'accepted' ? 'Waiting for Seller Item' : 'Deal Created'}
+                        {isCompleted ? 'Deal Complete' : itemArrived ? 'Item at MRKT · Delivering' : d.status === 'item_sent' ? 'Item in Transit' : buyerPaid ? 'Paid · Waiting for Item' : d.status === 'accepted' ? 'Waiting for Payment' : 'Deal Created'}
                       </span>
                     </span>
                   </div>
@@ -2274,7 +2274,7 @@ function MarketplaceContent() {
                     <div className="flex-1 min-w-[32px] mt-[28px] relative flex flex-col items-center">
                       <div className={`w-full h-[2.5px] rounded-full transition-all duration-500 ${itemArrived ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]' : d.status === 'item_sent' ? 'bg-[#2481cc]' : 'bg-[#2a3444]'}`}></div>
                       <span className={`text-[8px] font-bold mt-1 tracking-tight text-center ${itemArrived ? 'text-emerald-400' : 'text-[#6b778c]'}`}>
-                        {itemArrived ? 'Arrived ✓' : d.type === 'nft' ? '1. Send NFT' : '1. Send Gift'}
+                        {itemArrived ? 'Arrived ✓' : d.type === 'nft' ? '2. Send NFT' : '2. Send Gift'}
                       </span>
                     </div>
 
@@ -2302,7 +2302,7 @@ function MarketplaceContent() {
                     <div className="flex-1 min-w-[32px] mt-[28px] relative flex flex-col items-center">
                       <div className={`w-full h-[2.5px] rounded-full transition-all duration-500 ${buyerPaid ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]' : 'bg-[#2a3444]'}`}></div>
                       <span className={`text-[8px] font-bold mt-1 tracking-tight text-center ${buyerPaid ? 'text-emerald-400' : 'text-[#6b778c]'}`}>
-                        {buyerPaid ? 'Paid ✓' : `2. Pay ${d.priceTon}T`}
+                        {buyerPaid ? 'Paid ✓' : `1. Pay ${d.priceTon}T`}
                       </span>
                     </div>
 
@@ -2379,11 +2379,11 @@ function MarketplaceContent() {
               </div>
             )}
 
-            {/* ACTION BUTTONS BASED ON NFT-FIRST FLOW:
+            {/* ACTION BUTTONS, PAY-FIRST FLOW:
                 1. open: share link, accept
-                2. accepted / item_sent: SELLER sends item to MRKT wallet / admin. BUYER waits.
-                3. item_received: MRKT holds item! BUYER pays TON. SELLER waits.
-                4. paid: TON is locked! MRKT sends item to buyer & TON to seller.
+                2. accepted: BUYER pays TON to MRKT. SELLER waits.
+                3. paid / item_sent: SELLER sends item to MRKT. BUYER waits.
+                4. item_received: MRKT delivers item to buyer & TON to seller.
                 5. completed: done!
             */}
             <div className="mt-3 flex flex-col gap-2">
@@ -2400,12 +2400,12 @@ function MarketplaceContent() {
               </>)}
 
               {d.status === 'open' && me === 'guest' && (<>
-                <Note>You're invited as the <b className="text-white">{d.creatorRole === 'seller' ? 'buyer' : 'seller'}</b>. {d.creatorRole === 'seller' ? 'After you accept, the seller transfers the item to MRKT Escrow first. You only pay TON after MRKT receives the item.' : 'After you accept, you will transfer the item to MRKT Escrow first. Once received, the buyer pays TON, and your payout is guaranteed.'}</Note>
+                <Note>You're invited as the <b className="text-white">{d.creatorRole === 'seller' ? 'buyer' : 'seller'}</b>. {d.creatorRole === 'seller' ? 'After you accept, you pay TON to MRKT Escrow. MRKT holds it while the seller sends the item, then delivers the item to you.' : 'After you accept, the buyer pays TON to MRKT Escrow first. Once the payment is confirmed, you send the item to MRKT and get your payout.'}</Note>
                 <Btn k="accept" onClick={escAccept}>{d.creatorRole === 'buyer' && !escWallet() ? 'Connect Wallet to Accept' : 'Accept Deal'}</Btn>
               </>)}
 
               {/* STEP 1: Deal Accepted -> Seller sends NFT/Gift first (one tap) */}
-              {(d.status === 'accepted' || d.status === 'item_sent') && me === 'seller' && (<>
+              {(d.status === 'paid' || d.status === 'item_sent') && me === 'seller' && (<>
                 <div className="rounded-[12px] bg-[#1a2230] border border-white/[0.06] p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[12px] font-semibold text-[#8794a8]">{d.type === 'nft' ? 'NFT in this deal' : 'Gift in this deal'}</span>
@@ -2464,33 +2464,33 @@ function MarketplaceContent() {
                       : (d.status === 'item_sent' ? 'Open gift again' : 'Transfer gift')}
                   </Btn>
                 )}
+              </>)}
+
+              {/* STEP 1: Deal accepted -> Buyer pays TON to MRKT Escrow first */}
+              {d.status === 'accepted' && me === 'buyer' && (<>
+                <Note>Pay <b className="text-white">{d.priceTon} TON</b> to MRKT Escrow. MRKT holds your TON until the seller's item arrives, then delivers it to you. If the item never comes, you get a refund.</Note>
+                {d._checking && <div className="flex items-center justify-center gap-2 text-[12.5px] font-semibold text-[#8794a8]"><span className="w-3.5 h-3.5 rounded-full border-2 border-[#2481cc] border-t-transparent animate-spin"></span>Checking payment on TON…</div>}
+                <Btn k="pay" onClick={escPay}>{escWallet() ? <>Pay <TonIcon size={13} /> {d.priceTon} TON</> : 'Connect Wallet to Pay'}</Btn>
                 <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
               </>)}
 
-              {(d.status === 'accepted' || d.status === 'item_sent') && me === 'buyer' && (
-                <Note>Waiting for the seller to deposit the item into MRKT Escrow. <b className="text-white">Do not pay yet</b> — you will be prompted to pay only after MRKT confirms receiving the item.</Note>
-              )}
-
-              {/* STEP 2: Item arrived at MRKT! Now Buyer pays TON */}
-              {d.status === 'item_received' && me === 'buyer' && (<>
-                <div className="rounded-[12px] bg-emerald-500/15 border border-emerald-500/30 p-3 text-[12.5px] leading-[18px] font-medium text-emerald-200">
-                  🎉 <b>The item has arrived at MRKT Escrow!</b> Now pay <b className="text-white">{d.priceTon} TON</b> to complete your purchase. Your payment is safely held until final delivery.
-                </div>
-                {d._checking && <div className="flex items-center justify-center gap-2 text-[12.5px] font-semibold text-[#8794a8]"><span className="w-3.5 h-3.5 rounded-full border-2 border-[#2481cc] border-t-transparent animate-spin"></span>Checking payment on TON…</div>}
-                <Btn k="pay" onClick={escPay}>{escWallet() ? <>Pay <TonIcon size={13} /> {d.priceTon} TON</> : 'Connect Wallet to Pay'}</Btn>
+              {d.status === 'accepted' && me === 'seller' && (<>
+                <Note>Waiting for the buyer to pay <b className="text-white">{d.priceTon} TON</b> to MRKT Escrow. <b className="text-white">Don't send the item yet</b> — you'll be asked to send it once the payment is confirmed.</Note>
+                <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
               </>)}
 
+              {/* STEP 2: Paid -> seller sends the item (section above); buyer waits */}
+              {(d.status === 'paid' || d.status === 'item_sent') && me === 'buyer' && (
+                <Note>✅ Your payment is held by MRKT Escrow. Waiting for the seller to send the item to MRKT — this updates by itself.</Note>
+              )}
+
+              {/* STEP 3: Item at MRKT -> MRKT delivers the item and pays the seller */}
+              {d.status === 'item_received' && me === 'buyer' && (
+                <Note>🎉 The item arrived at MRKT Escrow. MRKT is delivering your {d.type === 'nft' ? 'NFT to your wallet' : 'gift to your Telegram account'}.</Note>
+              )}
+
               {d.status === 'item_received' && me === 'seller' && (
-                <Note>✅ Your item arrived safely at MRKT Escrow! We have notified the buyer to pay <b className="text-white">{d.priceTon} TON</b>. You will receive <b className="text-white">{d.sellerGets} TON</b> as soon as payment clears.</Note>
-              )}
-
-              {/* STEP 3: Paid! MRKT delivers item to buyer and payout to seller */}
-              {d.status === 'paid' && me === 'buyer' && (
-                <Note>Payment received on chain! MRKT Escrow is delivering your {d.type === 'nft' ? 'NFT to your connected wallet' : 'gift to your Telegram account'}.</Note>
-              )}
-
-              {d.status === 'paid' && me === 'seller' && (
-                <Note>The buyer has paid! MRKT Escrow is sending your payout of <b className="text-white">{d.sellerGets} TON</b> to your wallet.</Note>
+                <Note>✅ Your item arrived at MRKT Escrow. Your payout of <b className="text-white">{d.sellerGets} TON</b> is being sent to your wallet.</Note>
               )}
 
               {d.status === 'completed' && <Note>Deal complete 🎉 {me === 'buyer' ? 'The item was delivered to you.' : 'Your TON payout was sent to your wallet.'}</Note>}
@@ -2498,7 +2498,7 @@ function MarketplaceContent() {
               {d.status === 'cancelled' && <Note>This deal was cancelled.</Note>}
               {d.status === 'refunded' && <Note>This deal was refunded to the buyer.</Note>}
 
-              {['item_received', 'paid'].includes(d.status) && me !== 'guest' && (
+              {['paid', 'item_sent', 'item_received'].includes(d.status) && me !== 'guest' && (
                 <Btn k="dispute" kind="ghost" onClick={() => escAct('dispute')}>Open Dispute</Btn>
               )}
               {escErr && <div className="px-1 text-[12px] font-semibold text-[#f87171]">{escErr}</div>}

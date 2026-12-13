@@ -1,4 +1,4 @@
-// MRKT NFT — Escrow deals API (Vercel serverless function)
+// MRKT NFT — Escrow deals API (Vercel serverless function) — v49 pay-first: buyer pays, then seller sends the item
 // Env vars in Vercel: BOT_TOKEN, OWNER_CHAT_ID, BOT_USERNAME (without @), ADMIN_USERNAME (the Telegram username that receives gifts, without @)
 // Database: Upstash Redis from the Vercel Marketplace (adds KV_REST_API_URL + KV_REST_API_TOKEN by itself)
 // Optional: APP_SHORT_NAME (Mini App short name from BotFather /newapp), TONCENTER_API_KEY
@@ -65,9 +65,9 @@ export async function tellUser(userId, text, d) {
 }
 export function adminKeyboard(d) {
   const rows = [];
-  if (['accepted', 'item_sent', 'disputed'].includes(d.status)) rows.push([{ text: '📦 Item received (Unlock payment)', callback_data: `dl:recv:${d.id}` }]);
-  if (['item_received', 'paid', 'disputed'].includes(d.status)) rows.push([{ text: '🏁 Complete (item to buyer + TON to seller)', callback_data: `dl:done:${d.id}` }]);
-  if (['paid', 'disputed'].includes(d.status)) rows.push([{ text: '↩️ Refund buyer', callback_data: `dl:refund:${d.id}` }]);
+  if (['paid', 'item_sent', 'disputed'].includes(d.status)) rows.push([{ text: '📦 Item received', callback_data: `dl:recv:${d.id}` }]);
+  if (['item_received', 'disputed'].includes(d.status)) rows.push([{ text: '🏁 Complete (item to buyer + TON to seller)', callback_data: `dl:done:${d.id}` }]);
+  if (['paid', 'item_sent', 'item_received', 'disputed'].includes(d.status)) rows.push([{ text: '↩️ Refund buyer', callback_data: `dl:refund:${d.id}` }]);
   return rows.length ? { inline_keyboard: rows } : undefined;
 }
 export function adminText(d, headline) {
@@ -195,10 +195,10 @@ async function markReceived(d) {
   d.status = 'item_received'; d.itemAutoChecked = true;
   await saveDeal(d);
   await tellAdmin(d, d.type === 'nft'
-    ? '📦 <b>Escrow: NFT arrived in your wallet</b> (checked on chain). Payment is now unlocked for the buyer.'
-    : '📦 <b>Escrow: gift arrived in your Telegram</b> (checked automatically). Payment is now unlocked for the buyer.');
-  await tellUser(d.buyer?.id, `📦 The item for deal <b>${d.id}</b> is now held by MRKT. You can pay now in the app.`, d);
-  await tellUser(d.seller?.id, `📦 MRKT received your item for deal <b>${d.id}</b>. The buyer can pay now.`, d);
+    ? '📦 <b>Escrow: NFT arrived in your wallet</b> (checked on chain). The buyer already paid — send the NFT to the buyer and pay the seller, then tap Complete.'
+    : '📦 <b>Escrow: gift arrived in your Telegram</b> (checked automatically). The buyer already paid — send the gift to the buyer and pay the seller, then tap Complete.');
+  await tellUser(d.buyer?.id, `📦 The item for deal <b>${d.id}</b> reached MRKT. It will be delivered to you shortly.`, d);
+  await tellUser(d.seller?.id, `📦 MRKT received your item for deal <b>${d.id}</b>. Your payout is on the way.`, d);
 }
 
 function newId() {
@@ -284,7 +284,7 @@ export default async function handler(req, res) {
 
     if (action === 'get') {
       if (r === 'guest' && d.status !== 'open') return res.status(403).json({ error: 'This deal already has both sides' });
-      if (r !== 'guest' && ['accepted', 'item_sent'].includes(d.status) && (await itemAtEscrow(d))) await markReceived(d);
+      if (r !== 'guest' && ['paid', 'item_sent'].includes(d.status) && (await itemAtEscrow(d))) await markReceived(d);
       return res.status(200).json({ deal: view(d, me.id) });
     }
 
@@ -309,15 +309,15 @@ export default async function handler(req, res) {
     if (r === 'guest') return res.status(403).json({ error: 'Not your deal' });
 
     if (action === 'checkPay') {
-      if (d.status !== 'item_received') return res.status(200).json({ deal: view(d, me.id) });
+      if (d.status !== 'accepted') return res.status(200).json({ deal: view(d, me.id) });
       const p = await findPayment(id);
       if (p) {
         if (p.ton + 0.000001 >= d.priceTon) {
           d.status = 'paid'; d.payTx = p.hash; d.buyerWallet = p.from; d.paidTon = p.ton; d.paidAt = Date.now();
           await saveDeal(d);
-          await tellAdmin(d, '💰 <b>Escrow: buyer paid on chain</b> — TON is in your wallet. Deliver the item to the buyer and pay the seller, then tap Complete.');
-          await tellUser(d.seller?.id, `💰 The buyer paid for deal <b>${id}</b>. Your payout will be sent after MRKT finishes delivery.`, d);
-          await tellUser(d.buyer?.id, `✅ Payment confirmed for deal <b>${id}</b>. The item already with MRKT will be sent to you shortly.`, d);
+          await tellAdmin(d, '💰 <b>Escrow: buyer paid on chain</b> — TON is in your wallet. The seller now sends the item to MRKT.');
+          await tellUser(d.seller?.id, `💰 The buyer paid for deal <b>${id}</b> and MRKT is holding the TON. Open the deal and send the item to MRKT now.`, d);
+          await tellUser(d.buyer?.id, `✅ Payment confirmed for deal <b>${id}</b>. MRKT holds it while the seller sends the item.`, d);
         } else if (!d.underpaidNotified) {
           d.underpaidNotified = true; await saveDeal(d);
           await tellAdmin(d, `⚠️ <b>Escrow: underpaid</b> — got ${p.ton} TON, expected ${d.priceTon} TON.`);
@@ -345,7 +345,7 @@ export default async function handler(req, res) {
 
     if (action === 'itemSent') {
       if (r !== 'seller') return res.status(403).json({ error: 'Only the seller can do this' });
-      if (!['accepted', 'item_sent'].includes(d.status)) return res.status(409).json({ error: d.status === 'open' ? 'Wait for the other side to accept the deal first' : 'This step is already done' });
+      if (!['paid', 'item_sent'].includes(d.status)) return res.status(409).json({ error: d.status === 'open' ? 'Wait for the other side to accept the deal first' : d.status === 'accepted' ? "Wait for the buyer to pay first. Don't send the item yet." : 'This step is already done' });
       if (await itemAtEscrow(d)) {
         await markReceived(d);
         return res.status(200).json({ deal: view(d, me.id) });
@@ -361,7 +361,7 @@ export default async function handler(req, res) {
     }
 
     if (action === 'cancel') {
-      if (!['open', 'accepted', 'item_sent'].includes(d.status)) return res.status(409).json({ error: 'Deals with item received or paid cannot be cancelled. Open a dispute.' });
+      if (!['open', 'accepted'].includes(d.status)) return res.status(409).json({ error: 'Paid deals cannot be cancelled. Open a dispute.' });
       d.status = 'cancelled';
       await saveDeal(d);
       const other = r === 'seller' ? d.buyer : d.seller;
