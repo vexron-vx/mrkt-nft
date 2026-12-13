@@ -1,4 +1,4 @@
-// MRKT NFT v42: v41 + real Escrow Trade (create deal, share link, buyer pays MRKT, seller sends item, 3% seller fee)
+// MRKT NFT v43: NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { 
@@ -2162,13 +2162,9 @@ function MarketplaceContent() {
                     <div className="flex flex-col items-center gap-1 z-10 w-[84px] shrink-0 text-center">
                       <div className="relative">
                         <div className={`w-[44px] h-[44px] rounded-full p-[2px] transition-all duration-300 ${itemArrived ? 'ring-2 ring-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.35)]' : d.status === 'item_sent' ? 'ring-2 ring-[#2481cc]' : 'ring-1 ring-white/20'}`}>
-                          {sellerPhoto ? (
-                            <img src={sellerPhoto} alt="" className="w-full h-full rounded-full object-cover bg-[#1e293b]" />
-                          ) : (
-                            <div className="w-full h-full rounded-full bg-[#1e293b] flex items-center justify-center text-white text-[13px] font-extrabold uppercase">
+                          <SafePic src={sellerPhoto} className="w-full h-full rounded-full object-cover bg-[#1e293b]" fallback={<div className="w-full h-full rounded-full bg-[#1e293b] flex items-center justify-center text-white text-[13px] font-extrabold uppercase">
                               {sellerName.replace('@', '').slice(0, 2) || 'SE'}
-                            </div>
-                          )}
+                            </div>} />
                         </div>
                         {itemArrived ? (
                           <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[9px] font-black shadow-md border-2 border-[#141b26]">
@@ -2229,13 +2225,9 @@ function MarketplaceContent() {
                     <div className="flex flex-col items-center gap-1 z-10 w-[84px] shrink-0 text-center">
                       <div className="relative">
                         <div className={`w-[44px] h-[44px] rounded-full p-[2px] transition-all duration-300 ${buyerPaid ? 'ring-2 ring-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.35)]' : 'ring-1 ring-white/20'}`}>
-                          {buyerPhoto ? (
-                            <img src={buyerPhoto} alt="" className="w-full h-full rounded-full object-cover bg-[#1e293b]" />
-                          ) : (
-                            <div className="w-full h-full rounded-full bg-[#1e293b] flex items-center justify-center text-white text-[13px] font-extrabold uppercase">
+                          <SafePic src={buyerPhoto} className="w-full h-full rounded-full object-cover bg-[#1e293b]" fallback={<div className="w-full h-full rounded-full bg-[#1e293b] flex items-center justify-center text-white text-[13px] font-extrabold uppercase">
                               {buyerName.replace('@', '').slice(0, 2) || 'BU'}
-                            </div>
-                          )}
+                            </div>} />
                         </div>
                         {buyerPaid && (
                           <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[9px] font-black shadow-md border-2 border-[#141b26]">
@@ -2653,11 +2645,7 @@ function MarketplaceContent() {
         <div className="mk-up px-3.5 pt-5 space-y-3.5">
           <div className="rounded-[18px] bg-[#1a2230] border border-[#1e293b] overflow-hidden">
             <div className="flex items-center gap-3 p-3.5">
-              {tgUser?.photo_url ? (
-                <img src={tgUser.photo_url} alt="" className="w-14 h-14 rounded-[14px] object-cover" />
-              ) : (
-                <div className="w-14 h-14 rounded-[14px] bg-[#2481cc] flex items-center justify-center text-[22px] font-extrabold">{(tgUser?.first_name || 'U').charAt(0)}</div>
-              )}
+              <SafePic src={tgUser?.photo_url} className="w-14 h-14 rounded-[14px] object-cover" fallback={<div className="w-14 h-14 rounded-[14px] bg-[#2481cc] flex items-center justify-center text-[22px] font-extrabold">{(tgUser?.first_name || 'U').charAt(0)}</div>} />
               <div className="flex-1 min-w-0">
                 <div className="text-[18px] font-extrabold truncate">{tgUser?.username || tgUser?.first_name || 'Guest'}</div>
                 <div className="text-[12px] text-[#8794a8] font-medium truncate">{activeAddress ? activeAddress.slice(0, 6) + '...' + activeAddress.slice(-4) : 'Wallet not connected'}</div>
@@ -2773,11 +2761,7 @@ function MarketplaceContent() {
           ))}
         </div>
         <button onClick={() => { setPage('profile'); document.getElementById('mk-scroll')?.scrollTo(0, 0); }} aria-label="Profile" className="mk-press w-[66px] h-[66px] shrink-0 rounded-full bg-[#1c1f24] border-[1.5px] border-white/25 flex items-center justify-center outline-none">
-          {tgUser?.photo_url ? (
-            <img src={tgUser.photo_url} alt="" className={`w-[52px] h-[52px] rounded-full object-cover border-2 ${page === 'profile' ? 'border-[#2481cc]' : 'border-[#2481cc]/60'}`} />
-          ) : (
-            <div className={`w-[52px] h-[52px] rounded-full bg-[#2481cc] flex items-center justify-center text-[20px] font-extrabold border-2 ${page === 'profile' ? 'border-white' : 'border-transparent'}`}>{(tgUser?.first_name || 'U').charAt(0)}</div>
-          )}
+          <SafePic src={tgUser?.photo_url} className={`w-[52px] h-[52px] rounded-full object-cover border-2 ${page === 'profile' ? 'border-[#2481cc]' : 'border-[#2481cc]/60'}`} fallback={<div className={`w-[52px] h-[52px] rounded-full bg-[#2481cc] flex items-center justify-center text-[20px] font-extrabold border-2 ${page === 'profile' ? 'border-white' : 'border-transparent'}`}>{(tgUser?.first_name || 'U').charAt(0)}</div>} />
         </button>
       </div>
 
@@ -3387,4 +3371,13 @@ export default function App() {
     </TonConnectUIProvider>
     </SafeBoundary>
   );
+}
+
+
+// Telegram profile photo with a fallback to initials when the photo is missing or fails to load
+function SafePic({ src, className, fallback }: { src?: string; className?: string; fallback: React.ReactNode }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [src]);
+  if (!src || failed) return <>{fallback}</>;
+  return <img src={src} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} className={className} />;
 }

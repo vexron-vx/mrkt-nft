@@ -170,7 +170,7 @@ function view(d, uid) {
     payTx: d.payTx || '', paidTon: d.paidTon || 0, paidAt: d.paidAt || 0,
     buyerWallet: d.buyerWallet || '',
     creatorRole: d.creatorRole, myRole: r, link: dealLink(d.id),
-    escrowWallet: ESCROW_WALLET, adminUsername: (process.env.ADMIN_USERNAME || '').replace(/^@/, '')
+    escrowWallet: ESCROW_WALLET, adminUsername: (process.env.ADMIN_USERNAME || process.env.BOT_USERNAME || '').replace(/^@/, '')
   };
   if (r === 'seller') out.sellerWallet = d.sellerWallet;
   return out;
@@ -274,12 +274,12 @@ export default async function handler(req, res) {
 
     if (action === 'itemSent') {
       if (r !== 'seller') return res.status(403).json({ error: 'Only the seller can do this' });
-      if (!['paid', 'item_sent'].includes(d.status)) return res.status(409).json({ error: 'Wait for the buyer\'s payment first' });
+      if (!['accepted', 'item_sent'].includes(d.status)) return res.status(409).json({ error: d.status === 'open' ? 'Wait for the other side to accept the deal first' : 'This step is already done' });
       if (d.type === 'nft' && (await nftOwnedByEscrow(d.itemRef).catch(() => false))) {
         d.status = 'item_received';
         await saveDeal(d);
-        await tellAdmin(d, '📦 <b>Escrow: NFT arrived in your wallet</b> (checked on chain). Send it to the buyer and pay the seller, then tap Complete.');
-        await tellUser(d.buyer?.id, `📦 The seller's NFT for deal <b>${id}</b> reached MRKT. It will be sent to your wallet soon.`, d);
+        await tellAdmin(d, '📦 <b>Escrow: NFT arrived in your wallet</b> (checked on chain). Payment is now unlocked for the buyer.');
+        await tellUser(d.buyer?.id, `📦 The seller's NFT for deal <b>${id}</b> is now held by MRKT. You can pay now in the app.`, d);
         return res.status(200).json({ deal: view(d, me.id) });
       }
       if (d.status !== 'item_sent') {
