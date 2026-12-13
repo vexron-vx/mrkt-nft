@@ -1,4 +1,4 @@
-// MRKT NFT v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { 
@@ -774,8 +774,17 @@ function StarStack({ n, size = 20, ring = '#1a2230' }: { n: number; size?: numbe
 // up when the amount grows, down when it shrinks — never counts through other values
 function TonFrac({ v }: { v: number }) {
   const t = fmtTon(v); const i = t.indexOf('.');
-  if (i < 0) return <>{t}</>;
-  return <>{t.slice(0, i)}<span style={{ fontSize: '0.86em' }}>{t.slice(i)}</span></>;
+  if (i < 0) return <span dir="ltr" className="whitespace-nowrap tabular-nums">{t}</span>;
+  return <span dir="ltr" className="whitespace-nowrap tabular-nums">{t.slice(0, i)}<span style={{ fontSize: '0.86em' }}>{t.slice(i)}</span></span>;
+}
+// Telegram-style blue verified badge
+function VerifiedTick({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className="shrink-0" aria-label="Verified">
+      <path fill="#3e9df5" d="M12 1.5l2.6 1.9 3.2-.1 1 3.1 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3.1-3.2-.1L12 22.5l-2.6-1.9-3.2.1-1-3.1-2.6-1.9 1-3.1-1-3.1 2.6-1.9 1-3.1 3.2.1z"/>
+      <path fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M7.8 12.2l2.8 2.8 5.6-5.8"/>
+    </svg>
+  );
 }
 function AnimatedTon({ value, className = '' }: { value: number; className?: string }) {
   const text = fmtTon(value);
@@ -2234,12 +2243,12 @@ function MarketplaceContent() {
                   </div>
 
                   {/* 3 Capsules Flow (compact circular capsules so text never wraps) */}
-                  <div className="flex items-center justify-between gap-1 py-1 px-0.5">
+                  <div className="flex items-start justify-between gap-0.5 py-1 px-0">
                     {/* Circle 1: Seller (First Step: Seller deposits item to MRKT) */}
-                    <div className="flex flex-col items-center gap-1 z-10 w-[84px] shrink-0 text-center">
+                    <div className="flex flex-col items-center gap-1 z-10 mt-[4px] w-[70px] shrink-0 text-center">
                       <div className="relative">
-                        <div className={`w-[44px] h-[44px] rounded-full p-[2px] transition-all duration-300 ${itemArrived ? 'ring-2 ring-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.35)]' : d.status === 'item_sent' ? 'ring-2 ring-[#2481cc]' : 'ring-1 ring-white/20'}`}>
-                          <SafePic src={sellerPhoto} className="w-full h-full rounded-full object-cover bg-[#1e293b]" fallback={<div className="w-full h-full rounded-full bg-[#1e293b] flex items-center justify-center text-white text-[13px] font-extrabold uppercase">
+                        <div className={`w-[36px] h-[36px] rounded-full p-[2px] transition-all duration-300 ${itemArrived ? 'ring-2 ring-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.35)]' : d.status === 'item_sent' ? 'ring-2 ring-[#2481cc]' : 'ring-1 ring-white/20'}`}>
+                          <SafePic src={sellerPhoto} className="w-full h-full rounded-full object-cover bg-[#1e293b]" fallback={<div className="w-full h-full rounded-full bg-[#1e293b] flex items-center justify-center text-white text-[11px] font-extrabold uppercase">
                               {sellerName.replace('@', '').slice(0, 2) || 'SE'}
                             </div>} />
                         </div>
@@ -2253,14 +2262,14 @@ function MarketplaceContent() {
                           </span>
                         ) : null}
                       </div>
-                      <span className="text-[10.5px] font-bold text-white truncate max-w-[82px] px-0.5" title={sellerName}>{sellerName}</span>
-                      <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-[4px] truncate max-w-[80px] ${itemArrived ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/5 text-[#8794a8]'}`}>
+                      <span className="text-[10.5px] font-bold text-white truncate max-w-[70px] px-0.5" title={sellerName}>{sellerName}</span>
+                      <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-[4px] truncate max-w-[68px] ${itemArrived ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/5 text-[#8794a8]'}`}>
                         {itemArrived ? 'Item Sent ✓' : 'Seller'}
                       </span>
                     </div>
 
                     {/* Connecting Line 1: Seller -> MRKT */}
-                    <div className="flex-1 min-w-[20px] relative flex flex-col items-center">
+                    <div className="flex-1 min-w-[44px] mt-[21px] relative flex flex-col items-center">
                       <div className={`w-full h-[2.5px] rounded-full transition-all duration-500 ${itemArrived ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]' : d.status === 'item_sent' ? 'bg-[#2481cc]' : 'bg-[#2a3444]'}`}></div>
                       <span className={`text-[8px] font-bold mt-1 tracking-tight text-center ${itemArrived ? 'text-emerald-400' : 'text-[#6b778c]'}`}>
                         {itemArrived ? 'Arrived ✓' : d.type === 'nft' ? '1. Send NFT' : '1. Send Gift'}
@@ -2268,12 +2277,12 @@ function MarketplaceContent() {
                     </div>
 
                     {/* Circle 2: MRKT Escrow (Center, Middleman) */}
-                    <div className="flex flex-col items-center gap-1 z-10 w-[88px] shrink-0 text-center">
+                    <div className="flex flex-col items-center gap-1 z-10 w-[70px] shrink-0 text-center">
                       <div className="relative">
-                        <div className={`w-[54px] h-[54px] rounded-full p-[2.5px] transition-all duration-300 ${isCompleted ? 'ring-2 ring-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.4)]' : buyerPaid ? 'ring-2 ring-emerald-400' : itemArrived ? 'ring-2 ring-[#2481cc] shadow-[0_0_12px_rgba(36,129,204,0.35)]' : 'ring-1 ring-white/20'}`}>
+                        <div className={`w-[44px] h-[44px] rounded-full p-[2px] transition-all duration-300 ${isCompleted ? 'ring-2 ring-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.4)]' : buyerPaid ? 'ring-2 ring-emerald-400' : itemArrived ? 'ring-2 ring-[#2481cc] shadow-[0_0_12px_rgba(36,129,204,0.35)]' : 'ring-1 ring-white/20'}`}>
                           <div className="w-full h-full rounded-full bg-gradient-to-tr from-[#0f2744] via-[#1a4a75] to-[#2481cc] flex flex-col items-center justify-center text-white shadow-inner">
-                            <span className="text-[16px] leading-none select-none">🛡️</span>
-                            <span className="text-[7.5px] font-black tracking-wider uppercase text-white/90 mt-0.5">MRKT</span>
+                            <span className="text-[13px] leading-none select-none">🛡️</span>
+                            <span className="text-[6.5px] font-black tracking-wider uppercase text-white/90 mt-0.5">MRKT</span>
                           </div>
                         </div>
                         {isCompleted ? (
@@ -2286,12 +2295,12 @@ function MarketplaceContent() {
                           </span>
                         ) : null}
                       </div>
-                      <span className="text-[11px] font-black text-white">Escrow</span>
+                      <span className="text-[11px] font-black text-white flex items-center gap-0.5">Escrow<VerifiedTick size={12} /></span>
                       <span className="text-[9px] font-semibold text-[#8794a8]">Verified Hub</span>
                     </div>
 
                     {/* Connecting Line 2: MRKT -> Buyer */}
-                    <div className="flex-1 min-w-[20px] relative flex flex-col items-center">
+                    <div className="flex-1 min-w-[44px] mt-[21px] relative flex flex-col items-center">
                       <div className={`w-full h-[2.5px] rounded-full transition-all duration-500 ${buyerPaid ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]' : 'bg-[#2a3444]'}`}></div>
                       <span className={`text-[8px] font-bold mt-1 tracking-tight text-center ${buyerPaid ? 'text-emerald-400' : 'text-[#6b778c]'}`}>
                         {buyerPaid ? 'Paid ✓' : `2. Pay ${d.priceTon}T`}
@@ -2299,10 +2308,10 @@ function MarketplaceContent() {
                     </div>
 
                     {/* Circle 3: Buyer */}
-                    <div className="flex flex-col items-center gap-1 z-10 w-[84px] shrink-0 text-center">
+                    <div className="flex flex-col items-center gap-1 z-10 mt-[4px] w-[70px] shrink-0 text-center">
                       <div className="relative">
-                        <div className={`w-[44px] h-[44px] rounded-full p-[2px] transition-all duration-300 ${buyerPaid ? 'ring-2 ring-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.35)]' : 'ring-1 ring-white/20'}`}>
-                          <SafePic src={buyerPhoto} className="w-full h-full rounded-full object-cover bg-[#1e293b]" fallback={<div className="w-full h-full rounded-full bg-[#1e293b] flex items-center justify-center text-white text-[13px] font-extrabold uppercase">
+                        <div className={`w-[36px] h-[36px] rounded-full p-[2px] transition-all duration-300 ${buyerPaid ? 'ring-2 ring-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.35)]' : 'ring-1 ring-white/20'}`}>
+                          <SafePic src={buyerPhoto} className="w-full h-full rounded-full object-cover bg-[#1e293b]" fallback={<div className="w-full h-full rounded-full bg-[#1e293b] flex items-center justify-center text-white text-[11px] font-extrabold uppercase">
                               {buyerName.replace('@', '').slice(0, 2) || 'BU'}
                             </div>} />
                         </div>
@@ -2312,8 +2321,8 @@ function MarketplaceContent() {
                           </span>
                         )}
                       </div>
-                      <span className="text-[10.5px] font-bold text-white truncate max-w-[82px] px-0.5" title={buyerName}>{buyerName}</span>
-                      <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-[4px] truncate max-w-[80px] ${buyerPaid ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/5 text-[#8794a8]'}`}>
+                      <span className="text-[10.5px] font-bold text-white truncate max-w-[70px] px-0.5" title={buyerName}>{buyerName}</span>
+                      <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-[4px] truncate max-w-[68px] ${buyerPaid ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/5 text-[#8794a8]'}`}>
                         {buyerPaid ? 'Paid TON ✓' : 'Buyer'}
                       </span>
                     </div>
