@@ -1,4 +1,4 @@
-// MRKT NFT v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { 
@@ -777,12 +777,13 @@ function TonFrac({ v }: { v: number }) {
   if (i < 0) return <span dir="ltr" className="whitespace-nowrap tabular-nums">{t}</span>;
   return <span dir="ltr" className="whitespace-nowrap tabular-nums">{t.slice(0, i)}<span style={{ fontSize: '0.86em' }}>{t.slice(i)}</span></span>;
 }
-// Telegram-style blue verified badge
-function VerifiedTick({ size = 13 }: { size?: number }) {
+// Telegram-style blue verified badge (same look as @BotFather)
+function VerifiedTick({ size = 14 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" className="shrink-0" aria-label="Verified">
-      <path fill="#3e9df5" d="M12 1.5l2.6 1.9 3.2-.1 1 3.1 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3.1-3.2-.1L12 22.5l-2.6-1.9-3.2.1-1-3.1-2.6-1.9 1-3.1-1-3.1 2.6-1.9 1-3.1 3.2.1z"/>
-      <path fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M7.8 12.2l2.8 2.8 5.6-5.8"/>
+    <svg width={size} height={size} viewBox="0 0 24 24" className="shrink-0" aria-label="Verified" style={{ filter: 'drop-shadow(0 0.5px 1px rgba(0,0,0,0.25))' }}>
+      <defs><linearGradient id="mrktVg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3fb0ff" /><stop offset="1" stopColor="#1a8ae6" /></linearGradient></defs>
+      <path fill="url(#mrktVg)" d="M12.00 0.50L12.56 0.57L13.10 0.79L13.61 1.11L14.09 1.51L14.53 1.92L14.94 2.30L15.36 2.62L15.79 2.85L16.26 3.00L16.78 3.06L17.34 3.08L17.94 3.10L18.56 3.16L19.15 3.29L19.68 3.52L20.13 3.87L20.48 4.32L20.71 4.85L20.84 5.44L20.90 6.06L20.92 6.66L20.94 7.22L21.00 7.74L21.15 8.21L21.38 8.64L21.70 9.06L22.08 9.47L22.49 9.91L22.89 10.39L23.21 10.90L23.43 11.44L23.50 12.00L23.43 12.56L23.21 13.10L22.89 13.61L22.49 14.09L22.08 14.53L21.70 14.94L21.38 15.36L21.15 15.79L21.00 16.26L20.94 16.78L20.92 17.34L20.90 17.94L20.84 18.56L20.71 19.15L20.48 19.68L20.13 20.13L19.68 20.48L19.15 20.71L18.56 20.84L17.94 20.90L17.34 20.92L16.78 20.94L16.26 21.00L15.79 21.15L15.36 21.38L14.94 21.70L14.53 22.08L14.09 22.49L13.61 22.89L13.10 23.21L12.56 23.43L12.00 23.50L11.44 23.43L10.90 23.21L10.39 22.89L9.91 22.49L9.47 22.08L9.06 21.70L8.64 21.38L8.21 21.15L7.74 21.00L7.22 20.94L6.66 20.92L6.06 20.90L5.44 20.84L4.85 20.71L4.32 20.48L3.87 20.13L3.52 19.68L3.29 19.15L3.16 18.56L3.10 17.94L3.08 17.34L3.06 16.78L3.00 16.26L2.85 15.79L2.62 15.36L2.30 14.94L1.92 14.53L1.51 14.09L1.11 13.61L0.79 13.10L0.57 12.56L0.50 12.00L0.57 11.44L0.79 10.90L1.11 10.39L1.51 9.91L1.92 9.47L2.30 9.06L2.62 8.64L2.85 8.21L3.00 7.74L3.06 7.22L3.08 6.66L3.10 6.06L3.16 5.44L3.29 4.85L3.52 4.32L3.87 3.87L4.32 3.52L4.85 3.29L5.44 3.16L6.06 3.10L6.66 3.08L7.22 3.06L7.74 3.00L8.21 2.85L8.64 2.62L9.06 2.30L9.47 1.92L9.91 1.51L10.39 1.11L10.90 0.79L11.44 0.57Z" />
+      <path fill="none" stroke="#fff" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" d="M7.6 12.3l3 3 5.9-6.1" />
     </svg>
   );
 }
@@ -2269,7 +2270,7 @@ function MarketplaceContent() {
                     </div>
 
                     {/* Connecting Line 1: Seller -> MRKT */}
-                    <div className="flex-1 min-w-[44px] mt-[21px] relative flex flex-col items-center">
+                    <div className="flex-1 min-w-[32px] mt-[21px] relative flex flex-col items-center">
                       <div className={`w-full h-[2.5px] rounded-full transition-all duration-500 ${itemArrived ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]' : d.status === 'item_sent' ? 'bg-[#2481cc]' : 'bg-[#2a3444]'}`}></div>
                       <span className={`text-[8px] font-bold mt-1 tracking-tight text-center ${itemArrived ? 'text-emerald-400' : 'text-[#6b778c]'}`}>
                         {itemArrived ? 'Arrived ✓' : d.type === 'nft' ? '1. Send NFT' : '1. Send Gift'}
@@ -2277,7 +2278,7 @@ function MarketplaceContent() {
                     </div>
 
                     {/* Circle 2: MRKT Escrow (Center, Middleman) */}
-                    <div className="flex flex-col items-center gap-1 z-10 w-[70px] shrink-0 text-center">
+                    <div className="flex flex-col items-center gap-1 z-10 w-[104px] shrink-0 text-center">
                       <div className="relative">
                         <div className={`w-[44px] h-[44px] rounded-full p-[2px] transition-all duration-300 ${isCompleted ? 'ring-2 ring-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.4)]' : buyerPaid ? 'ring-2 ring-emerald-400' : itemArrived ? 'ring-2 ring-[#2481cc] shadow-[0_0_12px_rgba(36,129,204,0.35)]' : 'ring-1 ring-white/20'}`}>
                           <div className="w-full h-full rounded-full bg-gradient-to-tr from-[#0f2744] via-[#1a4a75] to-[#2481cc] flex flex-col items-center justify-center text-white shadow-inner">
@@ -2295,12 +2296,12 @@ function MarketplaceContent() {
                           </span>
                         ) : null}
                       </div>
-                      <span className="text-[11px] font-black text-white flex items-center gap-0.5">Escrow<VerifiedTick size={12} /></span>
+                      <span className="text-[11px] font-black text-white flex items-center gap-[3px] whitespace-nowrap">Portales MRKT<VerifiedTick size={14} /></span>
                       <span className="text-[9px] font-semibold text-[#8794a8]">Verified Hub</span>
                     </div>
 
                     {/* Connecting Line 2: MRKT -> Buyer */}
-                    <div className="flex-1 min-w-[44px] mt-[21px] relative flex flex-col items-center">
+                    <div className="flex-1 min-w-[32px] mt-[21px] relative flex flex-col items-center">
                       <div className={`w-full h-[2.5px] rounded-full transition-all duration-500 ${buyerPaid ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]' : 'bg-[#2a3444]'}`}></div>
                       <span className={`text-[8px] font-bold mt-1 tracking-tight text-center ${buyerPaid ? 'text-emerald-400' : 'text-[#6b778c]'}`}>
                         {buyerPaid ? 'Paid ✓' : `2. Pay ${d.priceTon}T`}
