@@ -1,5 +1,5 @@
 // MRKT NFT — Escrow deals API (Vercel serverless function)
-// Env vars in Vercel: BOT_TOKEN, OWNER_CHAT_ID, BOT_USERNAME (without @), ADMIN_USERNAME (your Telegram username, without @)
+// Env vars in Vercel: BOT_TOKEN, OWNER_CHAT_ID, BOT_USERNAME (without @), ADMIN_USERNAME (the Telegram username that receives gifts, without @)
 // Database: Upstash Redis from the Vercel Marketplace (adds KV_REST_API_URL + KV_REST_API_TOKEN by itself)
 // Optional: APP_SHORT_NAME (Mini App short name from BotFather /newapp), TONCENTER_API_KEY
 import crypto from 'node:crypto';
@@ -149,6 +149,58 @@ async function nftOwnedByEscrow(ref) {
   return !!owner && toRaw(owner) === toRaw(ESCROW_WALLET);
 }
 
+
+const adminUser = () => (process.env.ADMIN_USERNAME || '').trim().replace(/^@/, '');
+const norm = (x) => String(x || '').trim().replace(/^@/, '').toLowerCase();
+
+// Telegram gift link -> slug, e.g. "t.me/nft/TimelessBook-56858" -> "TimelessBook-56858"
+function giftSlugFrom(ref) {
+  const s = String(ref || '').trim();
+  const m = s.match(/nft\/([A-Za-z0-9_]+-\d+)/) || s.match(/^([A-Za-z0-9_]+-\d+)$/);
+  return m ? m[1] : '';
+}
+// Reads the public gift page on t.me and returns its current owner { name, username }, or null if hidden/unknown
+async function giftOwner(slug) {
+  if (!slug) return null;
+  try {
+    const r = await fetch('https://t.me/nft/' + encodeURIComponent(slug), { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    if (!r.ok) return null;
+    const html = await r.text();
+    const row = html.match(/<th>\s*Owner\s*<\/th>\s*<td>([\s\S]*?)<\/td>/i);
+    if (!row) return null;
+    const uname = (row[1].match(/href="https?:\/\/t\.me\/([A-Za-z0-9_]{4,})"/) || [])[1] || '';
+    const name = row[1].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+    return { name, username: uname };
+  } catch { return null; }
+}
+async function nftOwner(ref) {
+  const a = nftAddressFrom(ref);
+  if (!a) return '';
+  try {
+    const r = await fetch(`https://toncenter.com/api/v3/nft/items?address=${encodeURIComponent(a)}&limit=1`, { headers: tcHeaders() });
+    if (!r.ok) return '';
+    const j = await r.json();
+    return j.nft_items?.[0]?.owner_address || '';
+  } catch { return ''; }
+}
+// Did the item reach MRKT? NFT: owner is the escrow wallet. Gift: owner's username is ADMIN_USERNAME.
+async function itemAtEscrow(d) {
+  if (d.type === 'nft') return nftOwnedByEscrow(d.itemRef).catch(() => false);
+  const adm = norm(adminUser());
+  if (!adm) return false;
+  const o = await giftOwner(giftSlugFrom(d.itemRef));
+  return !!o && norm(o.username) === adm;
+}
+async function markReceived(d) {
+  d.status = 'item_received'; d.itemAutoChecked = true;
+  await saveDeal(d);
+  await tellAdmin(d, d.type === 'nft'
+    ? '📦 <b>Escrow: NFT arrived in your wallet</b> (checked on chain). Payment is now unlocked for the buyer.'
+    : '📦 <b>Escrow: gift arrived in your Telegram</b> (checked automatically). Payment is now unlocked for the buyer.');
+  await tellUser(d.buyer?.id, `📦 The item for deal <b>${d.id}</b> is now held by MRKT. You can pay now in the app.`, d);
+  await tellUser(d.seller?.id, `📦 MRKT received your item for deal <b>${d.id}</b>. The buyer can pay now.`, d);
+}
+
 function newId() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const b = crypto.randomBytes(6);
@@ -170,7 +222,8 @@ function view(d, uid) {
     payTx: d.payTx || '', paidTon: d.paidTon || 0, paidAt: d.paidAt || 0,
     buyerWallet: d.buyerWallet || '',
     creatorRole: d.creatorRole, myRole: r, link: dealLink(d.id),
-    escrowWallet: ESCROW_WALLET, adminUsername: (process.env.ADMIN_USERNAME || process.env.BOT_USERNAME || '').replace(/^@/, '')
+    escrowWallet: ESCROW_WALLET, adminUsername: adminUser(),
+    nftAddress: d.type === 'nft' ? nftAddressFrom(d.itemRef) : '', giftSlug: d.type === 'gift' ? giftSlugFrom(d.itemRef) : ''
   };
   if (r === 'seller') out.sellerWallet = d.sellerWallet;
   return out;
@@ -231,6 +284,7 @@ export default async function handler(req, res) {
 
     if (action === 'get') {
       if (r === 'guest' && d.status !== 'open') return res.status(403).json({ error: 'This deal already has both sides' });
+      if (r !== 'guest' && ['accepted', 'item_sent'].includes(d.status) && (await itemAtEscrow(d))) await markReceived(d);
       return res.status(200).json({ deal: view(d, me.id) });
     }
 
@@ -272,14 +326,28 @@ export default async function handler(req, res) {
       return res.status(200).json({ deal: view(d, me.id) });
     }
 
+    // Seller: is the deal's item really in my wallet / Telegram account?
+    if (action === 'checkItem') {
+      if (r !== 'seller') return res.status(403).json({ error: 'Only the seller can do this' });
+      if (d.type === 'nft') {
+        const owner = await nftOwner(d.itemRef);
+        if (!owner) return res.status(200).json({ owned: 'unknown', deal: view(d, me.id) });
+        if (toRaw(owner) === toRaw(ESCROW_WALLET)) return res.status(200).json({ owned: 'escrow', deal: view(d, me.id) });
+        const w = String(b.wallet || '').trim();
+        return res.status(200).json({ owned: w && toRaw(owner) === toRaw(w) ? 'yes' : 'no', deal: view(d, me.id) });
+      }
+      const o = await giftOwner(giftSlugFrom(d.itemRef));
+      if (!o) return res.status(200).json({ owned: 'unknown', deal: view(d, me.id) });
+      if (adminUser() && norm(o.username) === norm(adminUser())) return res.status(200).json({ owned: 'escrow', deal: view(d, me.id) });
+      const mine = (o.username && norm(o.username) === norm(me.username)) || (o.name && norm(o.name) === norm(me.name));
+      return res.status(200).json({ owned: mine ? 'yes' : 'no', ownerName: o.name, deal: view(d, me.id) });
+    }
+
     if (action === 'itemSent') {
       if (r !== 'seller') return res.status(403).json({ error: 'Only the seller can do this' });
       if (!['accepted', 'item_sent'].includes(d.status)) return res.status(409).json({ error: d.status === 'open' ? 'Wait for the other side to accept the deal first' : 'This step is already done' });
-      if (d.type === 'nft' && (await nftOwnedByEscrow(d.itemRef).catch(() => false))) {
-        d.status = 'item_received';
-        await saveDeal(d);
-        await tellAdmin(d, '📦 <b>Escrow: NFT arrived in your wallet</b> (checked on chain). Payment is now unlocked for the buyer.');
-        await tellUser(d.buyer?.id, `📦 The seller's NFT for deal <b>${id}</b> is now held by MRKT. You can pay now in the app.`, d);
+      if (await itemAtEscrow(d)) {
+        await markReceived(d);
         return res.status(200).json({ deal: view(d, me.id) });
       }
       if (d.status !== 'item_sent') {

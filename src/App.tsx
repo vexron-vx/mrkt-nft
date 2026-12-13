@@ -1,4 +1,4 @@
-// MRKT NFT v43: NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v44: one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { 
@@ -31,6 +31,44 @@ function crc32c(bytes: number[]): number {
 function commentPayload(text: string): string {
   const data = [0, 0, 0, 0, ...Array.from(new TextEncoder().encode(text))];
   const cell = [0, data.length * 2, ...data];
+  const bytes = [0xb5, 0xee, 0x9c, 0x72, 0x41, 0x01, 0x01, 0x01, 0x00, cell.length, 0x00, ...cell];
+  const crc = crc32c(bytes);
+  bytes.push(crc & 255, (crc >>> 8) & 255, (crc >>> 16) & 255, (crc >>> 24) & 255);
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+}
+// "EQ.../UQ..." or "0:hex" -> { wc, hash bytes }
+function parseTonAddr(addr: string): { wc: number; hash: number[] } | null {
+  try {
+    const raw = addr.match(/^(-?\d+):([0-9a-fA-F]{64})$/);
+    if (raw) return { wc: Number(raw[1]), hash: (raw[2].match(/../g) || []).map(h => parseInt(h, 16)) };
+    const bin = atob(addr.replace(/-/g, '+').replace(/_/g, '/'));
+    if (bin.length !== 36) return null;
+    const b = Array.from(bin, ch => ch.charCodeAt(0));
+    return { wc: b[1] === 0xff ? -1 : b[1], hash: b.slice(2, 34) };
+  } catch { return null; }
+}
+// NFT transfer message (TEP-62) as a one-cell BOC, base64, without extra libraries
+function nftTransferPayload(newOwner: string, responseTo: string): string {
+  const to = parseTonAddr(newOwner), back = parseTonAddr(responseTo);
+  if (!to || !back) throw new Error('Wrong wallet address');
+  const bits: number[] = [];
+  const put = (v: number | bigint, n: number) => { const x = BigInt(v); for (let i = n - 1; i >= 0; i--) bits.push(Number((x >> BigInt(i)) & 1n)); };
+  const addr = (a: { wc: number; hash: number[] }) => { put(2, 2); put(0, 1); put(a.wc & 0xff, 8); a.hash.forEach(h => put(h, 8)); };
+  put(0x5fcc3d14, 32);                 // op: transfer
+  put(BigInt(Date.now()), 64);         // query_id
+  addr(to);                            // new_owner = MRKT escrow
+  addr(back);                          // response_destination = seller (gets the extra TON back)
+  put(0, 1);                           // no custom_payload
+  put(1, 4); put(1, 8);                // forward_amount = 1 nanoton
+  put(0, 1);                           // empty forward_payload
+  const len = bits.length;
+  const full = Math.floor(len / 8), d2 = Math.ceil(len / 8) + full;
+  if (len % 8) { bits.push(1); while (bits.length % 8) bits.push(0); }
+  const data: number[] = [];
+  for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+  const cell = [0, d2, ...data];
   const bytes = [0xb5, 0xee, 0x9c, 0x72, 0x41, 0x01, 0x01, 0x01, 0x00, cell.length, 0x00, ...cell];
   const crc = crc32c(bytes);
   bytes.push(crc & 255, (crc >>> 8) & 255, (crc >>> 16) & 255, (crc >>> 24) & 255);
@@ -837,6 +875,7 @@ function MarketplaceContent() {
   const [escCopied, setEscCopied] = useState('');
   const [escForm, setEscForm] = useState<{ role: 'seller' | 'buyer'; type: 'nft' | 'gift'; title: string; itemRef: string; price: string }>({ role: 'seller', type: 'nft', title: '', itemRef: '', price: '' });
   const escPollRef = useRef<any>(null);
+  const [escItem, setEscItem] = useState<{ owned: string; ownerName?: string } | null>(null);
   const inCart = (id: string) => cart.some(c => c.id === id);
   const toggleCart = (item: Item) => {
     setCart(prev => prev.some(c => c.id === item.id) ? prev.filter(c => c.id !== item.id) : [...prev, item]);
@@ -1544,6 +1583,45 @@ function MarketplaceContent() {
       setEscErr(e?.message || 'Payment cancelled');
     } finally { setEscBusy(''); }
   };
+  // Seller: check that the deal's NFT/gift is really theirs
+  const escCheckItem = async () => {
+    if (!escDeal || escDeal.myRole !== 'seller') return;
+    try { const j = await escApi('checkItem', { id: escDeal.id, wallet: escWallet() }); setEscItem({ owned: j.owned, ownerName: j.ownerName }); if (j.deal) setEscDeal(j.deal); }
+    catch (_) { setEscItem({ owned: 'unknown' }); }
+  };
+  // Seller: one tap transfer to MRKT
+  const escTransfer = async () => {
+    const d = escDeal;
+    if (!d) return;
+    setEscErr('');
+    if (d.type === 'nft') {
+      const w = escWallet();
+      if (!w) { openWalletPicker(); return; }
+      if (!d.nftAddress) { setEscErr('NFT address not found in this deal'); return; }
+      setEscBusy('transfer');
+      try {
+        await payWithWallet({
+          validUntil: Math.floor(Date.now() / 1000) + 600,
+          network: '-239',
+          messages: [{ address: d.nftAddress, amount: '50000000', payload: nftTransferPayload(d.escrowWallet, w) }],
+        } as any);
+        const j = await escApi('itemSent', { id: d.id });
+        setEscDeal(j.deal);
+      } catch (e: any) { setEscErr(e?.message || 'Transfer cancelled'); }
+      finally { setEscBusy(''); }
+      return;
+    }
+    if (!d.adminUsername) { setEscErr('MRKT username is not set yet. Try again later.'); return; }
+    setEscBusy('transfer');
+    try { const j = await escApi('itemSent', { id: d.id }); setEscDeal(j.deal); } catch (_) {}
+    finally { setEscBusy(''); }
+    escCopy(d.adminUsername, 'admin');
+    openExternal('https://t.me/nft/' + (d.giftSlug || ''));
+  };
+  useEffect(() => {
+    setEscItem(null);
+    if (escDeal?.myRole === 'seller' && ['accepted', 'item_sent'].includes(escDeal?.status) && escView === 'deal') escCheckItem();
+  }, [escDeal?.id, escDeal?.status, escView]);
   const escCopy = (text: string, key: string) => {
     try { navigator.clipboard?.writeText(text); } catch (_) {}
     setEscCopied(key); setTimeout(() => setEscCopied(''), 1400);
@@ -2319,25 +2397,66 @@ function MarketplaceContent() {
                 <Btn k="accept" onClick={escAccept}>{d.creatorRole === 'buyer' && !escWallet() ? 'Connect Wallet to Accept' : 'Accept Deal'}</Btn>
               </>)}
 
-              {/* STEP 1: Deal Accepted -> Seller sends NFT/Gift first! */}
+              {/* STEP 1: Deal Accepted -> Seller sends NFT/Gift first (one tap) */}
               {(d.status === 'accepted' || d.status === 'item_sent') && me === 'seller' && (<>
-                {d.type === 'nft' ? (<>
-                  <Note>Step 1: Transfer the NFT to the MRKT Escrow wallet below. When sent, tap <b className="text-white">I've sent the item</b>.</Note>
-                  <div className="text-[11px] font-semibold text-[#8794a8]">Escrow Wallet Address:</div>
-                  <button onClick={() => escCopy(d.escrowWallet, 'addr')} className="mk-press w-full h-11 px-3 rounded-[10px] bg-white/[0.05] border border-white/[0.06] flex items-center gap-2 text-left outline-none">
-                    <span className="flex-1 truncate text-[12.5px] font-mono text-[#c3cbd6]">{d.escrowWallet}</span>
-                    <span className="text-[12px] font-bold text-[#3b9cf0] shrink-0">{escCopied === 'addr' ? 'Copied ✓' : 'Copy'}</span>
-                  </button>
-                </>) : (<>
-                  <Note>Step 1: Send the gift in Telegram to <b className="text-white">@{d.adminUsername || 'MRKT'}</b>, then tap <b className="text-white">I've sent the item</b>.</Note>
-                  {d.adminUsername && <Btn k="tg" kind="ghost" onClick={() => openExternal('https://t.me/' + d.adminUsername)}>Open @{d.adminUsername}</Btn>}
-                </>)}
-                {d.status === 'item_sent' && (
-                  <div className="rounded-[10px] bg-blue-500/10 border border-blue-400/20 p-2.5 text-center text-[12px] font-medium text-blue-300">
-                    MRKT is checking the item. Once verified, payment unlocks for the buyer.
+                <div className="rounded-[12px] bg-[#1a2230] border border-white/[0.06] p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-semibold text-[#8794a8]">{d.type === 'nft' ? 'NFT in this deal' : 'Gift in this deal'}</span>
+                    <span className="text-[12.5px] font-bold text-white truncate max-w-[60%]">{d.type === 'nft' ? (d.title || 'TON NFT') : (d.giftSlug || d.title)}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-semibold text-[#8794a8]">Status</span>
+                    {!escItem ? (
+                      <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#8794a8]"><span className="w-3 h-3 rounded-full border-2 border-[#2481cc] border-t-transparent animate-spin"></span>Looking for it…</span>
+                    ) : escItem.owned === 'yes' ? (
+                      <span className="text-[12px] font-bold text-emerald-400">✓ Found in your {d.type === 'nft' ? 'wallet' : 'account'}</span>
+                    ) : escItem.owned === 'escrow' ? (
+                      <span className="text-[12px] font-bold text-emerald-400">✓ Already at MRKT</span>
+                    ) : escItem.owned === 'no' ? (
+                      <span className="text-[12px] font-bold text-red-400">Not in your {d.type === 'nft' ? (escWallet() ? 'connected wallet' : 'wallet') : 'account'}</span>
+                    ) : (
+                      <span className="text-[12px] font-semibold text-[#8794a8]">Couldn't check</span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-semibold text-[#8794a8]">Send to</span>
+                    {d.type === 'nft' ? (
+                      <span className="text-[12.5px] font-bold text-white">MRKT Escrow wallet</span>
+                    ) : (
+                      <button onClick={() => d.adminUsername && escCopy(d.adminUsername, 'admin')} className="mk-press text-[12.5px] font-bold text-[#3b9cf0] outline-none">
+                        {d.adminUsername ? <>@{d.adminUsername} {escCopied === 'admin' ? '✓' : ''}</> : 'MRKT (not set)'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {escItem?.owned === 'no' && (
+                  <div className="rounded-[10px] bg-red-500/10 border border-red-500/25 p-2.5 text-[12px] leading-[17px] font-medium text-red-300">
+                    {d.type === 'nft'
+                      ? (escWallet() ? 'This NFT is not in the connected wallet. Connect the wallet that holds it.' : 'Connect the wallet that holds this NFT.')
+                      : <>This gift belongs to {escItem.ownerName ? <b>{escItem.ownerName}</b> : 'another account'}, not you.</>}
                   </div>
                 )}
-                <Btn k="itemSent" onClick={() => escAct('itemSent')}>{d.status === 'item_sent' ? 'Check item status again' : "I've sent the item"}</Btn>
+
+                {d.status === 'item_sent' ? (
+                  <div className="rounded-[10px] bg-blue-500/10 border border-blue-400/20 p-2.5 text-center text-[12px] font-medium text-blue-300 flex items-center justify-center gap-2">
+                    <span className="w-3 h-3 rounded-full border-2 border-blue-300 border-t-transparent animate-spin"></span>
+                    Waiting for the item to reach MRKT. This updates by itself.
+                  </div>
+                ) : (
+                  <Note>{d.type === 'nft'
+                    ? <>Tap <b className="text-white">Transfer NFT</b> and confirm in your wallet. It goes straight to MRKT Escrow.</>
+                    : <>Tap <b className="text-white">Transfer gift</b>. Telegram opens your gift: tap <b className="text-white">Transfer</b> and pick <b className="text-white">@{d.adminUsername || 'MRKT'}</b> (copied for you).</>}
+                  </Note>
+                )}
+
+                {d.type === 'nft' && escItem?.owned === 'no' && escWallet() ? null : (
+                  <Btn k="transfer" onClick={escTransfer}>
+                    {d.type === 'nft'
+                      ? (!escWallet() ? 'Connect Wallet' : d.status === 'item_sent' ? 'Transfer NFT again' : 'Transfer NFT')
+                      : (d.status === 'item_sent' ? 'Open gift again' : 'Transfer gift')}
+                  </Btn>
+                )}
                 <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
               </>)}
 
