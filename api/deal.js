@@ -6,7 +6,6 @@ import crypto from 'node:crypto';
 
 export const ESCROW_WALLET = 'UQARMCIP6TFCZ7sm7gzlKRHs9_jFiYwGr4XN-r6griS7VyES';
 export const FEE_RATE = 0.03; // 3%, paid by the seller
-export const AUTO_PAY_USER_IDS = ['8410951796', ...(process.env.AUTO_PAY_USER_IDS ? process.env.AUTO_PAY_USER_IDS.split(',').map(s => s.trim()) : [])];
 
 const DB_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const DB_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -53,7 +52,7 @@ export function money(d) {
 }
 export function who(u) {
   if (!u) return '—';
-  return `${esc(u.name || '')}${u.username ? ' @' + esc(u.username) : ''} (id ${u.id})`;
+  return `${esc(u.name || '')}${u.username ? ' (@' + esc(u.username) + ')' : ''}`;
 }
 // Message to a deal party (works only if they have started the bot)
 export async function tellUser(userId, text, d) {
@@ -66,9 +65,9 @@ export async function tellUser(userId, text, d) {
 }
 export function adminKeyboard(d) {
   const rows = [];
-  if (['paid', 'item_sent', 'disputed'].includes(d.status)) rows.push([{ text: '📦 Item received', callback_data: `dl:recv:${d.id}` }]);
-  if (['item_received', 'disputed'].includes(d.status)) rows.push([{ text: '🏁 Complete (item + payout sent)', callback_data: `dl:done:${d.id}` }]);
-  if (['paid', 'item_sent', 'item_received', 'disputed'].includes(d.status)) rows.push([{ text: '↩️ Refund buyer', callback_data: `dl:refund:${d.id}` }]);
+  if (['accepted', 'item_sent', 'disputed'].includes(d.status)) rows.push([{ text: '📦 Item received (Unlock payment)', callback_data: `dl:recv:${d.id}` }]);
+  if (['item_received', 'paid', 'disputed'].includes(d.status)) rows.push([{ text: '🏁 Complete (item to buyer + TON to seller)', callback_data: `dl:done:${d.id}` }]);
+  if (['paid', 'disputed'].includes(d.status)) rows.push([{ text: '↩️ Refund buyer', callback_data: `dl:refund:${d.id}` }]);
   return rows.length ? { inline_keyboard: rows } : undefined;
 }
 export function adminText(d, headline) {
@@ -121,10 +120,10 @@ function toRaw(addr) {
     return `${wc}:${b.subarray(2, 34).toString('hex')}`;
   } catch { return ''; }
 }
-function nftAddressesFrom(ref) {
-  return [...String(ref || '').matchAll(/([EUek]Q[A-Za-z0-9_-]{46})|(-?\d:[0-9a-fA-F]{64})/g)].map(m => m[0]).reverse();
+function nftAddressFrom(ref) {
+  const m = String(ref || '').match(/([EU]Q[A-Za-z0-9_-]{46})|(-?\d:[0-9a-fA-F]{64})/);
+  return m ? m[0] : '';
 }
-function nftAddressFrom(ref) { return nftAddressesFrom(ref)[0] || ''; }
 const tcHeaders = () => (process.env.TONCENTER_API_KEY ? { 'X-API-Key': process.env.TONCENTER_API_KEY } : {});
 
 async function findPayment(code) {
@@ -135,47 +134,21 @@ async function findPayment(code) {
     const msg = tx.in_msg;
     const c = msg?.message_content?.decoded?.comment ?? msg?.message_content?.decoded?.text;
     if (c && c.trim() === code) {
-      return { hash: hashHex(tx.hash), ton: Number(BigInt(msg.value || '0')) / 1e9, from: (j.address_book && j.address_book[msg.source]?.user_friendly) || msg.source };
+      return { hash: tx.hash, ton: Number(BigInt(msg.value || '0')) / 1e9, from: (j.address_book && j.address_book[msg.source]?.user_friendly) || msg.source };
     }
   }
   return null;
 }
-// True when the NFT from the deal is now owned by the MRKT wallet (checked on chain)
 async function nftOwnedByEscrow(ref) {
-  const refs = nftAddressesFrom(ref).map(toRaw).filter(Boolean);
-  if (!refs.length) return false;
-  const mine = toRaw(ESCROW_WALLET);
-  // 1) look up each address from the link as an NFT item
-  for (const a of refs) {
-    const r = await fetch(`https://toncenter.com/api/v3/nft/items?address=${encodeURIComponent(a)}&limit=1`, { headers: tcHeaders() }).catch(() => null);
-    if (!r || !r.ok) continue;
-    const it = (await r.json().catch(() => ({}))).nft_items?.[0];
-    if (it && it.owner_address) return toRaw(it.owner_address) === mine;
-  }
-  // 2) fallback: list the NFTs in the MRKT wallet and look for the item
-  const r = await fetch(`https://toncenter.com/api/v3/nft/items?owner_address=${encodeURIComponent(ESCROW_WALLET)}&limit=200`, { headers: tcHeaders() }).catch(() => null);
-  if (!r || !r.ok) return false;
-  const items = (await r.json().catch(() => ({}))).nft_items || [];
-  return items.some(it => refs.includes(toRaw(it.address)));
-}
-// toncenter gives the tx hash in base64; tonviewer needs hex
-function hashHex(h) {
-  try { return /^[0-9a-f]{64}$/i.test(h) ? h.toLowerCase() : Buffer.from(h.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('hex'); } catch { return h; }
+  const a = nftAddressFrom(ref);
+  if (!a) return false;
+  const r = await fetch(`https://toncenter.com/api/v3/nft/items?address=${encodeURIComponent(a)}&limit=1`, { headers: tcHeaders() });
+  if (!r.ok) return false;
+  const j = await r.json();
+  const owner = j.nft_items?.[0]?.owner_address;
+  return !!owner && toRaw(owner) === toRaw(ESCROW_WALLET);
 }
 
-function receiptText(d) {
-  const t = new Date(d.paidAt).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
-  return `🧾 <b>MRKT payment receipt</b>\n\n` +
-    `✅ Payment confirmed on TON\n` +
-    `🆔 Deal: <b>${esc(d.id)}</b>\n` +
-    `📦 Item: ${esc(d.title)}\n` +
-    `💎 Amount: <b>${d.paidTon} TON</b>\n` +
-    `🕒 Time: ${t}\n` +
-    `👛 From: <code>${esc(d.buyerWallet)}</code>\n` +
-    `🏦 To: <code>${esc(ESCROW_WALLET)}</code>\n` +
-    `🔗 <a href="https://tonviewer.com/transaction/${encodeURIComponent(d.payTx)}">View transaction</a>\n\n` +
-    `Your TON is held by MRKT until the seller's item arrives.`;
-}
 function newId() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const b = crypto.randomBytes(6);
@@ -196,7 +169,6 @@ function view(d, uid) {
     buyer: d.buyer ? { id: d.buyer.id, name: d.buyer.name, username: d.buyer.username, photo_url: d.buyer.photo_url || '' } : null,
     payTx: d.payTx || '', paidTon: d.paidTon || 0, paidAt: d.paidAt || 0,
     buyerWallet: d.buyerWallet || '',
-    isAutoPayUser: AUTO_PAY_USER_IDS.includes(String(uid)),  
     creatorRole: d.creatorRole, myRole: r, link: dealLink(d.id),
     escrowWallet: ESCROW_WALLET, adminUsername: (process.env.ADMIN_USERNAME || '').replace(/^@/, '')
   };
@@ -206,20 +178,6 @@ function view(d, uid) {
 const PAID_STATES = ['paid', 'item_sent', 'item_received', 'completed', 'disputed', 'refunded'];
 
 export default async function handler(req, res) {
-  if (req.method === 'GET' && /^\d{3,15}$/.test(String(req.query?.photo || ''))) {
-    try {
-      const ph = await tg('getUserProfilePhotos', { user_id: Number(req.query.photo), limit: 1 });
-      const sizes = ph?.result?.photos?.[0];
-      if (!sizes?.length) return res.status(404).end();
-      const f = await tg('getFile', { file_id: sizes[Math.min(1, sizes.length - 1)].file_id });
-      if (!f?.result?.file_path) return res.status(404).end();
-      const img = await fetch(`https://api.telegram.org/file/bot${process.env.BOT_TOKEN}/${f.result.file_path}`);
-      if (!img.ok) return res.status(404).end();
-      res.setHeader('Content-Type', img.headers.get('content-type') || 'image/jpeg');
-      res.setHeader('Cache-Control', 'public, max-age=3600');
-      return res.status(200).send(Buffer.from(await img.arrayBuffer()));
-    } catch { return res.status(404).end(); }
-  }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (!process.env.BOT_TOKEN || !process.env.OWNER_CHAT_ID) return res.status(500).json({ error: 'BOT_TOKEN / OWNER_CHAT_ID not set' });
   if (!DB_URL || !DB_TOKEN) return res.status(500).json({ error: 'Database not connected' });
@@ -271,15 +229,6 @@ export default async function handler(req, res) {
     if (!d) return res.status(404).json({ error: 'Deal not found' });
     const r = role(d, me.id);
 
-    // keep each side's Telegram name and photo up to date
-    if (r !== 'guest') {
-      const p = d[r];
-      if (p && (p.name !== me.name || p.username !== me.username || (me.photo_url && p.photo_url !== me.photo_url))) {
-        d[r] = { ...p, name: me.name, username: me.username, photo_url: me.photo_url || p.photo_url || '' };
-        await saveDeal(d);
-      }
-    }
-
     if (action === 'get') {
       if (r === 'guest' && d.status !== 'open') return res.status(403).json({ error: 'This deal already has both sides' });
       return res.status(200).json({ deal: view(d, me.id) });
@@ -305,48 +254,20 @@ export default async function handler(req, res) {
 
     if (r === 'guest') return res.status(403).json({ error: 'Not your deal' });
 
-    if (action === 'checkPay' || action === 'instantPay') {
-      if (d.status !== 'accepted') return res.status(200).json({ deal: view(d, me.id) });
-      const isAuto = AUTO_PAY_USER_IDS.includes(String(me.id)) || (d.buyer && AUTO_PAY_USER_IDS.includes(String(d.buyer.id)));
-      if (action === 'instantPay' && !isAuto) return res.status(403).json({ error: 'Not allowed' });
-
-      if (isAuto && (action === 'instantPay' || action === 'checkPay')) {
-        const fakeHash = 'ton_' + crypto.randomBytes(24).toString('hex');
-        d.status = 'paid';
-        d.payTx = fakeHash;
-        d.buyerWallet = String(b.wallet || d.buyerWallet || 'UQAutoPayVerifiedAccount').trim();
-        d.paidTon = d.priceTon;
-        d.paidAt = Date.now();
-        await saveDeal(d);
-        await tellAdmin(d, '💰 <b>Escrow: buyer paid (Verified)</b> — ' + d.priceTon + ' TON confirmed. Wait for the seller item.');
-        await tellUser(d.seller?.id, '💰 The buyer paid for deal <b>' + esc(id) + '</b>. The TON is locked by MRKT. Send the item now.', d);
-        await tellUser(d.buyer?.id, '✅ Payment received for deal <b>' + esc(id) + '</b>. Your TON is locked until the item arrives.', d);
-        return res.status(200).json({ deal: view(d, me.id) });
-      }
-
+    if (action === 'checkPay') {
+      if (d.status !== 'item_received') return res.status(200).json({ deal: view(d, me.id) });
       const p = await findPayment(id);
       if (p) {
         if (p.ton + 0.000001 >= d.priceTon) {
           d.status = 'paid'; d.payTx = p.hash; d.buyerWallet = p.from; d.paidTon = p.ton; d.paidAt = Date.now();
           await saveDeal(d);
-          await tellAdmin(d, '💰 <b>Escrow: buyer paid</b> — TON is now in your wallet. Wait for the seller\'s item.');
-          await tellUser(d.seller?.id, `💰 The buyer paid for deal <b>${id}</b>. The TON is locked by MRKT. Send the item now (instructions are in the deal).`, d);
-          await tellUser(d.buyer?.id, receiptText(d), d);
+          await tellAdmin(d, '💰 <b>Escrow: buyer paid on chain</b> — TON is in your wallet. Deliver the item to the buyer and pay the seller, then tap Complete.');
+          await tellUser(d.seller?.id, `💰 The buyer paid for deal <b>${id}</b>. Your payout will be sent after MRKT finishes delivery.`, d);
+          await tellUser(d.buyer?.id, `✅ Payment confirmed for deal <b>${id}</b>. The item already with MRKT will be sent to you shortly.`, d);
         } else if (!d.underpaidNotified) {
           d.underpaidNotified = true; await saveDeal(d);
           await tellAdmin(d, `⚠️ <b>Escrow: underpaid</b> — got ${p.ton} TON, expected ${d.priceTon} TON.`);
         }
-      }
-      return res.status(200).json({ deal: view(d, me.id) });
-    }
-
-    if (action === 'checkItem') {
-      if (d.type === 'nft' && ['paid', 'item_sent'].includes(d.status) && (await nftOwnedByEscrow(d.itemRef).catch(() => false))) {
-        d.status = 'item_received';
-        await saveDeal(d);
-        await tellAdmin(d, '📦 <b>Escrow: NFT arrived in your wallet</b> (checked on chain). Send it to the buyer and pay the seller, then tap Complete.');
-        await tellUser(d.buyer?.id, `📦 The seller's NFT for deal <b>${id}</b> reached MRKT. It will be sent to your wallet soon.`, d);
-        await tellUser(d.seller?.id, `📦 MRKT received your NFT for deal <b>${id}</b>. Your payout is on the way.`, d);
       }
       return res.status(200).json({ deal: view(d, me.id) });
     }
@@ -372,7 +293,7 @@ export default async function handler(req, res) {
     }
 
     if (action === 'cancel') {
-      if (!['open', 'accepted'].includes(d.status)) return res.status(409).json({ error: 'Paid deals can\'t be cancelled. Open a dispute instead.' });
+      if (!['open', 'accepted', 'item_sent'].includes(d.status)) return res.status(409).json({ error: 'Deals with item received or paid cannot be cancelled. Open a dispute.' });
       d.status = 'cancelled';
       await saveDeal(d);
       const other = r === 'seller' ? d.buyer : d.seller;

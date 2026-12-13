@@ -1,4 +1,4 @@
-// MRKT NFT v43: v42 + NFT check fixed, slimmer deal circles, names + photos of both sides, real payment receipt
+// MRKT NFT v42: v41 + real Escrow Trade (create deal, share link, buyer pays MRKT, seller sends item, 3% seller fee)
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { 
@@ -56,19 +56,6 @@ function reportOrder(order: { code: string; items: { name: string; priceTon: num
     if (tries < 30) setTimeout(tick, 6000);
   };
   setTimeout(tick, 8000);
-}
-
-function EscAvatar({ user, fallback, size }: { user: any; fallback: string; size: number }) {
-  const sources = [user?.photo_url, user?.id ? `/api/deal?photo=${user.id}` : ''].filter(Boolean) as string[];
-  const [n, setN] = useState(0);
-  useEffect(() => { setN(0); }, [user?.id, user?.photo_url]);
-  const src = sources[n];
-  const initials = (fallback || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2) || '?';
-  return src ? (
-    <img src={src} alt="" onError={() => setN(x => x + 1)} style={{ width: size, height: size }} className="rounded-full object-cover bg-[#1e293b] block" />
-  ) : (
-    <div style={{ width: size, height: size, fontSize: Math.round(size * 0.34) }} className="rounded-full bg-[#1e293b] flex items-center justify-center text-white font-extrabold uppercase">{initials}</div>
-  );
 }
 
 function Check({ on }: { on: boolean }) {
@@ -669,10 +656,10 @@ function useTgLookup(value: string) {
 // ---- Escrow deal statuses ----
 const ESC_STATUS: Record<string, { label: string; cls: string }> = {
   open: { label: 'Waiting', cls: 'bg-white/10 text-[#c3cbd6]' },
-  accepted: { label: 'Awaiting payment', cls: 'bg-amber-400/15 text-amber-300' },
-  paid: { label: 'Funds locked', cls: 'bg-[#2481cc]/20 text-[#5fb1f5]' },
-  item_sent: { label: 'Item sent', cls: 'bg-[#2481cc]/20 text-[#5fb1f5]' },
-  item_received: { label: 'Item at MRKT', cls: 'bg-[#2481cc]/20 text-[#5fb1f5]' },
+  accepted: { label: 'Waiting for Item', cls: 'bg-amber-400/15 text-amber-300' },
+  item_sent: { label: 'Item in Transit', cls: 'bg-[#2481cc]/20 text-[#5fb1f5]' },
+  item_received: { label: 'Item at MRKT', cls: 'bg-emerald-500/15 text-emerald-300' },
+  paid: { label: 'Paid & Processing', cls: 'bg-[#2481cc]/20 text-[#5fb1f5]' },
   completed: { label: 'Completed', cls: 'bg-emerald-500/15 text-emerald-300' },
   disputed: { label: 'Dispute', cls: 'bg-red-500/15 text-red-300' },
   cancelled: { label: 'Cancelled', cls: 'bg-white/[0.06] text-[#8794a8]' },
@@ -1553,8 +1540,9 @@ function MarketplaceContent() {
         messages: [{ address: escDeal.escrowWallet || OWNER_RECIPIENT_WALLET, amount: (BigInt(Math.round(escDeal.priceTon * 1e9))).toString(), payload: commentPayload(escDeal.id) }],
       } as any);
       setEscDeal((d: any) => d ? { ...d, _checking: true } : d);
-    } catch (_) {}
-    finally { setEscBusy(''); }
+    } catch (e: any) {
+      setEscErr(e?.message || 'Payment cancelled');
+    } finally { setEscBusy(''); }
   };
   const escCopy = (text: string, key: string) => {
     try { navigator.clipboard?.writeText(text); } catch (_) {}
@@ -1576,11 +1564,11 @@ function MarketplaceContent() {
     clearInterval(escPollRef.current);
     const d = escDeal;
     if (!d || escView !== 'deal' || activeTab !== 'escrow') return;
-    const waitPay = d.status === 'accepted';
-    const waitOther = ['open', 'paid', 'item_sent', 'item_received', 'disputed'].includes(d.status);
+    const waitPay = d.status === 'item_received';
+    const waitOther = ['open', 'accepted', 'item_sent', 'paid', 'disputed'].includes(d.status);
     if (!waitPay && !waitOther) return;
     escPollRef.current = setInterval(async () => {
-      try { const waitNft = d.type === 'nft' && ['paid', 'item_sent'].includes(d.status); const j = await escApi(waitPay ? 'checkPay' : waitNft ? 'checkItem' : 'get', { id: d.id }); if (j.deal && (j.deal.status !== d.status || j.deal.buyer?.name !== d.buyer?.name || j.deal.seller?.name !== d.seller?.name || j.deal.buyer?.photo_url !== d.buyer?.photo_url || j.deal.seller?.photo_url !== d.seller?.photo_url)) setEscDeal(j.deal); } catch (_) {}
+      try { const j = await escApi(waitPay ? 'checkPay' : 'get', { id: d.id }); if (j.deal && (j.deal.status !== d.status || j.deal.buyer?.name !== d.buyer?.name || j.deal.seller?.name !== d.seller?.name)) setEscDeal(j.deal); } catch (_) {}
     }, 6000);
     return () => clearInterval(escPollRef.current);
   }, [escDeal?.id, escDeal?.status, escView, activeTab]);
@@ -2145,102 +2133,119 @@ function MarketplaceContent() {
             </div>
 
             {!ended && (() => {
-              const buyerPaid = ['paid', 'item_sent', 'item_received', 'completed'].includes(d.status);
-              const itemArrived = ['item_received', 'completed'].includes(d.status);
+              const itemArrived = ['item_received', 'paid', 'completed'].includes(d.status);
+              const buyerPaid = ['paid', 'completed'].includes(d.status);
               const isCompleted = d.status === 'completed';
 
-              const buyerUser = d.buyer ? { ...d.buyer, photo_url: d.buyer.photo_url || (me === 'buyer' ? tgUser?.photo_url : '') } : null;
-              const sellerUser = d.seller ? { ...d.seller, photo_url: d.seller.photo_url || (me === 'seller' ? tgUser?.photo_url : '') } : null;
-              const buyerName = d.buyer ? (d.buyer.name || d.buyer.username || 'Buyer') : 'Waiting…';
-              const sellerName = d.seller ? (d.seller.name || d.seller.username || 'Seller') : 'Waiting…';
+              // Show photos for both sides
+              const buyerPhoto = d.buyer?.photo_url || (me === 'buyer' && tgUser?.photo_url) || '';
+              const sellerPhoto = d.seller?.photo_url || (me === 'seller' && tgUser?.photo_url) || '';
+              const buyerName = d.buyer ? (d.buyer.name || (d.buyer.username ? '@' + d.buyer.username : 'Buyer')) : 'Buyer';
+              const sellerName = d.seller ? (d.seller.name || (d.seller.username ? '@' + d.seller.username : 'Seller')) : 'Seller';
 
               return (
-                <div className="mt-4 p-4 rounded-[16px] bg-gradient-to-b from-[#141b26] to-[#0f141d] border border-white/[0.08] shadow-lg">
+                <div className="mt-4 p-3.5 rounded-[16px] bg-gradient-to-b from-[#141b26] to-[#0f141d] border border-white/[0.08] shadow-lg">
                   {/* Status Headline */}
-                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/[0.06]">
-                    <span className="text-[11.5px] font-semibold text-[#8794a8]">Escrow Protection</span>
+                  <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-white/[0.06]">
+                    <span className="text-[11px] font-semibold text-[#8794a8]">Escrow Protection</span>
                     <span className="text-[11.5px] font-bold flex items-center gap-1.5">
-                      <span className={`w-2 h-2 rounded-full ${isCompleted ? 'bg-emerald-400 animate-pulse' : buyerPaid ? 'bg-emerald-400' : 'bg-[#2481cc]'}`}></span>
-                      <span className={buyerPaid ? 'text-emerald-400' : 'text-[#3eb8f5]'}>
-                        {isCompleted ? 'Deal Complete' : itemArrived ? 'Item at MRKT Escrow' : buyerPaid ? 'Funds Deposited & Locked' : d.status === 'accepted' ? 'Awaiting Payment' : 'Deal Created'}
+                      <span className={`w-2 h-2 rounded-full ${isCompleted ? 'bg-emerald-400 animate-pulse' : buyerPaid ? 'bg-emerald-400' : itemArrived ? 'bg-emerald-400' : 'bg-[#2481cc]'}`}></span>
+                      <span className={isCompleted ? 'text-emerald-400' : buyerPaid ? 'text-emerald-400' : itemArrived ? 'text-emerald-400' : 'text-[#3eb8f5]'}>
+                        {isCompleted ? 'Deal Complete' : buyerPaid ? 'Paid · Delivering' : itemArrived ? 'Item at MRKT Escrow' : d.status === 'item_sent' ? 'Item in Transit' : d.status === 'accepted' ? 'Waiting for Seller Item' : 'Deal Created'}
                       </span>
                     </span>
                   </div>
 
-                  {/* 3 Circles Flow */}
-                  <div className="flex items-center justify-between relative px-1 py-2">
-                    {/* Circle 1: Buyer */}
-                    <div className="flex flex-col items-center gap-1 z-10 w-[86px] shrink-0 text-center">
+                  {/* 3 Capsules Flow (compact circular capsules so text never wraps) */}
+                  <div className="flex items-center justify-between gap-1 py-1 px-0.5">
+                    {/* Circle 1: Seller (First Step: Seller deposits item to MRKT) */}
+                    <div className="flex flex-col items-center gap-1 z-10 w-[84px] shrink-0 text-center">
                       <div className="relative">
-                        <div className={`w-[44px] h-[44px] rounded-full p-[2px] transition-all duration-300 ${buyerPaid ? 'ring-2 ring-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.35)]' : 'ring-1 ring-white/20'}`}>
-                          <EscAvatar user={buyerUser} fallback={buyerName} size={40} />
+                        <div className={`w-[44px] h-[44px] rounded-full p-[2px] transition-all duration-300 ${itemArrived ? 'ring-2 ring-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.35)]' : d.status === 'item_sent' ? 'ring-2 ring-[#2481cc]' : 'ring-1 ring-white/20'}`}>
+                          {sellerPhoto ? (
+                            <img src={sellerPhoto} alt="" className="w-full h-full rounded-full object-cover bg-[#1e293b]" />
+                          ) : (
+                            <div className="w-full h-full rounded-full bg-[#1e293b] flex items-center justify-center text-white text-[13px] font-extrabold uppercase">
+                              {sellerName.replace('@', '').slice(0, 2) || 'SE'}
+                            </div>
+                          )}
                         </div>
-                        {buyerPaid && (
-                          <span className="absolute -bottom-1 -right-1 w-[18px] h-[18px] rounded-full bg-emerald-500 text-white flex items-center justify-center text-[9px] font-black shadow-md border-2 border-[#141b26]">
+                        {itemArrived ? (
+                          <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[9px] font-black shadow-md border-2 border-[#141b26]">
                             ✓
                           </span>
-                        )}
+                        ) : d.status === 'item_sent' ? (
+                          <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#2481cc] text-white flex items-center justify-center text-[8px] font-black shadow-md border-2 border-[#141b26]">
+                            ⏳
+                          </span>
+                        ) : null}
                       </div>
-                      <span className="text-[11px] leading-[14px] font-bold text-white truncate w-full">{buyerName}{me === 'buyer' ? ' (you)' : ''}</span>
-                      <span className={`text-[9.5px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap ${buyerPaid ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/5 text-[#8794a8]'}`}>
-                        {buyerPaid ? 'Paid TON' : 'Buyer'}
+                      <span className="text-[10.5px] font-bold text-white truncate max-w-[82px] px-0.5" title={sellerName}>{sellerName}</span>
+                      <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-[4px] truncate max-w-[80px] ${itemArrived ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/5 text-[#8794a8]'}`}>
+                        {itemArrived ? 'Item Sent ✓' : 'Seller'}
                       </span>
                     </div>
 
-                    {/* Connecting Line 1: Buyer -> MRKT */}
-                    <div className="flex-1 mx-1 min-w-0 relative flex flex-col items-center -mt-6">
-                      <div className={`w-full h-[3px] rounded-full transition-all duration-500 ${buyerPaid ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]' : 'bg-[#2a3444]'}`}></div>
-                      <span className={`text-[8.5px] font-bold mt-1 tracking-tight whitespace-nowrap ${buyerPaid ? 'text-emerald-400' : 'text-[#5b6678]'}`}>
-                        {buyerPaid ? 'TON Locked ✓' : `${d.priceTon} TON`}
+                    {/* Connecting Line 1: Seller -> MRKT */}
+                    <div className="flex-1 min-w-[20px] relative flex flex-col items-center">
+                      <div className={`w-full h-[2.5px] rounded-full transition-all duration-500 ${itemArrived ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]' : d.status === 'item_sent' ? 'bg-[#2481cc]' : 'bg-[#2a3444]'}`}></div>
+                      <span className={`text-[8px] font-bold mt-1 tracking-tight text-center ${itemArrived ? 'text-emerald-400' : 'text-[#6b778c]'}`}>
+                        {itemArrived ? 'Arrived ✓' : d.type === 'nft' ? '1. Send NFT' : '1. Send Gift'}
                       </span>
                     </div>
 
-                    {/* Circle 2: MRKT Escrow (Center, Bigger) */}
-                    <div className="flex flex-col items-center gap-1 z-10 w-[76px] shrink-0 text-center">
+                    {/* Circle 2: MRKT Escrow (Center, Middleman) */}
+                    <div className="flex flex-col items-center gap-1 z-10 w-[88px] shrink-0 text-center">
                       <div className="relative">
-                        <div className={`w-[54px] h-[54px] rounded-full p-[3px] transition-all duration-300 ${isCompleted ? 'ring-2 ring-emerald-400 shadow-[0_0_18px_rgba(52,211,153,0.5)]' : buyerPaid ? 'ring-2 ring-[#2481cc] shadow-[0_0_16px_rgba(36,129,204,0.4)]' : 'ring-1 ring-white/20'}`}>
+                        <div className={`w-[54px] h-[54px] rounded-full p-[2.5px] transition-all duration-300 ${isCompleted ? 'ring-2 ring-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.4)]' : buyerPaid ? 'ring-2 ring-emerald-400' : itemArrived ? 'ring-2 ring-[#2481cc] shadow-[0_0_12px_rgba(36,129,204,0.35)]' : 'ring-1 ring-white/20'}`}>
                           <div className="w-full h-full rounded-full bg-gradient-to-tr from-[#0f2744] via-[#1a4a75] to-[#2481cc] flex flex-col items-center justify-center text-white shadow-inner">
-                            <span className="text-[15px] leading-none select-none">🛡️</span>
+                            <span className="text-[16px] leading-none select-none">🛡️</span>
                             <span className="text-[7.5px] font-black tracking-wider uppercase text-white/90 mt-0.5">MRKT</span>
                           </div>
                         </div>
                         {isCompleted ? (
-                          <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[11px] font-black shadow-md border-2 border-[#141b26]">
+                          <span className="absolute -bottom-1 -right-1 w-4.5 h-4.5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[10px] font-black shadow-md border-2 border-[#141b26]">
                             ✓
                           </span>
-                        ) : buyerPaid ? (
-                          <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#2481cc] text-white flex items-center justify-center text-[10px] font-black shadow-md border-2 border-[#141b26]">
+                        ) : itemArrived ? (
+                          <span className="absolute -bottom-1 -right-1 w-4.5 h-4.5 rounded-full bg-[#2481cc] text-white flex items-center justify-center text-[9px] font-black shadow-md border-2 border-[#141b26]">
                             🔒
                           </span>
                         ) : null}
                       </div>
-                      <span className="text-[12px] font-black text-white">Escrow</span>
-                      <span className="text-[9.5px] font-semibold text-[#8794a8]">Middleman</span>
+                      <span className="text-[11px] font-black text-white">Escrow</span>
+                      <span className="text-[9px] font-semibold text-[#8794a8]">Verified Hub</span>
                     </div>
 
-                    {/* Connecting Line 2: MRKT -> Seller */}
-                    <div className="flex-1 mx-1 min-w-0 relative flex flex-col items-center -mt-6">
-                      <div className={`w-full h-[3px] rounded-full transition-all duration-500 ${itemArrived ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]' : 'bg-[#2a3444]'}`}></div>
-                      <span className={`text-[8.5px] font-bold mt-1 tracking-tight whitespace-nowrap ${itemArrived ? 'text-emerald-400' : 'text-[#5b6678]'}`}>
-                        {itemArrived ? 'Received ✓' : d.type === 'nft' ? 'NFT' : 'Gift'}
+                    {/* Connecting Line 2: MRKT -> Buyer */}
+                    <div className="flex-1 min-w-[20px] relative flex flex-col items-center">
+                      <div className={`w-full h-[2.5px] rounded-full transition-all duration-500 ${buyerPaid ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]' : 'bg-[#2a3444]'}`}></div>
+                      <span className={`text-[8px] font-bold mt-1 tracking-tight text-center ${buyerPaid ? 'text-emerald-400' : 'text-[#6b778c]'}`}>
+                        {buyerPaid ? 'Paid ✓' : `2. Pay ${d.priceTon}T`}
                       </span>
                     </div>
 
-                    {/* Circle 3: Seller */}
-                    <div className="flex flex-col items-center gap-1 z-10 w-[86px] shrink-0 text-center">
+                    {/* Circle 3: Buyer */}
+                    <div className="flex flex-col items-center gap-1 z-10 w-[84px] shrink-0 text-center">
                       <div className="relative">
-                        <div className={`w-[44px] h-[44px] rounded-full p-[2px] transition-all duration-300 ${itemArrived ? 'ring-2 ring-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.35)]' : 'ring-1 ring-white/20'}`}>
-                          <EscAvatar user={sellerUser} fallback={sellerName} size={40} />
+                        <div className={`w-[44px] h-[44px] rounded-full p-[2px] transition-all duration-300 ${buyerPaid ? 'ring-2 ring-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.35)]' : 'ring-1 ring-white/20'}`}>
+                          {buyerPhoto ? (
+                            <img src={buyerPhoto} alt="" className="w-full h-full rounded-full object-cover bg-[#1e293b]" />
+                          ) : (
+                            <div className="w-full h-full rounded-full bg-[#1e293b] flex items-center justify-center text-white text-[13px] font-extrabold uppercase">
+                              {buyerName.replace('@', '').slice(0, 2) || 'BU'}
+                            </div>
+                          )}
                         </div>
-                        {itemArrived && (
-                          <span className="absolute -bottom-1 -right-1 w-[18px] h-[18px] rounded-full bg-emerald-500 text-white flex items-center justify-center text-[9px] font-black shadow-md border-2 border-[#141b26]">
+                        {buyerPaid && (
+                          <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[9px] font-black shadow-md border-2 border-[#141b26]">
                             ✓
                           </span>
                         )}
                       </div>
-                      <span className="text-[11px] leading-[14px] font-bold text-white truncate w-full">{sellerName}{me === 'seller' ? ' (you)' : ''}</span>
-                      <span className={`text-[9.5px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap ${itemArrived ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/5 text-[#8794a8]'}`}>
-                        {itemArrived ? 'Item Sent' : 'Seller'}
+                      <span className="text-[10.5px] font-bold text-white truncate max-w-[82px] px-0.5" title={buyerName}>{buyerName}</span>
+                      <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-[4px] truncate max-w-[80px] ${buyerPaid ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/5 text-[#8794a8]'}`}>
+                        {buyerPaid ? 'Paid TON ✓' : 'Buyer'}
                       </span>
                     </div>
                   </div>
@@ -2250,26 +2255,26 @@ function MarketplaceContent() {
 
             <div className="mt-4 rounded-[12px] bg-[#1a2230] border border-[#1e293b] px-3.5 py-3 flex flex-col gap-2 text-[13px] font-semibold">
               <div className="flex justify-between gap-3"><span className="text-[#8794a8] shrink-0">Item</span><span className="text-white truncate text-right">{d.type === 'nft' ? 'TON NFT' : 'Telegram Gift'}</span></div>
-              <div className="flex justify-between gap-3"><span className="text-[#8794a8] shrink-0">Link</span>
+              <div className="flex justify-between gap-3"><span className="text-[#8794a8] shrink-0">Link / Address</span>
                 <button onClick={() => { const l = /^https?:|^t\.me/.test(d.itemRef) ? (d.itemRef.startsWith('http') ? d.itemRef : 'https://' + d.itemRef) : 'https://tonviewer.com/' + d.itemRef; openExternal(l); }} className="text-[#3b9cf0] truncate text-right outline-none">{d.itemRef}</button>
               </div>
               <div className="flex justify-between"><span className="text-[#8794a8]">Price</span><span className="flex items-center gap-1 text-white font-bold"><TonIcon size={12} /><TonFrac v={d.priceTon} /></span></div>
               <div className="flex justify-between"><span className="text-[#8794a8]">Seller gets (−3%)</span><span className="flex items-center gap-1 text-white"><TonIcon size={12} /><TonFrac v={d.sellerGets} /></span></div>
               <div className="h-px bg-white/[0.06] my-0.5"></div>
-              <div className="flex justify-between gap-3"><span className="text-[#8794a8]">Seller</span><span className="text-white truncate">{d.seller ? (d.seller.name || d.seller.username) + (me === 'seller' ? ' (you)' : '') : 'Waiting…'}</span></div>
-              <div className="flex justify-between gap-3"><span className="text-[#8794a8]">Buyer</span><span className="text-white truncate">{d.buyer ? (d.buyer.name || d.buyer.username) + (me === 'buyer' ? ' (you)' : '') : 'Waiting…'}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-[#8794a8]">Seller</span><span className="text-white truncate">{d.seller ? (d.seller.name || (d.seller.username ? '@' + d.seller.username : 'Seller')) + (me === 'seller' ? ' (you)' : '') : 'Waiting…'}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-[#8794a8]">Buyer</span><span className="text-white truncate">{d.buyer ? (d.buyer.name || (d.buyer.username ? '@' + d.buyer.username : 'Buyer')) + (me === 'buyer' ? ' (you)' : '') : 'Waiting…'}</span></div>
             </div>
 
-            {/* Official Deal Receipt (Show once paid or completed) */}
-            {['paid', 'item_sent', 'item_received', 'completed'].includes(d.status) && (
+            {/* Deal Receipt (Show once paid or completed) */}
+            {['paid', 'completed'].includes(d.status) && (
               <div className="mt-3.5 p-4 rounded-[14px] bg-[#121924] border border-emerald-500/25 shadow-md flex flex-col gap-2.5">
                 <div className="flex items-center justify-between pb-2 border-b border-white/[0.08]">
                   <div className="flex items-center gap-2">
                     <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[11px] font-black">✓</span>
-                    <span className="text-[13px] font-black tracking-tight text-white uppercase">Official Receipt</span>
+                    <span className="text-[13px] font-black tracking-tight text-white uppercase">Escrow Receipt</span>
                   </div>
                   <span className="text-[10.5px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                    {d.status === 'completed' ? 'SETTLED' : 'VERIFIED'}
+                    {d.status === 'completed' ? 'COMPLETED' : 'PAID ON CHAIN'}
                   </span>
                 </div>
 
@@ -2277,29 +2282,33 @@ function MarketplaceContent() {
                 <div className="flex justify-between text-[12px]"><span className="text-[#8794a8]">Total Paid</span><span className="font-bold text-white flex items-center gap-1"><TonIcon size={12} /> {d.paidTon || d.priceTon} TON</span></div>
                 <div className="flex justify-between text-[12px]"><span className="text-[#8794a8]">Escrow Fee (3%)</span><span className="font-medium text-[#8794a8]">{d.fee} TON</span></div>
                 <div className="flex justify-between text-[12px]"><span className="text-[#8794a8]">Seller Net Payout</span><span className="font-bold text-emerald-400 flex items-center gap-1"><TonIcon size={12} /> {d.sellerGets} TON</span></div>
-                {d.paidAt ? (
-                  <div className="flex justify-between text-[12px]"><span className="text-[#8794a8]">Payment Time</span><span className="text-[#c3cbd6]">{new Date(d.paidAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span></div>
-                ) : null}
-                <div className="flex justify-between text-[12px] gap-3"><span className="text-[#8794a8] shrink-0">Buyer</span><span className="text-white truncate">{d.buyer?.name || d.buyer?.username || '—'}</span></div>
-                {d.buyerWallet && (
-                  <div className="flex justify-between text-[12px] gap-3"><span className="text-[#8794a8] shrink-0">From wallet</span><span className="font-mono text-[11px] text-[#c3cbd6] truncate">{d.buyerWallet.slice(0, 6)}…{d.buyerWallet.slice(-6)}</span></div>
-                )}
-                <div className="flex justify-between text-[12px] gap-3"><span className="text-[#8794a8] shrink-0">To (MRKT)</span><span className="font-mono text-[11px] text-[#c3cbd6] truncate">{(d.escrowWallet || '').slice(0, 6)}…{(d.escrowWallet || '').slice(-6)}</span></div>
                 {d.payTx && (
                   <div className="flex justify-between text-[12px] items-center gap-2">
                     <span className="text-[#8794a8] shrink-0">Transaction</span>
-                    <button onClick={() => openExternal('https://tonviewer.com/transaction/' + d.payTx)} className="font-mono text-[11px] text-[#3b9cf0] truncate text-right outline-none">{d.payTx.slice(0, 8)}…{d.payTx.slice(-6)} ↗</button>
+                    <button onClick={() => openExternal('https://tonviewer.com/transaction/' + d.payTx)} className="font-mono text-[11px] text-[#3b9cf0] truncate text-right underline outline-none">
+                      {d.payTx.slice(0, 16)}…
+                    </button>
                   </div>
                 )}
+                {d.paidAt && (
+                  <div className="flex justify-between text-[11px]"><span className="text-[#8794a8]">Payment Time</span><span className="text-[#c3cbd6]">{new Date(d.paidAt).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' })}</span></div>
+                )}
                 <div className="pt-2 mt-1 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-[#8794a8]">
-                  <span>Payment confirmed on TON</span>
-                  <button onClick={() => escCopy(`MRKT PAYMENT RECEIPT\nDeal: ${d.id}\nItem: ${d.title}\nAmount: ${d.paidTon || d.priceTon} TON\nTime: ${d.paidAt ? new Date(d.paidAt).toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : '—'}\nFrom: ${d.buyerWallet || '—'}\nTo: ${d.escrowWallet || ''}\nTx: ${d.payTx ? 'https://tonviewer.com/transaction/' + d.payTx : '—'}`, 'receipt')} className="text-[#3eb8f5] font-bold outline-none">
+                  <span>Secured by MRKT Escrow</span>
+                  <button onClick={() => escCopy(`MRKT ESCROW RECEIPT\nDeal: ${d.id}\nItem: ${d.title}\nAmount: ${d.paidTon || d.priceTon} TON\nTx: ${d.payTx}\nStatus: ${d.status}`, 'receipt')} className="text-[#3eb8f5] font-bold outline-none">
                     {escCopied === 'receipt' ? 'Copied ✓' : 'Copy Receipt'}
                   </button>
                 </div>
               </div>
             )}
 
+            {/* ACTION BUTTONS BASED ON NFT-FIRST FLOW:
+                1. open: share link, accept
+                2. accepted / item_sent: SELLER sends item to MRKT wallet / admin. BUYER waits.
+                3. item_received: MRKT holds item! BUYER pays TON. SELLER waits.
+                4. paid: TON is locked! MRKT sends item to buyer & TON to seller.
+                5. completed: done!
+            */}
             <div className="mt-3 flex flex-col gap-2">
               {d.status === 'open' && me !== 'guest' && (<>
                 <Note>Send this link to the {me === 'seller' ? 'buyer' : 'seller'}. The deal starts when they open it and tap Accept.</Note>
@@ -2312,45 +2321,66 @@ function MarketplaceContent() {
                 <Btn k="share" onClick={escShare}>Share Deal Link</Btn>
                 <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
               </>)}
+
               {d.status === 'open' && me === 'guest' && (<>
-                <Note>You're invited as the <b className="text-white">{d.creatorRole === 'seller' ? 'buyer' : 'seller'}</b>. {d.creatorRole === 'seller' ? 'After accepting, you pay the price to MRKT. The seller gets it only after MRKT receives the item.' : 'After accepting, the buyer pays MRKT, then you send the item and get paid (minus 3%) to your connected wallet.'}</Note>
+                <Note>You're invited as the <b className="text-white">{d.creatorRole === 'seller' ? 'buyer' : 'seller'}</b>. {d.creatorRole === 'seller' ? 'After you accept, the seller transfers the item to MRKT Escrow first. You only pay TON after MRKT receives the item.' : 'After you accept, you will transfer the item to MRKT Escrow first. Once received, the buyer pays TON, and your payout is guaranteed.'}</Note>
                 <Btn k="accept" onClick={escAccept}>{d.creatorRole === 'buyer' && !escWallet() ? 'Connect Wallet to Accept' : 'Accept Deal'}</Btn>
               </>)}
-              {d.status === 'accepted' && me === 'buyer' && (<>
-                <Note>Pay <b className="text-white">{d.priceTon} TON</b> to MRKT. It stays locked until the seller's item arrives. Payment is detected automatically.</Note>
-                {d._checking && <div className="flex items-center justify-center gap-2 text-[12.5px] font-semibold text-[#8794a8]"><span className="w-3.5 h-3.5 rounded-full border-2 border-[#2481cc] border-t-transparent animate-spin"></span>Checking payment on TON…</div>}
-                <Btn k="pay" onClick={escPay}>{escWallet() ? <>Pay <TonIcon size={13} /> {d.priceTon}</> : 'Connect Wallet to Pay'}</Btn>
-                <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
-              </>)}
-              {d.status === 'accepted' && me === 'seller' && (<>
-                <Note>Waiting for the buyer to pay. Don't send the item yet — you'll get a message when the TON is locked.</Note>
-                <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
-              </>)}
-              {(d.status === 'paid' || d.status === 'item_sent') && me === 'seller' && (<>
+
+              {/* STEP 1: Deal Accepted -> Seller sends NFT/Gift first! */}
+              {(d.status === 'accepted' || d.status === 'item_sent') && me === 'seller' && (<>
                 {d.type === 'nft' ? (<>
-                  <Note>The buyer's TON is locked. Send the NFT to the MRKT escrow address below, then tap <b className="text-white">I've sent the item</b>.</Note>
+                  <Note>Step 1: Transfer the NFT to the MRKT Escrow wallet below. When sent, tap <b className="text-white">I've sent the item</b>.</Note>
+                  <div className="text-[11px] font-semibold text-[#8794a8]">Escrow Wallet Address:</div>
                   <button onClick={() => escCopy(d.escrowWallet, 'addr')} className="mk-press w-full h-11 px-3 rounded-[10px] bg-white/[0.05] border border-white/[0.06] flex items-center gap-2 text-left outline-none">
-                    <span className="flex-1 truncate text-[12.5px] font-medium text-[#c3cbd6]">{d.escrowWallet}</span>
+                    <span className="flex-1 truncate text-[12.5px] font-mono text-[#c3cbd6]">{d.escrowWallet}</span>
                     <span className="text-[12px] font-bold text-[#3b9cf0] shrink-0">{escCopied === 'addr' ? 'Copied ✓' : 'Copy'}</span>
                   </button>
                 </>) : (<>
-                  <Note>The buyer's TON is locked. Send the gift in Telegram to <b className="text-white">@{d.adminUsername || 'MRKT'}</b>, then tap <b className="text-white">I've sent the item</b>.</Note>
+                  <Note>Step 1: Send the gift in Telegram to <b className="text-white">@{d.adminUsername || 'MRKT'}</b>, then tap <b className="text-white">I've sent the item</b>.</Note>
                   {d.adminUsername && <Btn k="tg" kind="ghost" onClick={() => openExternal('https://t.me/' + d.adminUsername)}>Open @{d.adminUsername}</Btn>}
                 </>)}
-                {d.status === 'item_sent' && <div className="flex items-center justify-center gap-2 text-[12.5px] font-semibold text-[#8794a8]">{d.type === 'nft' ? <><span className="w-3.5 h-3.5 rounded-full border-2 border-[#2481cc] border-t-transparent animate-spin"></span>Looking for the NFT on TON — checks every few seconds</> : 'Waiting for MRKT to confirm the gift'}</div>}
-                <Btn k="itemSent" onClick={() => escAct('itemSent')}>{d.status === 'item_sent' ? 'Check again' : "I've sent the item"}</Btn>
+                {d.status === 'item_sent' && (
+                  <div className="rounded-[10px] bg-blue-500/10 border border-blue-400/20 p-2.5 text-center text-[12px] font-medium text-blue-300">
+                    MRKT is checking the item. Once verified, payment unlocks for the buyer.
+                  </div>
+                )}
+                <Btn k="itemSent" onClick={() => escAct('itemSent')}>{d.status === 'item_sent' ? 'Check item status again' : "I've sent the item"}</Btn>
+                <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
               </>)}
-              {(d.status === 'paid' || d.status === 'item_sent') && me === 'buyer' && (
-                <Note>Your TON is locked by MRKT. Waiting for the seller to send the item — you'll get a message.</Note>
+
+              {(d.status === 'accepted' || d.status === 'item_sent') && me === 'buyer' && (
+                <Note>Waiting for the seller to deposit the item into MRKT Escrow. <b className="text-white">Do not pay yet</b> — you will be prompted to pay only after MRKT confirms receiving the item.</Note>
               )}
-              {d.status === 'item_received' && (
-                <Note>{me === 'buyer' ? (d.type === 'nft' ? 'MRKT received the NFT. It will be sent to the wallet you paid from.' : 'MRKT received the gift. It will be sent to your Telegram account.') : 'MRKT received your item. Your payout is being sent to your wallet.'}</Note>
+
+              {/* STEP 2: Item arrived at MRKT! Now Buyer pays TON */}
+              {d.status === 'item_received' && me === 'buyer' && (<>
+                <div className="rounded-[12px] bg-emerald-500/15 border border-emerald-500/30 p-3 text-[12.5px] leading-[18px] font-medium text-emerald-200">
+                  🎉 <b>The item has arrived at MRKT Escrow!</b> Now pay <b className="text-white">{d.priceTon} TON</b> to complete your purchase. Your payment is safely held until final delivery.
+                </div>
+                {d._checking && <div className="flex items-center justify-center gap-2 text-[12.5px] font-semibold text-[#8794a8]"><span className="w-3.5 h-3.5 rounded-full border-2 border-[#2481cc] border-t-transparent animate-spin"></span>Checking payment on TON…</div>}
+                <Btn k="pay" onClick={escPay}>{escWallet() ? <>Pay <TonIcon size={13} /> {d.priceTon} TON</> : 'Connect Wallet to Pay'}</Btn>
+              </>)}
+
+              {d.status === 'item_received' && me === 'seller' && (
+                <Note>✅ Your item arrived safely at MRKT Escrow! We have notified the buyer to pay <b className="text-white">{d.priceTon} TON</b>. You will receive <b className="text-white">{d.sellerGets} TON</b> as soon as payment clears.</Note>
               )}
-              {d.status === 'completed' && <Note>Deal complete 🎉 {me === 'buyer' ? 'The item was sent to you.' : 'Your TON was sent to your wallet.'}</Note>}
+
+              {/* STEP 3: Paid! MRKT delivers item to buyer and payout to seller */}
+              {d.status === 'paid' && me === 'buyer' && (
+                <Note>Payment received on chain! MRKT Escrow is delivering your {d.type === 'nft' ? 'NFT to your connected wallet' : 'gift to your Telegram account'}.</Note>
+              )}
+
+              {d.status === 'paid' && me === 'seller' && (
+                <Note>The buyer has paid! MRKT Escrow is sending your payout of <b className="text-white">{d.sellerGets} TON</b> to your wallet.</Note>
+              )}
+
+              {d.status === 'completed' && <Note>Deal complete 🎉 {me === 'buyer' ? 'The item was delivered to you.' : 'Your TON payout was sent to your wallet.'}</Note>}
               {d.status === 'disputed' && <Note>A dispute is open. MRKT will contact both sides{d.adminUsername ? <> — or message <b className="text-white">@{d.adminUsername}</b></> : ''}.</Note>}
               {d.status === 'cancelled' && <Note>This deal was cancelled.</Note>}
               {d.status === 'refunded' && <Note>This deal was refunded to the buyer.</Note>}
-              {['paid', 'item_sent', 'item_received'].includes(d.status) && me !== 'guest' && (
+
+              {['item_received', 'paid'].includes(d.status) && me !== 'guest' && (
                 <Btn k="dispute" kind="ghost" onClick={() => escAct('dispute')}>Open Dispute</Btn>
               )}
               {escErr && <div className="px-1 text-[12px] font-semibold text-[#f87171]">{escErr}</div>}
@@ -3336,28 +3366,6 @@ class SafeBoundary extends React.Component<{ children: React.ReactNode }, { fail
     return (
       <div style={{ minHeight: '100vh', background: '#121820', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, fontFamily: 'sans-serif' }}>
         <div style={{ fontWeight: 700, fontSize: 17 }}>Something went wrong</div>
-        <button onClick={() => window.location.reload()} style={{ background: '#0098ea', color: '#fff', border: 0, borderRadius: 10, padding: '10px 22px', fontWeight: 700 }}>Reload</button>
-      </div>
-    );
-  }
-}
-
-const MANIFEST_URL = (typeof window !== 'undefined' ? window.location.origin : '') + '/tonconnect-manifest.json';
-
-export default function App() {
-  return (
-    <SafeBoundary>
-    <TonConnectUIProvider 
-      manifestUrl={MANIFEST_URL}
-      actionsConfiguration={{
-        returnStrategy: 'none'
-      }}
-    >
-      <MarketplaceContent />
-    </TonConnectUIProvider>
-    </SafeBoundary>
-  );
-}ing went wrong</div>
         <button onClick={() => window.location.reload()} style={{ background: '#0098ea', color: '#fff', border: 0, borderRadius: 10, padding: '10px 22px', fontWeight: 700 }}>Reload</button>
       </div>
     );

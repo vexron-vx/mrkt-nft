@@ -40,11 +40,11 @@ export default async function handler(req, res) {
       const d = await getDeal(id);
       if (!d) { await tg('answerCallbackQuery', { callback_query_id: q.id, text: 'Deal not found' }); return res.status(200).send('ok'); }
       let note = '';
-      if (act === 'recv' && ['paid', 'item_sent', 'disputed'].includes(d.status)) {
+      if (act === 'recv' && ['accepted', 'item_sent', 'paid', 'disputed'].includes(d.status)) {
         d.status = 'item_received'; note = 'Item received';
-        await tellUser(d.buyer?.id, `📦 The seller's item for deal <b>${id}</b> reached MRKT. It will be delivered to you soon.`, d);
-        await tellUser(d.seller?.id, `📦 MRKT received your item for deal <b>${id}</b>. Your payout is on the way.`, d);
-      } else if (act === 'done' && ['item_received', 'disputed'].includes(d.status)) {
+        await tellUser(d.buyer?.id, `📦 The seller's item for deal <b>${id}</b> is securely held by MRKT Escrow. Please proceed to pay <b>${d.priceTon} TON</b> in the Mini App.`, d);
+        await tellUser(d.seller?.id, `📦 MRKT Escrow confirmed receipt of your item for deal <b>${id}</b>. Buyer has been asked to pay.`, d);
+      } else if (act === 'done' && ['paid', 'item_received', 'disputed'].includes(d.status)) {
         d.status = 'completed'; d.completedAt = Date.now(); note = 'Completed';
         await tellUser(d.buyer?.id, `🏁 Deal <b>${id}</b> is complete. The item was sent to you. Thanks for using MRKT!`, d);
         await tellUser(d.seller?.id, `🏁 Deal <b>${id}</b> is complete. Your TON was sent to your wallet.`, d);
