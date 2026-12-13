@@ -1,4 +1,4 @@
-// MRKT NFT v44: one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { 
@@ -1615,8 +1615,7 @@ function MarketplaceContent() {
     setEscBusy('transfer');
     try { const j = await escApi('itemSent', { id: d.id }); setEscDeal(j.deal); } catch (_) {}
     finally { setEscBusy(''); }
-    escCopy(d.adminUsername, 'admin');
-    openExternal('https://t.me/nft/' + (d.giftSlug || ''));
+    openExternal('https://t.me/' + String(d.adminUsername).replace(/^@/, ''));
   };
   useEffect(() => {
     setEscItem(null);
@@ -2446,7 +2445,7 @@ function MarketplaceContent() {
                 ) : (
                   <Note>{d.type === 'nft'
                     ? <>Tap <b className="text-white">Transfer NFT</b> and confirm in your wallet. It goes straight to MRKT Escrow.</>
-                    : <>Tap <b className="text-white">Transfer gift</b>. Telegram opens your gift: tap <b className="text-white">Transfer</b> and pick <b className="text-white">@{d.adminUsername || 'MRKT'}</b> (copied for you).</>}
+                    : <>Tap <b className="text-white">Transfer gift</b>. The chat with <b className="text-white">@{d.adminUsername || 'MRKT'}</b> opens: tap <b className="text-white">🎁 Gift</b>, pick this gift from your collectibles and confirm.</>}
                   </Note>
                 )}
 
