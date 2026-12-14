@@ -1,4 +1,4 @@
-// MRKT NFT v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { createPortal } from 'react-dom';
@@ -3618,6 +3618,34 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
   const closeAdd = () => { setAddClosing(true); setTimeout(() => { setShowAdd(false); setAddClosing(false); setErr(''); }, 200); };
   const openSel = (g: any, m: '' | 'sell' | 'withdraw' | 'send' = '') => { setSel(g); setSelMode(m); setPrice(g.price ? String(g.price) : ''); setSendTo(''); setErr(''); };
   const closeSel = () => { setSelClosing(true); setTimeout(() => { setSel(null); setSelClosing(false); setSelMode(''); setErr(''); }, 200); };
+  // Swipe down to close a sheet (works from the handle/header, or anywhere when its content is scrolled to the top)
+  const useSheetDrag = (onClose: () => void, open: boolean) => {
+    const [dy, setDy] = useState(0);
+    const [drag, setDrag] = useState(false);
+    const st = useRef<{ y: number; ok: boolean; d: number } | null>(null);
+    useEffect(() => { if (open) { setDy(0); setDrag(false); } }, [open]);
+    const bind = {
+      onTouchStart: (e: React.TouchEvent) => {
+        const sc = (e.target as HTMLElement).closest('[data-sheet-scroll]') as HTMLElement | null;
+        const tag = (e.target as HTMLElement).tagName;
+        st.current = { y: e.touches[0].clientY, ok: tag !== 'INPUT' && (!sc || sc.scrollTop <= 0), d: 0 };
+      },
+      onTouchMove: (e: React.TouchEvent) => {
+        const c = st.current; if (!c || !c.ok) return;
+        const d = e.touches[0].clientY - c.y;
+        if (d <= 0 && !drag) { c.ok = false; return; }
+        c.d = Math.max(0, d); setDrag(true); setDy(c.d);
+      },
+      onTouchEnd: () => {
+        const c = st.current; st.current = null; setDrag(false);
+        if (c && c.d > 110) onClose(); else setDy(0);
+      }
+    };
+    const style = { translate: `0 ${dy}px`, transition: drag ? 'none' : 'translate .22s cubic-bezier(.22,1,.36,1)' } as React.CSSProperties;
+    return { bind, style };
+  };
+  const addDrag = useSheetDrag(() => closeAdd(), showAdd);
+  const selDrag = useSheetDrag(() => closeSel(), !!sel);
   const topAction = (m: 'sell' | 'withdraw' | 'send') => {
     const ready = all.filter(g => g.status === 'unlisted' || g.status === 'listed');
     if (!ready.length) { flash('Add a gift first'); openAdd(); return; }
@@ -3692,7 +3720,7 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
   return (
     <div className="mk-up px-3.5 pt-4 pb-4">
       <div className="flex items-baseline gap-4">
-        <h1 className="text-[30px] font-extrabold tracking-tight text-white">Gifts</h1>
+        <h1 className="text-[30px] font-extrabold tracking-tight text-white">My Gifts</h1>
       </div>
 
       {/* Unlisted / Listed */}
@@ -3705,17 +3733,17 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
         ))}
       </div>
 
-      {/* Actions */}
-      <div className="mt-3 rounded-[24px] bg-[#1c1f24] border border-white/[0.06] grid grid-cols-4 py-3">
+      {/* Actions (Portals style) */}
+      <div className="mt-3 rounded-[26px] bg-[#1f2023] border border-white/[0.07] grid grid-cols-4 pt-3.5 pb-3">
         {([
-          ['Add', () => openAdd(), <Ico key="a" fill d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm1.2 5.3v3h3v2.4h-3v3h-2.4v-3h-3v-2.4h3v-3z" />],
-          ['Withdraw', () => topAction('withdraw'), <Ico key="w" d="M12 20V4M6 10l6-6 6 6" />],
-          ['Send', () => topAction('send'), <Ico key="s" d="M4 13h3l3 3h4a2 2 0 0 0 0-4h-3M4 20h12l5-5M14 3h6v6M20 3l-7 7" />],
-          ['Sell', () => topAction('sell'), <Ico key="c" d="M3 4h2.5l2.2 10.5h10.6L20.5 7H7M9.5 19.5h.01M17 19.5h.01" />]
+          ['Add', () => openAdd(), <svg key="a" width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor" /><path d="M12 7.5v9M7.5 12h9" stroke="#1f2023" strokeWidth="2.4" strokeLinecap="round" /></svg>],
+          ['Withdraw', () => topAction('withdraw'), <svg key="w" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21V4M6.5 9.5 12 4l5.5 5.5" /></svg>],
+          ['Send', () => topAction('send'), <svg key="s" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M11 2.5h6.5v6.5H11z" /><path d="M13.6 2.5h1.3v6.5h-1.3z" fill="#1f2023" /><path d="M2.5 13.2c0-.7.6-1.2 1.2-1.2H6c.5 0 1 .2 1.4.5l2 1.6h3.4a1.6 1.6 0 0 1 0 3.2H9.6v.3h4.1c.5 0 1-.2 1.4-.5l3.6-3c.7-.6 1.7-.5 2.3.2.5.7.4 1.6-.2 2.2l-4.7 4.3c-.6.5-1.3.8-2.1.8H3.7c-.7 0-1.2-.5-1.2-1.2z" /></svg>],
+          ['Sell', () => topAction('sell'), <svg key="c" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 4h2.6l2.3 10.2h10.4L20 7.2H6.2" /><circle cx="9" cy="19" r="1.4" fill="currentColor" stroke="none" /><circle cx="16.5" cy="19" r="1.4" fill="currentColor" stroke="none" /></svg>]
         ] as [string, () => void, any][]).map(([label, fn, icon]) => (
-          <button key={label} onClick={fn} className="mk-press flex flex-col items-center gap-1.5 text-white bg-transparent border-0 outline-none">
+          <button key={label} onClick={fn} className="mk-press flex flex-col items-center gap-2 text-white bg-transparent border-0 outline-none">
             {icon}
-            <span className="text-[14.5px] font-medium">{label}</span>
+            <span className="text-[15.5px] font-normal tracking-[.01em]">{label}</span>
           </button>
         ))}
       </div>
@@ -3776,9 +3804,9 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
       {/* Add gift sheet: Telegram / Blockchain (Portals style) */}
       {showAdd && createPortal(
         <div className={`fixed inset-0 z-[1000] bg-black/60 flex items-end justify-center ${addClosing ? 'mk-fade-out' : 'mk-fade'}`} style={{ height: vh, top: 'auto', bottom: 0 }} onClick={closeAdd}>
-          <div onClick={e => e.stopPropagation()} className={`relative w-full max-w-md bg-[#1c1f24] rounded-t-[30px] border-t border-white/10 overflow-hidden flex flex-col ${addClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} style={{ height: Math.max(420, vh - sheetTop) }}>
+          <div onClick={e => e.stopPropagation()} className={`relative w-full max-w-md bg-[#1c1f24] rounded-t-[30px] border-t border-white/10 overflow-hidden flex flex-col ${addClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} style={{ height: Math.max(420, vh - sheetTop), ...addDrag.style }} {...addDrag.bind}>
             <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-white/50 z-10"></div>
-            <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pt-3.5" style={{ overscrollBehavior: 'contain' }}>
+            <div data-sheet-scroll className="flex-1 min-h-0 overflow-y-auto px-2.5 pt-3.5" style={{ overscrollBehavior: 'contain' }}>
               {/* Blue header with Item › MRKT card */}
               <div className="relative h-[176px] rounded-[30px] overflow-hidden" style={{ background: 'linear-gradient(180deg,#2b8ff8 0%,#5aaefc 60%,#7cc6ff 100%)' }}>
                 {([['8%', '50%', 26, 1], ['92%', '50%', 26, 1], ['18%', '18%', 18, .75], ['80%', '14%', 18, .75], ['16%', '80%', 24, .5], ['82%', '84%', 24, .5]] as const).map(([x, y, sz, o], i) => (
@@ -3795,7 +3823,7 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#b5bac2" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="-mt-6"><path d="M9 5l7 7-7 7" /></svg>
                     <div className="flex flex-col items-center w-[84px]">
                       <img src={PORTALS_LOGO} alt="Portals MRKT" draggable={false} className="w-[70px] h-[70px] rounded-full object-cover bg-[#0a1230]" />
-                      <div className="mt-2 text-[15px] font-semibold text-[#6b7078]">MRKT</div>
+                      <div className="mt-2 text-[15px] font-semibold text-[#6b7078] flex items-center gap-1 whitespace-nowrap">Portals<VerifiedTick size={15} /></div>
                     </div>
                   </div>
                 </div>
@@ -3864,7 +3892,7 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
         return (
           createPortal(
           <div className={`fixed inset-0 z-[1000] bg-black/60 flex items-end justify-center ${selClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeSel}>
-            <div onClick={e => e.stopPropagation()} className={`w-full max-w-md bg-[#1c1f24] rounded-t-[32px] border-t border-white/10 px-4 pt-3 pb-6 ${selClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`}>
+            <div onClick={e => e.stopPropagation()} className={`w-full max-w-md bg-[#1c1f24] rounded-t-[32px] border-t border-white/10 px-4 pt-3 pb-6 ${selClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} style={selDrag.style} {...selDrag.bind}>
               <div className="mx-auto w-10 h-1 rounded-full bg-white/20"></div>
               <div className="mt-4 flex items-center gap-3.5">
                 {g.image ? <img src={g.image} alt="" className="w-[72px] h-[72px] rounded-[18px] object-cover bg-[#2a2d33]" /> : <div className="w-[72px] h-[72px] rounded-[18px] bg-[#2a2d33] flex items-center justify-center text-[32px]">🎁</div>}
