@@ -1,4 +1,4 @@
-// MRKT NFT v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { createPortal } from 'react-dom';
@@ -3990,156 +3990,514 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
   );
 }
 
-// ================= Games hub (Portals-style cards) + Crash =================
+// ================= Games hub (Portals-style) + Crash + 10 server-side games =================
 const CRASH_GROWTH = 0.00006; // must match api/crash.js
-const crashApi = async (action: string, extra: any = {}) => {
+const postApi = (url: string) => async (action: string, extra: any = {}) => {
   const initData = (window as any).Telegram?.WebApp?.initData || '';
-  const r = await fetch('/api/crash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, initData, ...extra }) });
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, initData, ...extra }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw new Error(j.error || 'Connection problem, try again');
   return j;
 };
+const crashApi = postApi('/api/crash');
+const gamesApi = postApi('/api/games');
 const fmtX = (m: number) => (m >= 100 ? m.toFixed(0) : m.toFixed(2)) + 'x';
 const crashColor = (m: number) => (m < 1.5 ? '#ff5b5b' : m < 2 ? '#f5a623' : m < 10 ? '#3ddc84' : '#ffd23f');
 const haptic = (t: 'light' | 'medium' | 'heavy' | 'success' | 'error') => {
   const h = (window as any).Telegram?.WebApp?.HapticFeedback;
   try { if (t === 'success' || t === 'error') h?.notificationOccurred(t); else h?.impactOccurred(t); } catch (_) {}
 };
+const WHEEL_SEGS = [0, 1.5, 0, 1.2, 0, 2, 0, 1.5, 0, 3, 0, 1.2, 0, 1.5, 0, 4.6, 0, 1.2, 0, 1.5]; // must match api/games.js
+const PLINKO_MULTS = [22, 5, 2, 1.4, 0.6, 0.3, 0.6, 1.4, 2, 5, 22];
+const PLAYER_COLORS = ['#3d8bff', '#ff5b8a', '#ffd23f', '#3ddc84', '#b06bff', '#ff8a3d', '#2ee6d6', '#ff5b5b', '#9fd356', '#f7a1ff'];
 
-type GameCard = { id: string; title: string; tag: 'Solo' | 'PvP'; isNew?: boolean; bg: string; art: React.ReactNode; wide?: boolean; live?: boolean };
+// ---- Sound: made in the browser with Web Audio (no files to load) ----
+const sfx = (() => {
+  let ac: AudioContext | null = null;
+  let eng: any = null;
+  const isOn = () => { try { return localStorage.getItem('mrkt_sound') !== 'off'; } catch { return true; } };
+  const ctx = () => {
+    if (!ac) { const A = (window as any).AudioContext || (window as any).webkitAudioContext; if (!A) return null; ac = new A(); }
+    if (ac!.state === 'suspended') ac!.resume();
+    return ac;
+  };
+  const tone = (freq: number, dur: number, type: OscillatorType = 'sine', vol = 0.12, slideTo?: number, delay = 0) => {
+    if (!isOn()) return; const a = ctx(); if (!a) return;
+    const t = a.currentTime + delay; const o = a.createOscillator(); const g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+  };
+  const noiseBuf = (a: AudioContext, secs: number) => {
+    const b = a.createBuffer(1, Math.floor(a.sampleRate * secs), a.sampleRate); const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b;
+  };
+  const noise = (dur: number, vol: number, from: number, to: number) => {
+    if (!isOn()) return; const a = ctx(); if (!a) return;
+    const t = a.currentTime; const s = a.createBufferSource(); s.buffer = noiseBuf(a, dur);
+    const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    const g = a.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + dur);
+  };
+  const engineStop = () => {
+    if (!eng) return; const a = ac!; const t = a.currentTime;
+    try { eng.g.gain.cancelScheduledValues(t); eng.g.gain.setTargetAtTime(0.0001, t, 0.05); eng.parts.forEach((p: any) => p.stop(t + 0.3)); } catch (_) {}
+    eng = null;
+  };
+  return {
+    isOn, unlock: () => { ctx(); },
+    setOn: (v: boolean) => { try { localStorage.setItem('mrkt_sound', v ? 'on' : 'off'); } catch (_) {} if (!v) engineStop(); },
+    click: () => tone(700, 0.05, 'triangle', 0.06),
+    tick: () => tone(1500, 0.03, 'sine', 0.05),
+    coin: () => { tone(988, 0.09, 'square', 0.06); tone(1319, 0.3, 'square', 0.06, undefined, 0.08); },
+    win: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.09, undefined, i * 0.09)); },
+    lose: () => { tone(330, 0.18, 'sawtooth', 0.06, 220); tone(220, 0.35, 'sawtooth', 0.06, 110, 0.16); },
+    spin: () => tone(1800 + Math.random() * 300, 0.025, 'square', 0.03),
+    dice: () => { for (let i = 0; i < 5; i++) tone(300 + Math.random() * 400, 0.04, 'square', 0.04, undefined, i * 0.06); },
+    flip: () => noise(0.5, 0.12, 6000, 800),
+    boom: () => { noise(1.8, 0.7, 3000, 40); tone(90, 1.1, 'sine', 0.55, 28); tone(55, 1.4, 'triangle', 0.35, 25, 0.05); },
+    engineStart: () => {
+      if (!isOn() || eng) return; const a = ctx(); if (!a) return;
+      const g = a.createGain(); g.gain.value = 0.0001; g.connect(a.destination);
+      const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; f.connect(g);
+      const o1 = a.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 70;
+      const o2 = a.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 141;
+      const n = a.createBufferSource(); n.buffer = noiseBuf(a, 2); n.loop = true;
+      const nf = a.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 900; nf.Q.value = 0.7;
+      const ng = a.createGain(); ng.gain.value = 0.5;
+      o1.connect(f); o2.connect(f); n.connect(nf).connect(ng).connect(f);
+      o1.start(); o2.start(); n.start();
+      g.gain.setTargetAtTime(0.07, a.currentTime, 0.2);
+      eng = { g, f, o1, o2, nf, parts: [o1, o2, n] };
+    },
+    engineSet: (m: number) => {
+      if (!eng) return; const t = ac!.currentTime; const k = Math.log2(Math.max(1, m));
+      eng.o1.frequency.setTargetAtTime(70 + k * 55, t, 0.1); eng.o2.frequency.setTargetAtTime(141 + k * 110, t, 0.1);
+      eng.f.frequency.setTargetAtTime(700 + k * 900, t, 0.1); eng.nf.frequency.setTargetAtTime(900 + k * 700, t, 0.1);
+    },
+    engineStop,
+  };
+})();
+
+// ---- Portals jet (vector, used by the Crash game) ----
+const JET_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 90">
+<defs>
+<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#dfe7f2"/><stop offset="1" stop-color="#9fb0c8"/></linearGradient>
+<linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fe2ff"/><stop offset="1" stop-color="#1d5fd6"/></linearGradient>
+<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d4e4"/><stop offset="1" stop-color="#7d8ea8"/></linearGradient>
+</defs>
+<polygon points="30,42 54,38 36,8 22,8" fill="url(#w)" stroke="#5b6b84" stroke-width="1.5"/>
+<polygon points="96,40 128,40 80,10 66,10" fill="url(#w)" stroke="#5b6b84" stroke-width="1.5"/>
+<path d="M18 46 C 40 30, 130 28, 178 36 Q 214 45 178 54 C 130 62, 40 62, 18 46 Z" fill="url(#b)" stroke="#5b6b84" stroke-width="1.8"/>
+<path d="M178 36 Q 214 45 178 54 Z" fill="#2481cc"/>
+<rect x="10" y="40" width="12" height="12" rx="3" fill="#3b4558"/>
+<path d="M40 50 C 90 54, 140 54, 178 50" stroke="#2481cc" stroke-width="4" fill="none"/>
+<ellipse cx="150" cy="37" rx="22" ry="8" fill="url(#c)" stroke="#123b8a" stroke-width="1.5"/>
+<ellipse cx="144" cy="34.5" rx="9" ry="2.5" fill="#ffffff" opacity=".7"/>
+<text x="98" y="48" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="17" fill="#1a56c4" text-anchor="middle" letter-spacing=".5">Portals</text>
+<polygon points="92,52 132,52 82,86 66,86" fill="url(#w)" stroke="#5b6b84" stroke-width="1.5"/>
+<circle cx="76" cy="81" r="2.5" fill="#2481cc"/>
+</svg>`;
+let jetImg: HTMLImageElement | null = null;
+const getJet = () => { if (!jetImg && typeof Image !== 'undefined') { jetImg = new Image(); jetImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(JET_SVG); } return jetImg; };
+
+// ---- Card artwork (vector, drawn in code) ----
+function GameArt({ id }: { id: string }) {
+  const S = (p: any) => <svg viewBox={id === 'crash' ? '0 0 400 180' : '0 0 200 200'} className="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMid slice">{p.children}</svg>;
+  switch (id) {
+    case 'crash': return <S>
+      <defs><linearGradient id="ga-cr" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity=".95" /></linearGradient></defs>
+      {[[40, 30], [120, 18], [300, 150], [360, 60], [210, 40]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i % 2 ? 1.6 : 2.4} fill="#fff" opacity=".7" />)}
+      <path d="M150 175 C 240 168, 300 120, 340 50 L 400 50 L 400 180 L 150 180 Z" fill="#fff" opacity=".1" />
+      <path d="M150 175 C 240 168, 300 120, 340 50" stroke="url(#ga-cr)" strokeWidth="7" fill="none" strokeLinecap="round" />
+      <image href={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(JET_SVG)} x="290" y="8" width="105" height="43" transform="rotate(-38 342 30)" />
+    </S>;
+    case 'arena': return <S>
+      <circle cx="132" cy="80" r="56" fill="#0b3fa8" opacity=".5" />
+      {[['#ffd23f', 0, 120], ['#ff5b5b', 120, 210], ['#3ddc84', 210, 290], ['#ff8bd8', 290, 360]].map(([c, a, b]: any, i) => {
+        const R = 50, cx = 132, cy = 80, p = (d: number) => [cx + R * Math.cos((d - 90) * Math.PI / 180), cy + R * Math.sin((d - 90) * Math.PI / 180)];
+        const [x1, y1] = p(a), [x2, y2] = p(b);
+        return <path key={i} d={`M${cx} ${cy} L${x1} ${y1} A${R} ${R} 0 ${b - a > 180 ? 1 : 0} 1 ${x2} ${y2} Z`} fill={c} stroke="#1b4fd1" strokeWidth="2" />;
+      })}
+      <circle cx="132" cy="80" r="20" fill="#1b4fd1" stroke="#fff" strokeWidth="3" /><path d="M132 22 l-8 -12 h16 z" fill="#fff" />
+      <path d="M124 72 l16 16 M140 72 l-16 16" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+    </S>;
+    case 'snakes': return <S>
+      {[0, 1, 2].map(r => [0, 1, 2, 3].map(c => <rect key={`${r}${c}`} x={10 + c * 48} y={92 + r * 30} width="42" height="24" rx="8" fill="#0f4a2e" opacity=".7" />))}
+      <g transform="rotate(-14 62 62)"><rect x="34" y="34" width="56" height="56" rx="12" fill="#fff" /><g fill="#222">{[[48, 48], [76, 48], [62, 62], [48, 76], [76, 76]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="5" />)}</g></g>
+      <path d="M150 120 C 120 120, 120 92, 145 90 C 175 88, 178 60, 150 56 C 132 54, 132 40, 148 36" stroke="#5ac85a" strokeWidth="16" fill="none" strokeLinecap="round" />
+      <path d="M150 120 C 120 120, 120 92, 145 90 C 175 88, 178 60, 150 56 C 132 54, 132 40, 148 36" stroke="#2f8f3a" strokeWidth="16" fill="none" strokeLinecap="round" strokeDasharray="4 10" opacity=".5" />
+      <circle cx="152" cy="34" r="12" fill="#5ac85a" /><circle cx="156" cy="30" r="3" fill="#111" /><path d="M163 38 l10 3 m-10 -1 l9 6" stroke="#ff4d6d" strokeWidth="2" strokeLinecap="round" />
+    </S>;
+    case 'trading': return <S>
+      {[30, 70, 110, 150].map(y => <line key={y} x1="0" x2="200" y1={y} y2={y} stroke="#fff" opacity=".06" />)}
+      {[[20, 120, 16, '#3ddc84'], [50, 104, 22, '#3ddc84'], [80, 110, 12, '#ff5b5b'], [110, 82, 28, '#3ddc84'], [140, 62, 26, '#3ddc84'], [170, 34, 30, '#3ddc84']].map(([x, y, h, c]: any, i) =>
+        <g key={i}><line x1={x + 9} x2={x + 9} y1={y - 8} y2={y + h + 8} stroke={c} strokeWidth="3" /><rect x={x} y={y} width="18" height={h} rx="3" fill={c} /></g>)}
+      <path d="M20 128 L60 112 L90 116 L120 92 L150 72 L180 44" stroke="#c8ffd9" strokeWidth="3" fill="none" opacity=".8" />
+    </S>;
+    case 'wheel': return <S>
+      <g transform="translate(110 78)">{Array.from({ length: 10 }).map((_, i) => <path key={i} d={`M0 0 L${62 * Math.cos(i * 0.628)} ${62 * Math.sin(i * 0.628)} A62 62 0 0 1 ${62 * Math.cos((i + 1) * 0.628)} ${62 * Math.sin((i + 1) * 0.628)} Z`} fill={i % 2 ? '#0f6d72' : ['#3ddc84', '#ffd23f', '#3d8bff', '#ff5b8a', '#b06bff'][(i / 2) % 5]} />)}
+        <circle r="62" fill="none" stroke="#fff" strokeWidth="5" /><circle r="12" fill="#fff" /></g>
+      <path d="M40 66 L72 78 L40 90 Z" fill="#fff" />
+    </S>;
+    case 'mines': return <S>
+      <circle cx="78" cy="90" r="40" fill="#20263a" /><circle cx="66" cy="78" r="12" fill="#fff" opacity=".18" />
+      <path d="M100 60 q 14 -18 30 -10" stroke="#c9a46a" strokeWidth="5" fill="none" /><circle cx="132" cy="50" r="7" fill="#ffd23f" /><circle cx="132" cy="50" r="13" fill="#ffd23f" opacity=".3" />
+      <g transform="translate(118 64)"><path d="M0 18 L18 0 H52 L70 18 L35 62 Z" fill="#7fd3ff" stroke="#fff" strokeWidth="2" /><path d="M0 18 H70 M18 0 L28 18 L35 62 M52 0 L42 18 L35 62" stroke="#fff" strokeWidth="1.5" opacity=".7" fill="none" /></g>
+    </S>;
+    case 'escape': return <S>
+      {Array.from({ length: 5 }).map((_, r) => Array.from({ length: r + 3 }).map((__, c) => <circle key={`${r}${c}`} cx={100 + (c - (r + 2) / 2) * 26} cy={28 + r * 24} r="4" fill="#fff" opacity=".75" />))}
+      <circle cx="113" cy="70" r="11" fill="#ff5bd8" /><circle cx="109" cy="66" r="3" fill="#fff" opacity=".7" />
+      <path d="M113 70 Q 100 48 92 22" stroke="#ff9cf0" strokeWidth="3" fill="none" strokeDasharray="3 5" />
+      {[['#ff5b5b', 26], ['#ffd23f', 60], ['#3ddc84', 94], ['#ffd23f', 128], ['#ff5b5b', 162]].map(([c, x]: any) => <rect key={x} x={x - 14} y="150" width="28" height="12" rx="4" fill={c} opacity=".85" />)}
+    </S>;
+    case 'ladder': return <S>
+      {[0, 1, 2].map(r => [0, 1, 2].map(c => {
+        const st = (r === 2 && c === 0) || (r === 1 && c === 1) ? 'ok' : (r === 1 && c === 2) ? 'bad' : '';
+        return <g key={`${r}${c}`}><rect x={26 + c * 52} y={18 + r * 50} width="44" height="40" rx="10" fill={st === 'ok' ? '#3ddc84' : st === 'bad' ? '#ff4d6d' : '#2a2370'} />
+          {st === 'ok' && <path d={`M${38 + c * 52} ${38 + r * 50} l7 7 l14 -14`} stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" />}
+          {st === 'bad' && <path d={`M${40 + c * 52} ${30 + r * 50} l16 16 m0 -16 l-16 16`} stroke="#fff" strokeWidth="4" strokeLinecap="round" />}</g>;
+      }))}
+    </S>;
+    case 'coinflip': return <S>
+      <ellipse cx="100" cy="150" rx="46" ry="8" fill="#000" opacity=".25" />
+      <circle cx="100" cy="80" r="52" fill="#d99a1e" /><circle cx="100" cy="76" r="52" fill="#ffc83d" /><circle cx="100" cy="76" r="40" fill="none" stroke="#e0a526" strokeWidth="4" />
+      <path d="M82 62 h36 l-18 32 z M100 62 v32" stroke="#a8700f" strokeWidth="4" fill="none" strokeLinejoin="round" />
+      <path d="M62 54 a 46 46 0 0 1 30 -26" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".6" fill="none" />
+    </S>;
+    case 'blocks': return <S>
+      {[[26, 70, '#ff8a3d'], [76, 46, '#b06bff'], [126, 70, '#3ddc84']].map(([x, y, c]: any, i) => <g key={i}>
+        <rect x={x} y={y} width="50" height="50" rx="8" fill={c} /><rect x={x} y={y} width="50" height="14" rx="6" fill="#fff" opacity=".25" />
+        <rect x={x + 21} y={y} width="8" height="50" fill="#fff" opacity=".5" /><text x={x + 25} y={y + 40} fontSize="22" fontWeight="900" fill="#fff" textAnchor="middle">?</text></g>)}
+    </S>;
+    case 'race': return <S>
+      {[40, 72, 104].map((y, i) => <g key={y}><rect x="0" y={y} width="200" height="24" rx="12" fill="#fff" opacity=".08" /><circle cx={[150, 110, 80][i]} cy={y + 12} r="10" fill={['#ffd23f', '#3d8bff', '#ff5b8a'][i]} />
+        <path d={`M${[150, 110, 80][i] - 16} ${y + 12} h-${[40, 30, 22][i]}`} stroke="#fff" strokeWidth="3" opacity=".35" strokeLinecap="round" /></g>)}
+      <g>{Array.from({ length: 8 }).map((_, i) => <rect key={i} x={i % 2 ? 182 : 174} y={36 + i * 12} width="8" height="12" fill={i % 2 ? '#fff' : '#111'} />)}</g>
+    </S>;
+  }
+  return null;
+}
+
+type GameCard = { id: string; title: string; tag: 'Solo' | 'PvP'; isNew?: boolean; bg: string; wide?: boolean };
 const GAME_CARDS: GameCard[] = [
-  { id: 'crash', title: 'Crash', tag: 'Solo', isNew: true, wide: true, live: true, bg: 'linear-gradient(135deg,#ff3d6e 0%,#7a2cff 55%,#1b1f4a 100%)', art: (
-    <svg viewBox="0 0 200 120" className="absolute right-0 bottom-0 w-[64%] h-full">
-      <path d="M10 112 C 80 108, 130 80, 175 20" stroke="#fff" strokeWidth="7" fill="none" strokeLinecap="round" opacity=".95" />
-      <path d="M10 112 C 80 108, 130 80, 175 20 L175 120 L10 120 Z" fill="#fff" opacity=".12" />
-      <text x="180" y="22" fontSize="40" textAnchor="middle" dominantBaseline="middle">🚀</text>
-    </svg>) },
-  { id: 'arena', title: 'Arena', tag: 'PvP', bg: 'linear-gradient(135deg,#1f8bff,#2b6bff)', art: <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[64px]">⚔️</div> },
-  { id: 'snakes', title: 'Snakes', tag: 'Solo', isNew: true, bg: 'linear-gradient(160deg,#1f6b45,#0f3d29)', art: <div className="absolute inset-x-0 top-4 text-center text-[58px]">🎲🐍</div> },
-  { id: 'trading', title: 'Trading', tag: 'Solo', isNew: true, bg: 'linear-gradient(160deg,#1b6b4a,#0c3326)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">📈</div> },
-  { id: 'wheel', title: 'Wheel', tag: 'Solo', bg: 'linear-gradient(160deg,#16a37f,#0d5f8a)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">🎡</div> },
-  { id: 'mines', title: 'Mines', tag: 'Solo', isNew: true, bg: 'linear-gradient(160deg,#3a5bd9,#22307a)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">💎💣</div> },
-  { id: 'escape', title: 'Escape', tag: 'Solo', bg: 'linear-gradient(160deg,#5a2bd9,#120a3d)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">🌀</div> },
-  { id: 'ladder', title: 'Ladder', tag: 'Solo', bg: 'linear-gradient(160deg,#3b2a8a,#170f40)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">🪜</div> },
-  { id: 'coinflip', title: 'Coinflip', tag: 'Solo', bg: 'linear-gradient(160deg,#2b7bff,#123b8a)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">🪙</div> },
-  { id: 'blocks', title: 'Blocks', tag: 'Solo', bg: 'linear-gradient(160deg,#4aa3ff,#1c5fd1)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">🧱</div> },
-  { id: 'race', title: 'Race', tag: 'PvP', bg: 'linear-gradient(160deg,#8a3bd9,#3d1470)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">🏁</div> },
+  { id: 'crash', title: 'Crash', tag: 'Solo', isNew: true, wide: true, bg: 'linear-gradient(135deg,#ff3d6e 0%,#7a2cff 55%,#1b1f4a 100%)' },
+  { id: 'arena', title: 'Arena', tag: 'PvP', bg: 'linear-gradient(150deg,#2f8cff,#1b4fd1)' },
+  { id: 'race', title: 'Race', tag: 'PvP', bg: 'linear-gradient(160deg,#9a45e8,#3d1470)' },
+  { id: 'snakes', title: 'Snakes', tag: 'Solo', isNew: true, bg: 'linear-gradient(160deg,#1f7a4d,#0c3322)' },
+  { id: 'trading', title: 'Trading', tag: 'Solo', isNew: true, bg: 'linear-gradient(160deg,#17694a,#0a2b20)' },
+  { id: 'wheel', title: 'Wheel', tag: 'Solo', bg: 'linear-gradient(160deg,#16a37f,#0d5f8a)' },
+  { id: 'mines', title: 'Mines', tag: 'Solo', isNew: true, bg: 'linear-gradient(160deg,#3d63e0,#1f2c75)' },
+  { id: 'escape', title: 'Escape', tag: 'Solo', bg: 'linear-gradient(160deg,#5a2bd9,#120a3d)' },
+  { id: 'ladder', title: 'Ladder', tag: 'Solo', bg: 'linear-gradient(160deg,#3b2a8a,#140c38)' },
+  { id: 'coinflip', title: 'Coinflip', tag: 'Solo', bg: 'linear-gradient(160deg,#2b7bff,#0f2f75)' },
+  { id: 'blocks', title: 'Blocks', tag: 'Solo', bg: 'linear-gradient(160deg,#4aa3ff,#1c4fb8)' },
 ];
+
+type GameCtx = { balance: number | null; setBalance: (n: number) => void; openWallet: () => void; me: any; sound: boolean; toggleSound: () => void; onBack: () => void };
 
 function GamesPage({ tgUser, activeAddress, onConnect, payWithWallet }: { tgUser: any; activeAddress: string; onConnect: () => void; payWithWallet: (tx: any) => Promise<any> }) {
   const [open, setOpen] = useState<string>('');
-  const [toast, setToast] = useState('');
-  const flash = (t: string) => { setToast(t); setTimeout(() => setToast(''), 1800); };
-  if (open === 'crash') return <CrashGame tgUser={tgUser} activeAddress={activeAddress} onConnect={onConnect} payWithWallet={payWithWallet} onBack={() => setOpen('')} />;
+  const [balance, setBalance] = useState<number | null>(null);
+  const [wallet, setWallet] = useState(false);
+  const [sound, setSound] = useState(sfx.isOn());
+  useEffect(() => { gamesApi('balance').then(j => setBalance(j.balance)).catch(() => {}); }, []);
+  useEffect(() => { document.getElementById('mk-scroll')?.scrollTo(0, 0); if (!open) sfx.engineStop(); }, [open]);
+  const ctx: GameCtx = {
+    balance, setBalance, me: tgUser, sound,
+    openWallet: () => setWallet(true),
+    toggleSound: () => { const v = !sound; sfx.setOn(v); setSound(v); if (v) sfx.click(); },
+    onBack: () => { sfx.click(); setOpen(''); },
+  };
+  const view = (() => {
+    switch (open) {
+      case 'crash': return <CrashGame ctx={ctx} />;
+      case 'coinflip': return <CoinflipGame ctx={ctx} />;
+      case 'trading': return <TradingGame ctx={ctx} />;
+      case 'wheel': return <WheelGame ctx={ctx} />;
+      case 'blocks': return <BlocksGame ctx={ctx} />;
+      case 'escape': return <EscapeGame ctx={ctx} />;
+      case 'mines': return <MinesGame ctx={ctx} />;
+      case 'ladder': return <LadderGame ctx={ctx} />;
+      case 'snakes': return <SnakesGame ctx={ctx} />;
+      case 'arena': return <PotGame ctx={ctx} room="arena" />;
+      case 'race': return <PotGame ctx={ctx} room="race" />;
+    }
+    return null;
+  })();
   return (
-    <div className="mk-up px-3.5 pt-4 pb-4">
-      <h1 className="text-[22px] font-extrabold tracking-tight mb-3">Games</h1>
-      <div className="grid grid-cols-2 gap-3">
-        {GAME_CARDS.map((g, i) => (
-          <button key={g.id} onClick={() => { haptic('light'); if (g.live) setOpen(g.id); else flash(`${g.title} is coming soon`); }}
-            className={`mk-press mk-up relative overflow-hidden rounded-[26px] text-left border-0 outline-none ${g.wide ? 'col-span-2 h-[150px]' : 'aspect-square'}`}
-            style={{ background: g.bg, animationDelay: `${i * 35}ms` }}>
-            {g.art}
-            <div className="absolute left-3 top-3 flex gap-1.5">
-              {g.isNew && <span className="h-[26px] px-2.5 rounded-full bg-[#ff5a1f] text-white text-[12px] font-extrabold flex items-center gap-1">🔥 NEW</span>}
-              <span className="h-[26px] px-2.5 rounded-full bg-black/30 backdrop-blur text-white text-[12px] font-extrabold flex items-center">{g.tag === 'PvP' ? '⚔ PvP' : 'Solo'}</span>
-              {g.live ? <span className="h-[26px] px-2.5 rounded-full bg-black/30 text-[#3ddc84] text-[12px] font-extrabold flex items-center gap-1"><span className="w-[7px] h-[7px] rounded-full bg-[#3ddc84]"></span>Live</span>
-                : <span className="h-[26px] px-2.5 rounded-full bg-black/30 text-white/70 text-[12px] font-bold flex items-center">Soon</span>}
-            </div>
-            <div className={`absolute left-3.5 bottom-3 font-black text-white tracking-tight drop-shadow-[0_2px_6px_rgba(0,0,0,.45)] ${g.wide ? 'text-[38px]' : 'text-[30px]'}`}>{g.title}</div>
-          </button>
-        ))}
-      </div>
-      {toast && <div className="mk-pop fixed left-1/2 -translate-x-1/2 bottom-[100px] z-50 px-4 py-2.5 rounded-full bg-[#1c1f24] border border-white/15 text-[13px] font-bold text-white">{toast}</div>}
-    </div>
+    <>
+      {view || (
+        <div className="mk-up px-3.5 pt-4 pb-4">
+          <div className="flex items-center gap-2 mb-3">
+            <h1 className="text-[22px] font-extrabold tracking-tight flex-1">Games</h1>
+            <SoundBtn ctx={ctx} />
+            <BalancePill ctx={ctx} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {GAME_CARDS.map((g, i) => (
+              <button key={g.id} onClick={() => { sfx.unlock(); sfx.click(); haptic('light'); setOpen(g.id); }}
+                className={`mk-press mk-up relative overflow-hidden rounded-[26px] text-left border-0 outline-none ${g.wide ? 'col-span-2 h-[160px]' : 'aspect-square'}`}
+                style={{ background: g.bg, animationDelay: `${i * 35}ms` }}>
+                <GameArt id={g.id} />
+                <div className="absolute left-2.5 top-2.5 right-2.5 flex gap-1 flex-nowrap overflow-hidden">
+                  {g.isNew && <span className="shrink-0 whitespace-nowrap h-[22px] px-2 rounded-full bg-[#ff5a1f] text-white text-[11px] font-extrabold flex items-center gap-0.5">🔥 NEW</span>}
+                  <span className="shrink-0 whitespace-nowrap h-[22px] px-2 rounded-full bg-black/30 text-white text-[11px] font-extrabold flex items-center">{g.tag === 'PvP' ? '⚔ PvP' : 'Solo'}</span>
+                </div>
+                <div className={`absolute left-3.5 bottom-2.5 font-black text-white tracking-tight drop-shadow-[0_2px_6px_rgba(0,0,0,.5)] ${g.wide ? 'text-[38px]' : 'text-[28px]'}`}>{g.title}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {wallet && <WalletSheet ctx={ctx} activeAddress={activeAddress} onConnect={onConnect} payWithWallet={payWithWallet} onClose={() => setWallet(false)} />}
+    </>
   );
 }
 
-function CrashGame({ tgUser, activeAddress, onConnect, payWithWallet, onBack }: { tgUser: any; activeAddress: string; onConnect: () => void; payWithWallet: (tx: any) => Promise<any>; onBack: () => void }) {
+function SoundBtn({ ctx }: { ctx: GameCtx }) {
+  return <button onClick={ctx.toggleSound} aria-label="Sound" className="mk-press w-[38px] h-[38px] rounded-full bg-[#1c1f24] border border-white/15 flex items-center justify-center text-white outline-none">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" />{ctx.sound ? <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" /> : <path d="M17 9l5 6M22 9l-5 6" />}</svg>
+  </button>;
+}
+function BalancePill({ ctx }: { ctx: GameCtx }) {
+  return <button onClick={() => { sfx.click(); ctx.openWallet(); }} className="mk-press h-[38px] pl-3 pr-1.5 rounded-full bg-[#1c1f24] border border-white/15 flex items-center gap-1.5 text-white outline-none">
+    <TonIcon size={16} /><span className="text-[15px] font-extrabold tabular-nums">{ctx.balance === null ? '…' : fmtTon(ctx.balance)}</span>
+    <span className="w-[26px] h-[26px] rounded-full bg-[#2481cc] flex items-center justify-center text-[18px] font-bold leading-none">+</span>
+  </button>;
+}
+function GameShell({ ctx, title, children }: { ctx: GameCtx; title: string; children: React.ReactNode }) {
+  return (
+    <div className="mk-up px-3.5 pt-3 pb-4">
+      <div className="flex items-center gap-2">
+        <button onClick={ctx.onBack} aria-label="Back" className="mk-press w-[38px] h-[38px] rounded-full bg-[#1c1f24] border border-white/15 flex items-center justify-center text-white outline-none">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <h1 className="text-[21px] font-extrabold tracking-tight flex-1 truncate">{title}</h1>
+        <SoundBtn ctx={ctx} />
+        <BalancePill ctx={ctx} />
+      </div>
+      {children}
+    </div>
+  );
+}
+const fieldCls = 'w-full h-[46px] rounded-[12px] bg-[#1a2230] border border-white/10 px-3 text-[16px] font-bold text-white outline-none focus:border-[#2481cc] disabled:opacity-60';
+function BetInput({ ctx, amount, setAmount, disabled, label = 'Bet (TON)' }: { ctx: GameCtx; amount: string; setAmount: (s: string) => void; disabled?: boolean; label?: string }) {
+  const set = (v: number) => setAmount(String(Math.max(0.1, Math.round(v * 100) / 100)));
+  return <div>
+    <div className="text-[12px] font-bold text-[#8794a8] mb-1">{label}</div>
+    <div className="flex gap-1.5">
+      <input disabled={disabled} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} className={fieldCls} />
+      {[['½', () => set(Number(amount) / 2)], ['2x', () => set(Number(amount) * 2)], ['Max', () => set(Math.min(10, ctx.balance || 0))]].map(([l, f]: any) => (
+        <button key={l} disabled={disabled} onClick={() => { sfx.click(); f(); }} className="mk-press shrink-0 w-[48px] h-[46px] rounded-[12px] bg-[#1a2230] text-[13px] font-extrabold text-[#c3cbd6] border-0 disabled:opacity-50">{l}</button>
+      ))}
+    </div>
+  </div>;
+}
+const BigBtn = ({ onClick, disabled, children, color = '#2481cc', text = '#fff' }: any) => (
+  <button disabled={disabled} onClick={() => { sfx.unlock(); onClick(); }} className="mk-press w-full h-[54px] rounded-[16px] text-[17px] font-extrabold border-0 disabled:opacity-60" style={{ background: color, color: text }}>{children}</button>
+);
+function ResultBar({ res }: { res: { win: number; mult: number; amount?: number } | null }) {
+  if (!res) return null;
+  const won = res.win > 0;
+  return <div className={`mk-pop mt-3 rounded-[14px] px-3.5 py-2.5 text-center text-[15px] font-extrabold ${won ? 'bg-[#3ddc84]/15 border border-[#3ddc84]/40 text-[#3ddc84]' : 'bg-[#ff5b5b]/12 border border-[#ff5b5b]/40 text-[#ff8a8a]'}`}>
+    {won ? `You won ${res.win.toFixed(2)} TON (${fmtX(res.mult)})` : 'No luck this time'}
+  </div>;
+}
+const ErrLine = ({ err }: { err: string }) => err ? <div className="mt-2 text-center text-[13px] font-semibold text-[#ff8a8a]">{err}</div> : null;
+const FairNote = () => <div className="mt-4 text-center text-[11.5px] leading-[16px] text-[#6f7c90]">🔒 Results are made on the MRKT server, never on your phone.</div>;
+const finish = (ctx: GameCtx, j: any, setRes: any, amount?: number) => {
+  if (typeof j.balance === 'number') ctx.setBalance(j.balance);
+  setRes({ win: j.win || 0, mult: j.mult || 0, amount });
+  if (j.win > 0) { sfx.win(); haptic('success'); } else { sfx.lose(); haptic('error'); }
+};
+
+// ---- Deposit / withdraw (shared balance for all games, via api/crash.js) ----
+function WalletSheet({ ctx, activeAddress, onConnect, payWithWallet, onClose }: { ctx: GameCtx; activeAddress: string; onConnect: () => void; payWithWallet: (tx: any) => Promise<any>; onClose: () => void }) {
+  const [tab, setTab] = useState<'deposit' | 'withdraw'>('deposit');
+  const [depAmount, setDepAmount] = useState('1');
+  const [depCode, setDepCode] = useState('');
+  const [msg, setMsg] = useState('');
+  const [wd, setWd] = useState('');
+  const [busy, setBusy] = useState(false);
+  const startDeposit = async () => {
+    if (!activeAddress) { onConnect(); return; }
+    const ton = Number(depAmount);
+    if (!(ton >= 0.1)) { setMsg('Minimum deposit 0.1 TON'); return; }
+    setBusy(true); setMsg('');
+    try {
+      const j = await crashApi('depositStart');
+      setDepCode(j.code);
+      await payWithWallet({ validUntil: Math.floor(Date.now() / 1000) + 600, network: '-239', messages: [{ address: j.wallet, amount: BigInt(Math.round(ton * 1e9)).toString(), payload: commentPayload(j.code) }] } as any);
+      setMsg('Sent! Waiting for the blockchain…');
+      for (let i = 0; i < 20; i++) {
+        await new Promise(r => setTimeout(r, 4000));
+        const c = await crashApi('depositCheck', { code: j.code });
+        if (c.found) { ctx.setBalance(c.balance); setMsg(`✅ ${c.ton} TON added to your balance`); sfx.coin(); haptic('success'); setDepCode(''); return; }
+      }
+      setMsg('Not seen yet. Tap "Check again" in a minute.');
+    } catch (e: any) { setMsg(e.message || 'Cancelled'); } finally { setBusy(false); }
+  };
+  const checkDeposit = async () => {
+    if (!depCode) return; setBusy(true);
+    try { const c = await crashApi('depositCheck', { code: depCode }); if (c.found) { ctx.setBalance(c.balance); setMsg(`✅ ${c.ton} TON added`); setDepCode(''); sfx.coin(); } else setMsg('Not seen yet, try again shortly.'); }
+    catch (e: any) { setMsg(e.message); } finally { setBusy(false); }
+  };
+  const withdraw = async () => {
+    if (!activeAddress) { onConnect(); return; }
+    setBusy(true); setMsg('');
+    try { const j = await crashApi('withdraw', { amount: Number(wd), wallet: activeAddress }); ctx.setBalance(j.balance); setMsg(`✅ Request ${j.id} sent. TON arrives after MRKT approves it.`); setWd(''); }
+    catch (e: any) { setMsg(e.message); } finally { setBusy(false); }
+  };
+  return createPortal(
+    <div className="fixed inset-0 z-[70] bg-black/60 flex items-end justify-center mk-fade" onClick={() => !busy && onClose()}>
+      <div className="mk-sheet-in w-full max-w-md bg-[#121820] rounded-t-[26px] border-t border-white/10 px-4 pt-4 pb-8" onClick={e => e.stopPropagation()}>
+        <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-3"></div>
+        <div className="flex gap-1.5 p-1 rounded-[12px] bg-[#1a2230] mb-4">
+          {(['deposit', 'withdraw'] as const).map(s => <button key={s} onClick={() => { setTab(s); setMsg(''); }} className={`flex-1 h-[36px] rounded-[9px] text-[14px] font-extrabold border-0 ${tab === s ? 'bg-[#2481cc] text-white' : 'bg-transparent text-[#8794a8]'}`}>{s === 'deposit' ? 'Deposit' : 'Withdraw'}</button>)}
+        </div>
+        {tab === 'deposit' ? (<>
+          <div className="text-[13px] text-[#8794a8] mb-2">Send TON from your wallet. It's added to your games balance once the blockchain confirms it.</div>
+          <input inputMode="decimal" value={depAmount} onChange={e => setDepAmount(e.target.value.replace(/[^0-9.]/g, ''))} className={fieldCls} />
+          <div className="mt-3"><BigBtn disabled={busy} onClick={startDeposit}>{activeAddress ? `Deposit ${depAmount || 0} TON` : 'Connect wallet'}</BigBtn></div>
+          {depCode && !busy && <button onClick={checkDeposit} className="mk-press mt-2 w-full h-[44px] rounded-[14px] bg-[#1a2230] text-[#8fc4ff] text-[14px] font-bold border-0">Check again</button>}
+        </>) : (<>
+          <div className="text-[13px] text-[#8794a8] mb-2">Balance: <b className="text-white">{fmtTon(ctx.balance || 0)} TON</b>. Sent to your connected wallet after MRKT approves it.</div>
+          <input inputMode="decimal" placeholder="Amount" value={wd} onChange={e => setWd(e.target.value.replace(/[^0-9.]/g, ''))} className={fieldCls} />
+          <div className="mt-3"><BigBtn disabled={busy} onClick={withdraw}>{activeAddress ? 'Request withdrawal' : 'Connect wallet'}</BigBtn></div>
+        </>)}
+        {msg && <div className="mt-3 text-center text-[13px] font-semibold text-[#c3cbd6]">{msg}</div>}
+      </div>
+    </div>, document.body);
+}
+
+// ================= Crash =================
+type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; kind: 'fire' | 'spark' | 'smoke' | 'ring' | 'debris'; rot?: number; vr?: number };
+function CrashGame({ ctx }: { ctx: GameCtx }) {
   const [round, setRound] = useState<any>(null);
   const [bets, setBets] = useState<any[]>([]);
   const [hist, setHist] = useState<any[]>([]);
-  const [balance, setBalance] = useState<number | null>(null);
   const [amount, setAmount] = useState('1');
   const [auto, setAuto] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [mult, setMult] = useState(1);
-  const [sheet, setSheet] = useState<'' | 'deposit' | 'withdraw' | 'fair'>('');
-  const [depAmount, setDepAmount] = useState('1');
-  const [depCode, setDepCode] = useState('');
-  const [depMsg, setDepMsg] = useState('');
-  const [wdAmount, setWdAmount] = useState('');
+  const [fair, setFair] = useState(false);
   const [win, setWin] = useState<{ mult: number; win: number } | null>(null);
   const offset = useRef(0);
   const roundRef = useRef<any>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const lastId = useRef(0);
-  const myId = tgUser?.id;
+  const boxRef = useRef<HTMLDivElement>(null);
+  const parts = useRef<Particle[]>([]);
+  const seenRun = useRef(0);
+  const boomed = useRef(0);
+  const lastJet = useRef({ x: 0, y: 0 });
+  const lastTick = useRef(0);
+  const myId = ctx.me?.id;
   const myBet = bets.find(b => b.uid === myId);
-
   const serverNow = () => Date.now() + offset.current;
   const apply = (j: any) => {
     if (j.now) offset.current = j.now - Date.now();
     if (j.round) { roundRef.current = j.round; setRound(j.round); }
     if (j.bets) setBets(j.bets);
     if (j.hist) setHist(j.hist);
-    if (typeof j.balance === 'number') setBalance(j.balance);
+    if (typeof j.balance === 'number') ctx.setBalance(j.balance);
   };
 
-  // Polling: only as often as needed (keeps the Upstash free plan alive)
   useEffect(() => {
     let alive = true; let t: any;
     const load = async (first = false) => {
       let wait = 1500;
       try {
         const prev = roundRef.current;
-        const needHist = first || !prev || prev.id !== lastId.current || (prev.phase !== 'crashed');
-        const j = await crashApi('state', { withHist: first || needHist, withBal: first || (prev && prev.phase !== 'crashed') });
+        const j = await crashApi('state', { withHist: first || !prev || prev.phase !== 'crashed', withBal: first || (prev && prev.phase !== 'crashed') });
         if (!alive) return;
-        if (j.round.phase === 'crashed' && prev && prev.phase !== 'crashed' && prev.id === j.round.id) haptic('heavy');
-        lastId.current = j.round.id;
         apply(j); setErr('');
         const now = j.now;
         if (j.round.phase === 'betting') wait = Math.min(2500, Math.max(150, j.round.betEnd - now + 120));
-        else if (j.round.phase === 'running') wait = 900;
+        else if (j.round.phase === 'running') wait = 800;
         else wait = Math.max(300, (j.round.nextAt || now + 2000) - now + 150);
       } catch (e: any) { if (alive) setErr(e.message); wait = 3000; }
       if (alive) t = setTimeout(() => load(), wait);
     };
     load(true);
-    return () => { alive = false; clearTimeout(t); };
+    return () => { alive = false; clearTimeout(t); sfx.engineStop(); };
   }, []);
 
-  // Smooth multiplier + chart, drawn from the server clock
+  const explode = (x: number, y: number) => {
+    const P = parts.current;
+    P.push({ x, y, vx: 0, vy: 0, life: 0, max: 0.6, r: 8, kind: 'ring' });
+    for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, s = 40 + Math.random() * 120; P.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0, max: 0.5 + Math.random() * 0.5, r: 10 + Math.random() * 18, kind: 'fire' }); }
+    for (let i = 0; i < 40; i++) { const a = Math.random() * Math.PI * 2, s = 150 + Math.random() * 320; P.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life: 0, max: 0.6 + Math.random() * 0.8, r: 1.5 + Math.random() * 2, kind: 'spark' }); }
+    for (let i = 0; i < 10; i++) { const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 160; P.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, life: 0, max: 1.4 + Math.random(), r: 3 + Math.random() * 5, kind: 'debris', rot: Math.random() * 6, vr: (Math.random() - 0.5) * 14 }); }
+    for (let i = 0; i < 18; i++) { const a = Math.random() * Math.PI * 2, s = 10 + Math.random() * 50; P.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 25, life: -Math.random() * 0.2, max: 1.6 + Math.random() * 1.2, r: 12 + Math.random() * 14, kind: 'smoke' }); }
+    const el = boxRef.current;
+    if (el) { el.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-7px,5px)' }, { transform: 'translate(6px,-6px)' }, { transform: 'translate(-4px,3px)' }, { transform: 'translate(2px,-2px)' }, { transform: 'translate(0,0)' }], { duration: 450, easing: 'ease-out' }); }
+  };
+
   useEffect(() => {
-    let raf = 0;
-    const draw = () => {
+    let raf = 0; let lastT = performance.now();
+    const draw = (nowPerf: number) => {
+      const dt = Math.min(0.05, (nowPerf - lastT) / 1000); lastT = nowPerf;
       const r = roundRef.current; const c = canvasRef.current;
       if (r && c) {
         const now = serverNow();
         let m = 1, t = 0;
-        if (r.phase === 'crashed') { m = r.crash; t = Math.log(Math.max(1, r.crash)) / CRASH_GROWTH; }
-        else if (now >= r.betEnd) { t = now - r.betEnd; m = Math.floor(Math.exp(CRASH_GROWTH * t) * 100) / 100; }
+        const crashed = r.phase === 'crashed';
+        if (crashed) { m = r.crash; t = Math.log(Math.max(1, r.crash)) / CRASH_GROWTH; }
+        else if (now >= r.betEnd) { t = now - r.betEnd; m = Math.floor(Math.exp(CRASH_GROWTH * t) * 100) / 100; seenRun.current = r.id; }
+        else if (r.betEnd - now < 3200 && Math.floor((r.betEnd - now) / 1000) !== lastTick.current) { lastTick.current = Math.floor((r.betEnd - now) / 1000); sfx.tick(); }
         setMult(m);
+        if (!crashed && now >= r.betEnd) { sfx.engineStart(); sfx.engineSet(m); } else sfx.engineStop();
         const dpr = window.devicePixelRatio || 1; const W = c.clientWidth, H = c.clientHeight;
         if (c.width !== W * dpr) { c.width = W * dpr; c.height = H * dpr; }
         const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
         g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1;
         for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, (H * i) / 4); g.lineTo(W, (H * i) / 4); g.stroke(); }
         if (t > 0) {
-          const maxT = Math.max(8000, t * 1.15), maxM = Math.max(2, m * 1.15);
-          const X = (tt: number) => 8 + (tt / maxT) * (W - 16);
-          const Y = (mm: number) => H - 10 - ((mm - 1) / (maxM - 1)) * (H - 30);
-          const col = r.phase === 'crashed' ? '#ff5b5b' : '#3ddc84';
-          g.beginPath(); g.moveTo(X(0), Y(1));
-          const steps = 60; for (let i = 1; i <= steps; i++) { const tt = (t * i) / steps; g.lineTo(X(tt), Y(Math.exp(CRASH_GROWTH * tt))); }
-          const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, col + '55'); grad.addColorStop(1, col + '00');
+          const maxT = Math.max(8000, t * 1.25), maxM = Math.max(2, m * 1.25);
+          const X = (tt: number) => 10 + (tt / maxT) * (W - 20);
+          const Y = (mm: number) => H - 12 - ((mm - 1) / (maxM - 1)) * (H - 50);
+          const col = crashed ? '#ff5b5b' : '#3ddc84';
+          const steps = 70;
+          const trace = () => { g.beginPath(); g.moveTo(X(0), Y(1)); for (let i = 1; i <= steps; i++) { const tt = (t * i) / steps; g.lineTo(X(tt), Y(Math.exp(CRASH_GROWTH * tt))); } };
+          trace(); const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, col + '55'); grad.addColorStop(1, col + '00');
           g.lineTo(X(t), H); g.lineTo(X(0), H); g.closePath(); g.fillStyle = grad; g.fill();
-          g.beginPath(); g.moveTo(X(0), Y(1)); for (let i = 1; i <= steps; i++) { const tt = (t * i) / steps; g.lineTo(X(tt), Y(Math.exp(CRASH_GROWTH * tt))); }
-          g.strokeStyle = col; g.lineWidth = 4; g.lineCap = 'round'; g.stroke();
-          g.font = '26px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.fillText(r.phase === 'crashed' ? '💥' : '🚀', X(t), Y(Math.exp(CRASH_GROWTH * t)) - 6);
+          trace(); g.strokeStyle = col; g.lineWidth = 4; g.lineCap = 'round'; g.shadowColor = col; g.shadowBlur = 12; g.stroke(); g.shadowBlur = 0;
+          const jx = X(t), jy = Y(Math.exp(CRASH_GROWTH * t));
+          lastJet.current = { x: jx, y: jy };
+          if (crashed && boomed.current !== r.id && seenRun.current === r.id) { boomed.current = r.id; explode(jx, jy); sfx.engineStop(); sfx.boom(); haptic('heavy'); }
+          if (crashed && seenRun.current !== r.id) boomed.current = r.id;
+          if (!crashed) {
+            const t2 = Math.max(0, t - 400); const ang = Math.atan2(jy - Y(Math.exp(CRASH_GROWTH * t2)), jx - X(t2));
+            g.save(); g.translate(jx, jy); g.rotate(ang);
+            const fl = 18 + Math.random() * 14;
+            const fg = g.createLinearGradient(-44 - fl, 0, -40, 0); fg.addColorStop(0, 'rgba(255,90,0,0)'); fg.addColorStop(0.5, 'rgba(255,150,30,.85)'); fg.addColorStop(1, 'rgba(255,255,200,1)');
+            g.fillStyle = fg; g.beginPath(); g.moveTo(-40, -5); g.quadraticCurveTo(-44 - fl, 0, -40, 5); g.closePath(); g.fill();
+            const img = getJet(); if (img && img.complete) g.drawImage(img, -48, -20, 100, 41);
+            g.restore();
+          }
+        }
+        // explosion particles
+        const P = parts.current;
+        for (let i = P.length - 1; i >= 0; i--) {
+          const p = P[i]; p.life += dt; if (p.life > p.max) { P.splice(i, 1); continue; } if (p.life < 0) continue;
+          const k = p.life / p.max;
+          if (p.kind === 'ring') { g.strokeStyle = `rgba(255,220,160,${1 - k})`; g.lineWidth = 4 * (1 - k) + 1; g.beginPath(); g.arc(p.x, p.y, 10 + k * 110, 0, Math.PI * 2); g.stroke(); continue; }
+          p.x += p.vx * dt; p.y += p.vy * dt;
+          if (p.kind === 'spark' || p.kind === 'debris') { p.vy += 380 * dt; p.vx *= 0.99; }
+          else { p.vx *= 0.92; p.vy *= 0.92; if (p.kind === 'smoke') p.vy -= 12 * dt; }
+          if (p.kind === 'fire') {
+            const rr = p.r * (0.6 + k * 1.2); const fg = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, rr);
+            fg.addColorStop(0, `rgba(255,255,210,${1 - k})`); fg.addColorStop(0.35, `rgba(255,170,40,${0.9 * (1 - k)})`); fg.addColorStop(1, 'rgba(200,40,0,0)');
+            g.fillStyle = fg; g.beginPath(); g.arc(p.x, p.y, rr, 0, Math.PI * 2); g.fill();
+          } else if (p.kind === 'spark') {
+            g.strokeStyle = `rgba(255,${200 - k * 120},80,${1 - k})`; g.lineWidth = p.r; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); g.stroke();
+          } else if (p.kind === 'debris') {
+            p.rot! += p.vr! * dt; g.save(); g.translate(p.x, p.y); g.rotate(p.rot!); g.fillStyle = `rgba(${k < 0.3 ? '255,180,90' : '90,100,120'},${1 - k})`; g.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); g.restore();
+          } else {
+            const rr = p.r * (1 + k * 2.2); g.fillStyle = `rgba(70,70,80,${0.45 * (1 - k)})`; g.beginPath(); g.arc(p.x, p.y, rr, 0, Math.PI * 2); g.fill();
+          }
         }
       }
       raf = requestAnimationFrame(draw);
@@ -4151,78 +4509,36 @@ function CrashGame({ tgUser, activeAddress, onConnect, payWithWallet, onBack }: 
   const localPhase = (() => { if (!round) return 'loading'; if (round.phase === 'betting' && serverNow() >= round.betEnd) return 'running'; return round.phase; })();
   const autoHit = myBet && !myBet.cashed && myBet.auto && localPhase === 'running' && mult >= myBet.auto;
   const cashedAt = myBet?.cashed || (autoHit ? myBet.auto : 0);
+  const autoSounded = useRef(0);
+  useEffect(() => { if (autoHit && round && autoSounded.current !== round.id) { autoSounded.current = round.id; sfx.coin(); haptic('success'); } }, [autoHit]);
 
   const placeBet = async () => {
     setErr(''); setBusy(true);
-    try { const j = await crashApi('bet', { amount: Number(amount), auto: Number(auto) || 0 }); setBalance(j.balance); haptic('medium'); apply(await crashApi('state')); }
+    try { const j = await crashApi('bet', { amount: Number(amount), auto: Number(auto) || 0 }); ctx.setBalance(j.balance); sfx.click(); haptic('medium'); apply(await crashApi('state')); }
     catch (e: any) { setErr(e.message); haptic('error'); } finally { setBusy(false); }
   };
   const cashOut = async () => {
     setErr(''); setBusy(true);
-    try { const j = await crashApi('cashout'); setBalance(j.balance); setWin({ mult: j.mult, win: j.win }); haptic('success'); setTimeout(() => setWin(null), 2500); apply(await crashApi('state')); }
+    try { const j = await crashApi('cashout'); ctx.setBalance(j.balance); setWin({ mult: j.mult, win: j.win }); sfx.coin(); haptic('success'); setTimeout(() => setWin(null), 2500); apply(await crashApi('state')); }
     catch (e: any) { setErr(e.message); haptic('error'); } finally { setBusy(false); }
-  };
-  const startDeposit = async () => {
-    if (!activeAddress) { onConnect(); return; }
-    const ton = Number(depAmount);
-    if (!(ton >= 0.1)) { setDepMsg('Minimum deposit 0.1 TON'); return; }
-    setBusy(true); setDepMsg('');
-    try {
-      const j = await crashApi('depositStart');
-      setDepCode(j.code);
-      await payWithWallet({ validUntil: Math.floor(Date.now() / 1000) + 600, network: '-239', messages: [{ address: j.wallet, amount: BigInt(Math.round(ton * 1e9)).toString(), payload: commentPayload(j.code) }] } as any);
-      setDepMsg('Sent! Waiting for the blockchain…');
-      for (let i = 0; i < 20; i++) {
-        await new Promise(r => setTimeout(r, 4000));
-        const c = await crashApi('depositCheck', { code: j.code });
-        if (c.found) { setBalance(c.balance); setDepMsg(`✅ ${c.ton} TON added to your balance`); haptic('success'); setDepCode(''); return; }
-      }
-      setDepMsg('Not seen yet. Tap "Check again" in a minute.');
-    } catch (e: any) { setDepMsg(e.message || 'Cancelled'); } finally { setBusy(false); }
-  };
-  const checkDeposit = async () => {
-    if (!depCode) return; setBusy(true);
-    try { const c = await crashApi('depositCheck', { code: depCode }); if (c.found) { setBalance(c.balance); setDepMsg(`✅ ${c.ton} TON added`); setDepCode(''); } else setDepMsg('Not seen yet, try again shortly.'); }
-    catch (e: any) { setDepMsg(e.message); } finally { setBusy(false); }
-  };
-  const withdraw = async () => {
-    if (!activeAddress) { onConnect(); return; }
-    setBusy(true); setDepMsg('');
-    try { const j = await crashApi('withdraw', { amount: Number(wdAmount), wallet: activeAddress }); setBalance(j.balance); setDepMsg(`✅ Request ${j.id} sent. TON arrives after MRKT approves it.`); setWdAmount(''); }
-    catch (e: any) { setDepMsg(e.message); } finally { setBusy(false); }
   };
 
   const secs = round && localPhase === 'betting' ? Math.max(0, (round.betEnd - serverNow()) / 1000) : 0;
   const bigColor = localPhase === 'crashed' ? '#ff5b5b' : cashedAt ? '#3ddc84' : '#fff';
-  const setAmt = (v: number) => setAmount(String(Math.max(0.1, Math.round(v * 100) / 100)));
-  const field = 'w-full h-[46px] rounded-[12px] bg-[#1a2230] border border-white/10 px-3 text-[16px] font-bold text-white outline-none focus:border-[#2481cc]';
-
   let btn: React.ReactNode;
-  if (localPhase === 'betting' && !myBet) btn = <button disabled={busy} onClick={placeBet} className="mk-press w-full h-[54px] rounded-[16px] bg-[#2481cc] text-white text-[17px] font-extrabold border-0 disabled:opacity-60">Bet {amount || 0} TON</button>;
+  if (localPhase === 'betting' && !myBet) btn = <BigBtn disabled={busy} onClick={placeBet}>Bet {amount || 0} TON</BigBtn>;
   else if (localPhase === 'betting' && myBet) btn = <div className="w-full h-[54px] rounded-[16px] bg-[#1a2230] border border-[#2481cc]/40 text-[#8fc4ff] text-[15px] font-bold flex items-center justify-center">Bet placed · {myBet.amount} TON{myBet.auto ? ` · auto ${fmtX(myBet.auto)}` : ''}</div>;
-  else if (localPhase === 'running' && myBet && !cashedAt) btn = <button disabled={busy} onClick={cashOut} className="mk-press w-full h-[54px] rounded-[16px] bg-[#3ddc84] text-[#06210f] text-[17px] font-extrabold border-0 disabled:opacity-70">Cash out {(myBet.amount * mult).toFixed(2)} TON</button>;
+  else if (localPhase === 'running' && myBet && !cashedAt) btn = <BigBtn disabled={busy} onClick={cashOut} color="#3ddc84" text="#06210f">Cash out {(myBet.amount * mult).toFixed(2)} TON</BigBtn>;
   else if (myBet && cashedAt) btn = <div className="w-full h-[54px] rounded-[16px] bg-[#3ddc84]/15 border border-[#3ddc84]/40 text-[#3ddc84] text-[15px] font-extrabold flex items-center justify-center">Won {(myBet.amount * cashedAt).toFixed(2)} TON at {fmtX(cashedAt)}</div>;
   else if (localPhase === 'crashed' && myBet) btn = <div className="w-full h-[54px] rounded-[16px] bg-[#ff5b5b]/12 border border-[#ff5b5b]/40 text-[#ff8a8a] text-[15px] font-extrabold flex items-center justify-center">Lost {myBet.amount} TON</div>;
   else btn = <div className="w-full h-[54px] rounded-[16px] bg-[#1a2230] text-[#8794a8] text-[15px] font-bold flex items-center justify-center">Wait for the next round…</div>;
 
   return (
-    <div className="mk-up px-3.5 pt-3 pb-4">
-      <div className="flex items-center gap-2">
-        <button onClick={onBack} aria-label="Back" className="mk-press w-[38px] h-[38px] rounded-full bg-[#1c1f24] border border-white/15 flex items-center justify-center text-white outline-none">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
-        </button>
-        <h1 className="text-[22px] font-extrabold tracking-tight flex-1">Crash 🚀</h1>
-        <button onClick={() => { setDepMsg(''); setSheet('deposit'); }} className="mk-press h-[38px] pl-3 pr-1.5 rounded-full bg-[#1c1f24] border border-white/15 flex items-center gap-1.5 text-white outline-none">
-          <TonIcon size={16} /><span className="text-[15px] font-extrabold tabular-nums">{balance === null ? '…' : fmtTon(balance)}</span>
-          <span className="w-[26px] h-[26px] rounded-full bg-[#2481cc] flex items-center justify-center text-[18px] font-bold leading-none">+</span>
-        </button>
+    <GameShell ctx={ctx} title="Crash">
+      <div className="mt-3 flex gap-1.5 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+        {hist.map(h => <button key={h.id} onClick={() => setFair(true)} className="shrink-0 h-[28px] px-2.5 rounded-full bg-[#1a2230] text-[12.5px] font-extrabold tabular-nums border-0" style={{ color: crashColor(h.crash) }}>{fmtX(h.crash)}</button>)}
       </div>
-
-      <div className="mt-3 flex gap-1.5 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
-        {hist.map(h => <button key={h.id} onClick={() => setSheet('fair')} className="shrink-0 h-[28px] px-2.5 rounded-full bg-[#1a2230] text-[12.5px] font-extrabold tabular-nums border-0" style={{ color: crashColor(h.crash) }}>{fmtX(h.crash)}</button>)}
-      </div>
-
-      <div className="mt-3 relative h-[250px] rounded-[22px] overflow-hidden border border-white/10" style={{ background: 'radial-gradient(circle at 30% 20%,#23305a 0%,#121820 70%)' }}>
+      <div ref={boxRef} className="mt-3 relative h-[260px] rounded-[22px] overflow-hidden border border-white/10" style={{ background: 'radial-gradient(circle at 30% 20%,#23305a 0%,#121820 70%)' }}>
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           {localPhase === 'betting' ? (<>
@@ -4236,31 +4552,19 @@ function CrashGame({ tgUser, activeAddress, onConnect, payWithWallet, onBack }: 
         </div>
         {win && <div className="mk-pop absolute left-1/2 -translate-x-1/2 top-3 px-4 py-2 rounded-full bg-[#3ddc84] text-[#06210f] text-[14px] font-extrabold">+{win.win.toFixed(2)} TON · {fmtX(win.mult)}</div>}
       </div>
-
-      <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <div>
-          <div className="text-[12px] font-bold text-[#8794a8] mb-1">Bet (TON)</div>
-          <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} className={field} />
-          <div className="mt-1.5 flex gap-1.5">
-            {[['½', () => setAmt(Number(amount) / 2)], ['2x', () => setAmt(Number(amount) * 2)], ['Max', () => setAmt(Math.min(10, balance || 0))]].map(([l, f]: any) => (
-              <button key={l} onClick={f} className="mk-press flex-1 h-[30px] rounded-[9px] bg-[#1a2230] text-[12.5px] font-extrabold text-[#c3cbd6] border-0">{l}</button>
-            ))}
-          </div>
-        </div>
-        <div>
-          <div className="text-[12px] font-bold text-[#8794a8] mb-1">Auto cash out (x)</div>
-          <input inputMode="decimal" placeholder="Off" value={auto} onChange={e => setAuto(e.target.value.replace(/[^0-9.]/g, ''))} className={field} />
-          <div className="mt-1.5 flex gap-1.5">
-            {['1.5', '2', '5'].map(v => <button key={v} onClick={() => setAuto(v)} className="mk-press flex-1 h-[30px] rounded-[9px] bg-[#1a2230] text-[12.5px] font-extrabold text-[#c3cbd6] border-0">{v}x</button>)}
-          </div>
+      <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={!!myBet && localPhase === 'betting'} /></div>
+      <div className="mt-2.5">
+        <div className="text-[12px] font-bold text-[#8794a8] mb-1">Auto cash out (x)</div>
+        <div className="flex gap-1.5">
+          <input inputMode="decimal" placeholder="Off" value={auto} onChange={e => setAuto(e.target.value.replace(/[^0-9.]/g, ''))} className={fieldCls} />
+          {['1.5', '2', '5'].map(v => <button key={v} onClick={() => { sfx.click(); setAuto(v); }} className="mk-press shrink-0 w-[48px] h-[46px] rounded-[12px] bg-[#1a2230] text-[13px] font-extrabold text-[#c3cbd6] border-0">{v}x</button>)}
         </div>
       </div>
       <div className="mt-3">{btn}</div>
-      {err && <div className="mt-2 text-center text-[13px] font-semibold text-[#ff8a8a]">{err}</div>}
-
+      <ErrLine err={err} />
       <div className="mt-4 flex items-center justify-between">
         <div className="text-[15px] font-extrabold">Players <span className="text-[#8794a8]">{bets.length}</span></div>
-        <button onClick={() => setSheet('fair')} className="mk-press h-[28px] px-2.5 rounded-full bg-[#1a2230] text-[12px] font-bold text-[#8fc4ff] border-0">🔒 Provably fair</button>
+        <button onClick={() => setFair(true)} className="mk-press h-[28px] px-2.5 rounded-full bg-[#1a2230] text-[12px] font-bold text-[#8fc4ff] border-0">🔒 Provably fair</button>
       </div>
       <div className="mt-2 rounded-[16px] bg-[#1a2230] overflow-hidden">
         {bets.length === 0 && <div className="py-6 text-center text-[13px] text-[#8794a8]">No bets yet this round</div>}
@@ -4269,50 +4573,403 @@ function CrashGame({ tgUser, activeAddress, onConnect, payWithWallet, onBack }: 
             <SafePic src={b.photo} className="w-[30px] h-[30px] rounded-full object-cover" fallback={<div className="w-[30px] h-[30px] rounded-full bg-[#2481cc] flex items-center justify-center text-[13px] font-extrabold">{(b.name || 'P').charAt(0)}</div>} />
             <div className="flex-1 min-w-0 text-[14px] font-bold truncate">{b.uid === myId ? 'You' : b.name}</div>
             <div className="text-[13px] font-bold tabular-nums text-[#c3cbd6]">{b.amount} TON</div>
-            <div className="w-[86px] text-right text-[13px] font-extrabold tabular-nums" style={{ color: b.cashed ? '#3ddc84' : localPhase === 'crashed' ? '#ff8a8a' : '#8794a8' }}>
-              {b.cashed ? `+${b.win.toFixed(2)}` : localPhase === 'crashed' ? 'lost' : '—'}
-            </div>
+            <div className="w-[86px] text-right text-[13px] font-extrabold tabular-nums" style={{ color: b.cashed ? '#3ddc84' : localPhase === 'crashed' ? '#ff8a8a' : '#8794a8' }}>{b.cashed ? `+${b.win.toFixed(2)}` : localPhase === 'crashed' ? 'lost' : '—'}</div>
           </div>
         ))}
       </div>
-
-      {sheet && createPortal(
-        <div className="fixed inset-0 z-[70] bg-black/60 flex items-end justify-center mk-fade" onClick={() => !busy && setSheet('')}>
+      {fair && createPortal(
+        <div className="fixed inset-0 z-[70] bg-black/60 flex items-end justify-center mk-fade" onClick={() => setFair(false)}>
           <div className="mk-sheet-in w-full max-w-md bg-[#121820] rounded-t-[26px] border-t border-white/10 px-4 pt-4 pb-8 max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-3"></div>
-            {sheet !== 'fair' && (
-              <div className="flex gap-1.5 p-1 rounded-[12px] bg-[#1a2230] mb-4">
-                {(['deposit', 'withdraw'] as const).map(s => <button key={s} onClick={() => { setSheet(s); setDepMsg(''); }} className={`flex-1 h-[36px] rounded-[9px] text-[14px] font-extrabold border-0 ${sheet === s ? 'bg-[#2481cc] text-white' : 'bg-transparent text-[#8794a8]'}`}>{s === 'deposit' ? 'Deposit' : 'Withdraw'}</button>)}
-              </div>
-            )}
-            {sheet === 'deposit' && (<>
-              <div className="text-[13px] text-[#8794a8] mb-2">Send TON from your wallet. It's added to your Crash balance once the blockchain confirms it.</div>
-              <input inputMode="decimal" value={depAmount} onChange={e => setDepAmount(e.target.value.replace(/[^0-9.]/g, ''))} className={field} />
-              <button disabled={busy} onClick={startDeposit} className="mk-press mt-3 w-full h-[50px] rounded-[14px] bg-[#2481cc] text-white text-[16px] font-extrabold border-0 disabled:opacity-60">{activeAddress ? `Deposit ${depAmount || 0} TON` : 'Connect wallet'}</button>
-              {depCode && !busy && <button onClick={checkDeposit} className="mk-press mt-2 w-full h-[44px] rounded-[14px] bg-[#1a2230] text-[#8fc4ff] text-[14px] font-bold border-0">Check again</button>}
-            </>)}
-            {sheet === 'withdraw' && (<>
-              <div className="text-[13px] text-[#8794a8] mb-2">Balance: <b className="text-white">{fmtTon(balance || 0)} TON</b>. Sent to your connected wallet after MRKT approves it.</div>
-              <input inputMode="decimal" placeholder="Amount" value={wdAmount} onChange={e => setWdAmount(e.target.value.replace(/[^0-9.]/g, ''))} className={field} />
-              <button disabled={busy} onClick={withdraw} className="mk-press mt-3 w-full h-[50px] rounded-[14px] bg-[#2481cc] text-white text-[16px] font-extrabold border-0 disabled:opacity-60">{activeAddress ? 'Request withdrawal' : 'Connect wallet'}</button>
-            </>)}
-            {depMsg && <div className="mt-3 text-center text-[13px] font-semibold text-[#c3cbd6]">{depMsg}</div>}
-            {sheet === 'fair' && (<>
-              <div className="text-[18px] font-extrabold mb-1">🔒 Provably fair</div>
-              <div className="text-[13px] leading-[19px] text-[#8794a8]">Each round's crash point is made on the MRKT server from a secret random key before betting opens. You see the key's fingerprint (SHA-256) during the round, and the key itself after the crash, so you can check nothing changed. Nobody, including the app on your phone, can see the crash point in advance.</div>
-              {round && <div className="mt-3 rounded-[12px] bg-[#1a2230] px-3 py-2.5"><div className="text-[11px] font-bold text-[#8794a8]">Current round #{round.id} fingerprint</div><div className="text-[11px] font-mono break-all text-[#c3cbd6]">{round.hash}</div></div>}
-              <div className="mt-3 space-y-2">
-                {hist.slice(0, 10).map(h => (
-                  <div key={h.id} className="rounded-[12px] bg-[#1a2230] px-3 py-2.5">
-                    <div className="flex justify-between text-[13px] font-extrabold"><span>#{h.id}</span><span style={{ color: crashColor(h.crash) }}>{fmtX(h.crash)}</span></div>
-                    <div className="mt-1 text-[10.5px] font-mono break-all text-[#8794a8]">key: {h.seed}</div>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-3 text-[11.5px] leading-[17px] text-[#8794a8]">Check: sha256(key) = fingerprint; crash = HMAC-SHA256(key, "MRKT-crash"), the same formula as in api/crash.js.</div>
-            </>)}
+            <div className="text-[18px] font-extrabold mb-1">🔒 Provably fair</div>
+            <div className="text-[13px] leading-[19px] text-[#8794a8]">Each round's crash point is made on the MRKT server from a secret random key before betting opens. You see the key's fingerprint (SHA-256) during the round and the key itself after the crash, so you can check nothing changed.</div>
+            {round && <div className="mt-3 rounded-[12px] bg-[#1a2230] px-3 py-2.5"><div className="text-[11px] font-bold text-[#8794a8]">Current round #{round.id} fingerprint</div><div className="text-[11px] font-mono break-all text-[#c3cbd6]">{round.hash}</div></div>}
+            <div className="mt-3 space-y-2">
+              {hist.slice(0, 10).map(h => (
+                <div key={h.id} className="rounded-[12px] bg-[#1a2230] px-3 py-2.5">
+                  <div className="flex justify-between text-[13px] font-extrabold"><span>#{h.id}</span><span style={{ color: crashColor(h.crash) }}>{fmtX(h.crash)}</span></div>
+                  <div className="mt-1 text-[10.5px] font-mono break-all text-[#8794a8]">key: {h.seed}</div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>, document.body)}
+    </GameShell>
+  );
+}
+
+// ================= Coinflip =================
+function CoinflipGame({ ctx }: { ctx: GameCtx }) {
+  const [amount, setAmount] = useState('1'); const [side, setSide] = useState<'heads' | 'tails'>('heads');
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [res, setRes] = useState<any>(null);
+  const [rot, setRot] = useState(0);
+  const play = async () => {
+    setErr(''); setRes(null); setBusy(true);
+    try {
+      const j = await gamesApi('play', { game: 'coinflip', amount: Number(amount), side });
+      sfx.flip(); const target = j.side === 'heads' ? 0 : 180; const base = Math.ceil(rot / 360) * 360 + 360 * 5;
+      setRot(base + target);
+      setTimeout(() => { finish(ctx, j, setRes); setBusy(false); }, 1700);
+    } catch (e: any) { setErr(e.message); setBusy(false); }
+  };
+  const Face = ({ back }: { back?: boolean }) => (
+    <div className="absolute inset-0 rounded-full flex items-center justify-center" style={{ backfaceVisibility: 'hidden', transform: back ? 'rotateY(180deg)' : undefined, background: back ? 'radial-gradient(circle at 35% 30%,#d6e4ff,#5b7fd6)' : 'radial-gradient(circle at 35% 30%,#ffe08a,#e0a526)', boxShadow: 'inset 0 0 0 8px rgba(255,255,255,.25), 0 10px 30px rgba(0,0,0,.4)' }}>
+      {back ? <span className="text-[34px] font-black text-white">MRKT</span> : <TonIcon size={84} />}
     </div>
   );
+  return <GameShell ctx={ctx} title="Coinflip">
+    <div className="mt-6 flex justify-center" style={{ perspective: 800 }}>
+      <div className="relative w-[170px] h-[170px]" style={{ transformStyle: 'preserve-3d', transform: `rotateY(${rot}deg)`, transition: 'transform 1.6s cubic-bezier(.2,.8,.2,1)' }}><Face /><Face back /></div>
+    </div>
+    <div className="mt-6 grid grid-cols-2 gap-2">
+      {(['heads', 'tails'] as const).map(s => <button key={s} disabled={busy} onClick={() => { sfx.click(); setSide(s); }} className={`mk-press h-[48px] rounded-[14px] text-[15px] font-extrabold border-2 ${side === s ? 'border-[#2481cc] bg-[#1a2230] text-white' : 'border-transparent bg-[#1a2230] text-[#8794a8]'}`}>{s === 'heads' ? 'TON' : 'MRKT'} · 1.94x</button>)}
+    </div>
+    <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy} /></div>
+    <div className="mt-3"><BigBtn disabled={busy} onClick={play}>{busy ? 'Flipping…' : `Flip for ${amount || 0} TON`}</BigBtn></div>
+    <ErrLine err={err} /><ResultBar res={res} /><FairNote />
+  </GameShell>;
+}
+
+// ================= Trading =================
+function TradingGame({ ctx }: { ctx: GameCtx }) {
+  const [amount, setAmount] = useState('1'); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [res, setRes] = useState<any>(null);
+  const [path, setPath] = useState<number[]>([100]); const [shown, setShown] = useState(1);
+  const play = async (dir: 'up' | 'down') => {
+    setErr(''); setRes(null); setBusy(true);
+    try {
+      const j = await gamesApi('play', { game: 'trading', amount: Number(amount), dir });
+      setPath(j.candle.path); setShown(1);
+      let i = 1; const iv = setInterval(() => { i++; setShown(i); sfx.tick(); if (i >= j.candle.path.length) { clearInterval(iv); finish(ctx, j, setRes); setBusy(false); } }, 160);
+    } catch (e: any) { setErr(e.message); setBusy(false); }
+  };
+  const pts = path.slice(0, shown); const min = Math.min(94, ...path), max = Math.max(106, ...path);
+  const X = (i: number) => 10 + (i / Math.max(12, path.length - 1)) * 300; const Y = (v: number) => 190 - ((v - min) / (max - min)) * 170;
+  const last = pts[pts.length - 1]; const up = last >= 100;
+  return <GameShell ctx={ctx} title="Trading">
+    <div className="mt-3 rounded-[22px] overflow-hidden border border-white/10 bg-[#0d1f18]">
+      <svg viewBox="0 0 320 200" className="w-full h-[220px]">
+        {[40, 80, 120, 160].map(y => <line key={y} x1="0" x2="320" y1={y} y2={y} stroke="#fff" opacity=".06" />)}
+        <line x1="0" x2="320" y1={Y(100)} y2={Y(100)} stroke="#fff" strokeDasharray="4 4" opacity=".35" />
+        <polyline points={pts.map((v, i) => `${X(i)},${Y(v)}`).join(' ')} fill="none" stroke={up ? '#3ddc84' : '#ff5b5b'} strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={X(pts.length - 1)} cy={Y(last)} r="6" fill={up ? '#3ddc84' : '#ff5b5b'} />
+      </svg>
+    </div>
+    <div className="mt-2 text-center text-[13px] font-bold text-[#8794a8]">Will the price close above or below the start?</div>
+    <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy} /></div>
+    <div className="mt-3 grid grid-cols-2 gap-2">
+      <BigBtn disabled={busy} onClick={() => play('up')} color="#3ddc84" text="#06210f">▲ Up · 1.94x</BigBtn>
+      <BigBtn disabled={busy} onClick={() => play('down')} color="#ff5b5b">▼ Down · 1.94x</BigBtn>
+    </div>
+    <ErrLine err={err} /><ResultBar res={res} /><FairNote />
+  </GameShell>;
+}
+
+// ================= Wheel =================
+function WheelGame({ ctx }: { ctx: GameCtx }) {
+  const [amount, setAmount] = useState('1'); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [res, setRes] = useState<any>(null);
+  const [rot, setRot] = useState(0); const n = WHEEL_SEGS.length; const seg = 360 / n;
+  const colorOf = (m: number) => m === 0 ? '#2a3346' : m < 1.5 ? '#3d8bff' : m < 2 ? '#3ddc84' : m < 3 ? '#ffd23f' : m < 4 ? '#ff8a3d' : '#ff5b8a';
+  const play = async () => {
+    setErr(''); setRes(null); setBusy(true);
+    try {
+      const j = await gamesApi('play', { game: 'wheel', amount: Number(amount) });
+      const target = 360 - (j.index * seg + seg / 2); const base = Math.ceil(rot / 360) * 360 + 360 * 6;
+      setRot(base + target);
+      let k = 0; const iv = setInterval(() => { k++; sfx.spin(); if (k > 30) clearInterval(iv); }, 60 + k * 3);
+      setTimeout(() => { finish(ctx, j, setRes); setBusy(false); }, 4200);
+    } catch (e: any) { setErr(e.message); setBusy(false); }
+  };
+  return <GameShell ctx={ctx} title="Wheel">
+    <div className="mt-4 relative mx-auto w-[280px] h-[280px]">
+      <svg viewBox="-110 -110 220 220" className="w-full h-full" style={{ transform: `rotate(${rot}deg)`, transition: 'transform 4s cubic-bezier(.15,.85,.2,1)' }}>
+        {WHEEL_SEGS.map((m, i) => { const a1 = (i * seg - 90) * Math.PI / 180, a2 = ((i + 1) * seg - 90) * Math.PI / 180, am = (a1 + a2) / 2;
+          return <g key={i}><path d={`M0 0 L${100 * Math.cos(a1)} ${100 * Math.sin(a1)} A100 100 0 0 1 ${100 * Math.cos(a2)} ${100 * Math.sin(a2)} Z`} fill={colorOf(m)} stroke="#121820" strokeWidth="1.5" />
+            <text x={72 * Math.cos(am)} y={72 * Math.sin(am)} fontSize="9" fontWeight="900" fill="#fff" textAnchor="middle" dominantBaseline="middle" transform={`rotate(${i * seg + seg / 2} ${72 * Math.cos(am)} ${72 * Math.sin(am)})`}>{m ? m + 'x' : '0'}</text></g>; })}
+        <circle r="100" fill="none" stroke="#fff" strokeWidth="4" /><circle r="16" fill="#121820" stroke="#fff" strokeWidth="3" />
+      </svg>
+      <div className="absolute left-1/2 -translate-x-1/2 -top-1 w-0 h-0" style={{ borderLeft: '12px solid transparent', borderRight: '12px solid transparent', borderTop: '22px solid #fff', filter: 'drop-shadow(0 2px 4px rgba(0,0,0,.5))' }}></div>
+    </div>
+    <div className="mt-4"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy} /></div>
+    <div className="mt-3"><BigBtn disabled={busy} onClick={play}>{busy ? 'Spinning…' : `Spin for ${amount || 0} TON`}</BigBtn></div>
+    <ErrLine err={err} /><ResultBar res={res} /><FairNote />
+  </GameShell>;
+}
+
+// ================= Blocks =================
+function BlocksGame({ ctx }: { ctx: GameCtx }) {
+  const [amount, setAmount] = useState('1'); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [res, setRes] = useState<any>(null);
+  const [boxes, setBoxes] = useState<number[] | null>(null); const [pick, setPick] = useState(-1);
+  const play = async (i: number) => {
+    if (busy) return; setErr(''); setRes(null); setBoxes(null); setPick(i); setBusy(true); sfx.click();
+    try { const j = await gamesApi('play', { game: 'blocks', amount: Number(amount), pick: i }); setTimeout(() => { setBoxes(j.boxes); finish(ctx, j, setRes); setBusy(false); }, 500); }
+    catch (e: any) { setErr(e.message); setBusy(false); setPick(-1); }
+  };
+  const cols = ['#ff8a3d', '#b06bff', '#3ddc84'];
+  return <GameShell ctx={ctx} title="Blocks">
+    <div className="mt-6 text-center text-[13px] font-bold text-[#8794a8]">Pick a box: one has 2.4x, one 0.5x, one is empty</div>
+    <div className="mt-4 grid grid-cols-3 gap-3">
+      {[0, 1, 2].map(i => { const open = boxes !== null; const m = open ? boxes![i] : null;
+        return <button key={i} onClick={() => play(i)} disabled={busy} className={`mk-press aspect-square rounded-[20px] border-[3px] flex flex-col items-center justify-center text-white font-black ${pick === i ? 'border-white' : 'border-transparent'} ${busy && pick === i && !open ? 'animate-pulse' : ''}`}
+          style={{ background: open ? (m! >= 2 ? '#3ddc84' : m! > 0 ? '#3d8bff' : '#2a3346') : cols[i], transition: 'background .3s' }}>
+          <span className="text-[34px]">{open ? (m! >= 2 ? '💎' : m! > 0 ? '🪙' : '💨') : '?'}</span>
+          {open && <span className="text-[15px]">{m}x</span>}
+        </button>; })}
+    </div>
+    <div className="mt-5"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy} /></div>
+    <ErrLine err={err} /><ResultBar res={res} /><FairNote />
+  </GameShell>;
+}
+
+// ================= Escape (plinko) =================
+function EscapeGame({ ctx }: { ctx: GameCtx }) {
+  const [amount, setAmount] = useState('1'); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [res, setRes] = useState<any>(null);
+  const [ball, setBall] = useState<{ x: number; y: number } | null>(null); const [bucket, setBucket] = useState(-1);
+  const ROWS = 10, W = 320, gap = 27, top = 24;
+  const pegX = (r: number, c: number) => W / 2 + (c - r / 2) * gap; const pegY = (r: number) => top + r * 24;
+  const play = async () => {
+    setErr(''); setRes(null); setBucket(-1); setBusy(true);
+    try {
+      const j = await gamesApi('play', { game: 'escape', amount: Number(amount) });
+      let r = 0, c = 0; setBall({ x: W / 2, y: 6 });
+      const step = () => {
+        if (r === ROWS) { setBucket(j.bucket); setBall({ x: pegX(ROWS, c), y: pegY(ROWS) + 4 }); finish(ctx, j, setRes); setBusy(false); return; }
+        c += j.path[r]; r++; setBall({ x: pegX(r, c) , y: pegY(r) - 10 }); sfx.tick(); setTimeout(step, 150);
+      };
+      setTimeout(step, 150);
+    } catch (e: any) { setErr(e.message); setBusy(false); }
+  };
+  return <GameShell ctx={ctx} title="Escape">
+    <div className="mt-3 rounded-[22px] overflow-hidden border border-white/10" style={{ background: 'radial-gradient(circle at 50% 0%,#3b1d8a,#120a3d)' }}>
+      <svg viewBox={`0 0 ${W} 300`} className="w-full">
+        {Array.from({ length: ROWS }).map((_, r) => Array.from({ length: r + 1 }).map((__, c) => <circle key={`${r}-${c}`} cx={pegX(r, c) } cy={pegY(r) + 4} r="3.5" fill="#fff" opacity=".7" />))}
+        {PLINKO_MULTS.map((m, i) => <g key={i}><rect x={pegX(ROWS, i) - 13} y={pegY(ROWS) + 2} width="26" height="20" rx="5" fill={m >= 5 ? '#ff5b5b' : m >= 1.4 ? '#ffd23f' : '#3ddc84'} opacity={bucket === i ? 1 : 0.75} stroke={bucket === i ? '#fff' : 'none'} strokeWidth="2" />
+          <text x={pegX(ROWS, i)} y={pegY(ROWS) + 15} fontSize="8.5" fontWeight="900" textAnchor="middle" fill="#1a1030">{m}</text></g>)}
+        {ball && <circle cx={ball.x} cy={ball.y} r="8" fill="#ff5bd8" stroke="#fff" strokeWidth="2" style={{ transition: 'cx .15s ease-in, cy .15s ease-in' }} />}
+      </svg>
+    </div>
+    <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy} /></div>
+    <div className="mt-3"><BigBtn disabled={busy} onClick={play}>{busy ? 'Dropping…' : `Drop for ${amount || 0} TON`}</BigBtn></div>
+    <ErrLine err={err} /><ResultBar res={res} /><FairNote />
+  </GameShell>;
+}
+
+// ---- shared hook for step games (mines / ladder / snakes) ----
+function useStepGame(ctx: GameCtx, game: string) {
+  const [sess, setSess] = useState<any>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [res, setRes] = useState<any>(null); const [end, setEnd] = useState<any>(null);
+  useEffect(() => { gamesApi('session', { game }).then(j => { setSess(j.session); ctx.setBalance(j.balance); }).catch(() => {}); }, []);
+  const call = async (action: string, extra: any = {}) => {
+    setErr(''); setBusy(true);
+    try {
+      const j = await gamesApi(action, { game, ...extra });
+      if (action === 'start') { setRes(null); setEnd(null); }
+      if (j.done) { setSess(null); setEnd(j); finish(ctx, j, setRes); }
+      else { if (j.session) setSess(j.session); if (typeof j.balance === 'number') ctx.setBalance(j.balance); }
+      return j;
+    } catch (e: any) { setErr(e.message); haptic('error'); return null; } finally { setBusy(false); }
+  };
+  return { sess, busy, err, res, end, call, setEnd };
+}
+
+// ================= Mines =================
+function MinesGame({ ctx }: { ctx: GameCtx }) {
+  const [amount, setAmount] = useState('1'); const [mines, setMines] = useState(3);
+  const { sess, busy, err, res, end, call } = useStepGame(ctx, 'mines');
+  const opened: number[] = sess?.opened || end?.opened || [];
+  const bombs: number[] = end?.reveal || [];
+  const tap = async (i: number) => { if (!sess || busy || opened.includes(i)) return; const j = await call('move', { tile: i }); if (j && !j.done) { sfx.coin(); haptic('light'); } if (j?.done && !j.won) sfx.boom(); };
+  return <GameShell ctx={ctx} title="Mines">
+    {sess && <div className="mt-3 flex justify-between text-[13px] font-bold"><span className="text-[#8794a8]">Now <b className="text-[#3ddc84]">{fmtX(sess.mult)}</b></span><span className="text-[#8794a8]">Next <b className="text-white">{fmtX(sess.next)}</b></span></div>}
+    <div className="mt-3 grid grid-cols-5 gap-2 p-2.5 rounded-[20px] bg-[#1a2230]">
+      {Array.from({ length: 25 }).map((_, i) => { const isOpen = opened.includes(i), isBomb = bombs.includes(i), hit = end?.hit === i;
+        return <button key={i} onClick={() => tap(i)} className="mk-press aspect-square rounded-[12px] border-0 flex items-center justify-center text-[24px]"
+          style={{ background: hit ? '#ff4d6d' : isOpen ? '#3ddc84' : isBomb ? '#3a2030' : sess ? '#2a3a5c' : '#232c3d', transition: 'background .2s' }}>
+          {isOpen ? '💎' : isBomb ? '💣' : ''}</button>; })}
+    </div>
+    {!sess ? (<>
+      <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy} /></div>
+      <div className="mt-2.5 text-[12px] font-bold text-[#8794a8] mb-1">Mines</div>
+      <div className="flex gap-1.5">{[1, 3, 5, 10, 24].map(m => <button key={m} onClick={() => { sfx.click(); setMines(m); }} className={`mk-press flex-1 h-[40px] rounded-[12px] text-[14px] font-extrabold border-2 ${mines === m ? 'border-[#2481cc] bg-[#1a2230] text-white' : 'border-transparent bg-[#1a2230] text-[#8794a8]'}`}>{m}</button>)}</div>
+      <div className="mt-3"><BigBtn disabled={busy} onClick={() => call('start', { amount: Number(amount), mines })}>Start · {amount || 0} TON</BigBtn></div>
+    </>) : (
+      <div className="mt-3"><BigBtn disabled={busy || !sess.opened.length} onClick={() => call('cashout')} color="#3ddc84" text="#06210f">{sess.opened.length ? `Cash out ${(sess.amount * sess.mult).toFixed(2)} TON` : 'Open a tile'}</BigBtn></div>
+    )}
+    <ErrLine err={err} /><ResultBar res={res} /><FairNote />
+  </GameShell>;
+}
+
+// ================= Ladder =================
+function LadderGame({ ctx }: { ctx: GameCtx }) {
+  const [amount, setAmount] = useState('1');
+  const { sess, busy, err, res, end, call } = useStepGame(ctx, 'ladder');
+  const ROWS = 8; const row = sess?.row ?? (end ? (end.picks?.length ?? 0) : -1);
+  const picks: number[] = sess?.picks || end?.picks || []; const bad: number[] = end?.reveal || [];
+  const mult = (k: number) => Math.floor(0.97 * Math.pow(1.5, k) * 100) / 100;
+  const tap = async (r: number, c: number) => { if (!sess || busy || r !== sess.row) return; const j = await call('move', { col: c }); if (j && !j.done) { sfx.coin(); haptic('light'); } };
+  return <GameShell ctx={ctx} title="Ladder">
+    <div className="mt-3 flex flex-col-reverse gap-1.5 p-2.5 rounded-[20px] bg-[#1a1440]">
+      {Array.from({ length: ROWS }).map((_, r) => (
+        <div key={r} className="flex items-center gap-1.5">
+          <div className="w-[52px] text-[12px] font-extrabold tabular-nums text-[#8f86d6]">{fmtX(mult(r + 1))}</div>
+          {[0, 1, 2].map(c => { const picked = picks[r] === c, isBad = bad.length && bad[r] === c, hit = end && !end.won && end.row === r && end.col === c, active = sess && r === sess.row;
+            return <button key={c} onClick={() => tap(r, c)} className="mk-press flex-1 h-[38px] rounded-[10px] border-0 text-[18px] text-white font-black"
+              style={{ background: hit ? '#ff4d6d' : picked ? '#3ddc84' : isBad ? '#4a2440' : active ? '#4a3bb8' : '#2a2370', boxShadow: active ? '0 0 0 2px #8f86ff inset' : undefined }}>
+              {hit || isBad ? '✕' : picked ? '✓' : ''}</button>; })}
+        </div>))}
+    </div>
+    {!sess ? (<>
+      <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy} /></div>
+      <div className="mt-3"><BigBtn disabled={busy} onClick={() => call('start', { amount: Number(amount) })}>Start · {amount || 0} TON</BigBtn></div>
+    </>) : (
+      <div className="mt-3"><BigBtn disabled={busy || !sess.row} onClick={() => call('cashout')} color="#3ddc84" text="#06210f">{sess.row ? `Cash out ${(sess.amount * sess.mult).toFixed(2)} TON` : 'Pick a tile in the bottom row'}</BigBtn></div>
+    )}
+    <ErrLine err={err} /><ResultBar res={res} /><FairNote />
+  </GameShell>;
+}
+
+// ================= Snakes (dice) =================
+function SnakesGame({ ctx }: { ctx: GameCtx }) {
+  const [amount, setAmount] = useState('1'); const [die, setDie] = useState(6); const [rolling, setRolling] = useState(false);
+  const { sess, busy, err, res, end, call } = useStepGame(ctx, 'snakes');
+  const steps = sess?.steps ?? (end ? (end.rolls?.length || 1) - 1 : 0);
+  const roll = async () => {
+    setRolling(true); sfx.dice();
+    const iv = setInterval(() => setDie(1 + Math.floor(Math.random() * 6)), 70);
+    const j = await call('move');
+    setTimeout(() => { clearInterval(iv); setRolling(false); if (j) { setDie(j.die); if (!j.done) { sfx.coin(); haptic('light'); } } }, 600);
+  };
+  const pips: Record<number, number[][]> = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]], 6: [[28, 25], [72, 25], [28, 50], [72, 50], [28, 75], [72, 75]] };
+  return <GameShell ctx={ctx} title="Snakes">
+    <div className="mt-3 rounded-[22px] p-3 bg-[#0f3d29]">
+      <div className="grid grid-cols-6 gap-1.5">
+        {Array.from({ length: 18 }).map((_, i) => <div key={i} className="aspect-square rounded-[9px] flex items-center justify-center text-[16px]" style={{ background: i < steps ? '#3ddc84' : '#185c3c' }}>
+          {end && !end.won && i === steps ? '🐍' : i === steps - 1 && sess ? '🟢' : ''}</div>)}
+      </div>
+      <div className="mt-4 flex justify-center">
+        <svg viewBox="0 0 100 100" className={`w-[96px] h-[96px] ${rolling ? 'animate-spin' : ''}`} style={{ animationDuration: '.5s' }}>
+          <rect x="4" y="4" width="92" height="92" rx="18" fill={end && !end.won ? '#ff4d6d' : '#fff'} />
+          {pips[die].map(([x, y], k) => <circle key={k} cx={x} cy={y} r="8" fill={end && !end.won ? '#fff' : '#1b1b1b'} />)}
+        </svg>
+      </div>
+      <div className="mt-2 text-center text-[12.5px] font-bold text-[#9fd8b8]">Roll 2–6 to climb, a 1 is a snake bite 🐍</div>
+    </div>
+    {sess && <div className="mt-3 flex justify-between text-[13px] font-bold"><span className="text-[#8794a8]">Now <b className="text-[#3ddc84]">{fmtX(sess.mult)}</b></span><span className="text-[#8794a8]">Next <b className="text-white">{fmtX(sess.next)}</b></span></div>}
+    {!sess ? (<>
+      <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy} /></div>
+      <div className="mt-3"><BigBtn disabled={busy} onClick={() => call('start', { amount: Number(amount) })}>Start · {amount || 0} TON</BigBtn></div>
+    </>) : (
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <BigBtn disabled={busy || rolling} onClick={roll}>🎲 Roll</BigBtn>
+        <BigBtn disabled={busy || rolling || !sess.steps} onClick={() => call('cashout')} color="#3ddc84" text="#06210f">{sess.steps ? `Take ${(sess.amount * sess.mult).toFixed(2)}` : 'Roll first'}</BigBtn>
+      </div>
+    )}
+    <ErrLine err={err} /><ResultBar res={res} /><FairNote />
+  </GameShell>;
+}
+
+// ================= Arena / Race (PvP pot) =================
+function PotGame({ ctx, room }: { ctx: GameCtx; room: 'arena' | 'race' }) {
+  const [round, setRound] = useState<any>(null); const [hist, setHist] = useState<any[]>([]);
+  const [amount, setAmount] = useState('1'); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const [, force] = useState(0); const offset = useRef(0); const ref = useRef<any>(null); const doneSeen = useRef(0);
+  const myId = ctx.me?.id;
+  const apply = (j: any) => {
+    if (j.round) { offset.current = j.round.now - Date.now(); ref.current = j.round; setRound(j.round);
+      if (j.round.phase === 'done' && doneSeen.current !== j.round.id) { doneSeen.current = j.round.id; setTimeout(() => { if (j.round.winner === myId) { sfx.win(); haptic('success'); } else if (j.round.players.some((p: any) => p.uid === myId)) sfx.lose(); }, room === 'arena' ? 4600 : 5200); } }
+    if (j.hist) setHist(j.hist); if (typeof j.balance === 'number') ctx.setBalance(j.balance);
+  };
+  useEffect(() => {
+    let alive = true, t: any;
+    const load = async (first = false) => {
+      let wait = 3000;
+      try {
+        const prev = ref.current;
+        const j = await gamesApi('potState', { game: room, withHist: first || (prev && prev.phase === 'done'), withBal: first || (prev && prev.phase === 'done') });
+        if (!alive) return; apply(j); setErr('');
+        const r = j.round, now = r.now;
+        wait = r.phase === 'waiting' ? 3000 : r.phase === 'open' ? Math.max(300, Math.min(2000, r.endAt - now + 150)) : Math.max(500, r.nextAt - now + 200);
+      } catch (e: any) { if (alive) setErr(e.message); }
+      if (alive) t = setTimeout(() => load(), wait);
+    };
+    load(true);
+    const tk = setInterval(() => force(x => x + 1), 250);
+    return () => { alive = false; clearTimeout(t); clearInterval(tk); };
+  }, []);
+  const join = async () => {
+    setErr(''); setBusy(true);
+    try { const j = await gamesApi('potJoin', { game: room, amount: Number(amount) }); apply(j); sfx.coin(); haptic('medium'); }
+    catch (e: any) { setErr(e.message); haptic('error'); } finally { setBusy(false); }
+  };
+  const players: any[] = round?.players || []; const total = round?.total || 0;
+  const color = (i: number) => PLAYER_COLORS[i % PLAYER_COLORS.length];
+  const left = round?.phase === 'open' ? Math.max(0, (round.endAt - (Date.now() + offset.current)) / 1000) : 0;
+  const mine = players.find(p => p.uid === myId);
+  const winnerIdx = round?.phase === 'done' ? players.findIndex(p => p.uid === round.winner) : -1;
+  const spinDeg = round?.phase === 'done' ? 360 * 6 + (360 - (round.ticket / total) * 360) : 0;
+
+  const header = round?.phase === 'done'
+    ? <div className="text-[15px] font-extrabold text-[#ffd23f]">{winnerIdx >= 0 ? `${players[winnerIdx].uid === myId ? 'You' : players[winnerIdx].name} won ${round.prize} TON` : ''}</div>
+    : round?.phase === 'open' ? <div className="text-[15px] font-extrabold text-white">Starts in <span className="tabular-nums">{left.toFixed(0)}s</span></div>
+    : <div className="text-[14px] font-bold text-[#8794a8]">Waiting for players — the timer starts with the first bet</div>;
+
+  let a = 0;
+  return <GameShell ctx={ctx} title={room === 'arena' ? 'Arena' : 'Race'}>
+    <div className="mt-3 rounded-[22px] p-3 border border-white/10" style={{ background: room === 'arena' ? 'radial-gradient(circle at 50% 30%,#1f5cff,#0d1c4a)' : 'radial-gradient(circle at 50% 30%,#6b2bd9,#1d0c3d)' }}>
+      <div className="text-center mb-2">{header}</div>
+      {room === 'arena' ? (
+        <div className="relative mx-auto w-[230px] h-[230px]">
+          <svg viewBox="-110 -110 220 220" className="w-full h-full" style={{ transform: `rotate(${round?.phase === 'done' ? spinDeg : 0}deg)`, transition: round?.phase === 'done' ? 'transform 4.5s cubic-bezier(.15,.85,.2,1)' : 'none' }}>
+            {players.length === 0 && <circle r="100" fill="#ffffff14" />}
+            {players.length === 1 && <circle r="100" fill={color(0)} />}
+            {players.length > 1 && players.map((p, i) => { const s = (p.amount / total) * 360, a1 = (a - 90) * Math.PI / 180, a2 = (a + s - 90) * Math.PI / 180; a += s;
+              return <path key={p.uid} d={`M0 0 L${100 * Math.cos(a1)} ${100 * Math.sin(a1)} A100 100 0 ${s > 180 ? 1 : 0} 1 ${100 * Math.cos(a2)} ${100 * Math.sin(a2)} Z`} fill={color(i)} stroke="#0d1c4a" strokeWidth="2" />; })}
+            <circle r="54" fill="#0d1c4a" />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+            <div className="text-[12px] font-bold text-[#8fb4ff]">Pot</div>
+            <div className="text-[24px] font-black tabular-nums">{fmtTon(total)}</div>
+            <div className="text-[11px] font-bold text-[#8fb4ff]">TON</div>
+          </div>
+          <div className="absolute left-1/2 -translate-x-1/2 -top-1 w-0 h-0" style={{ borderLeft: '11px solid transparent', borderRight: '11px solid transparent', borderTop: '20px solid #fff' }}></div>
+        </div>
+      ) : (
+        <div className="space-y-2 py-1">
+          {players.length === 0 && <div className="py-10 text-center text-[13px] text-[#b8a6e6]">No racers yet</div>}
+          {players.map((p, i) => {
+            const done = round?.phase === 'done'; const isW = p.uid === round?.winner;
+            const seedish = ((p.uid * 9301 + round.id * 49297) % 233280) / 233280; const pos = done ? (isW ? 100 : 62 + seedish * 30) : 0;
+            return <div key={p.uid} className="relative h-[40px] rounded-full bg-white/8 overflow-hidden" style={{ background: 'rgba(255,255,255,.07)' }}>
+              <div className="absolute right-0 top-0 bottom-0 w-[8px]" style={{ background: 'repeating-linear-gradient(0deg,#fff 0 6px,#111 6px 12px)' }}></div>
+              <div className="absolute top-1/2 -translate-y-1/2 flex items-center gap-1.5" style={{ left: `calc(${pos}% * 0.86)`, transition: done ? `left ${isW ? 4.8 : 5.2}s cubic-bezier(.35,.1,.25,1)` : 'none' }}>
+                <SafePic src={p.photo} className="w-[32px] h-[32px] rounded-full object-cover border-2" fallback={<div className="w-[32px] h-[32px] rounded-full flex items-center justify-center text-[13px] font-extrabold border-2 border-white" style={{ background: color(i) }}>{(p.name || 'P').charAt(0)}</div>} />
+              </div>
+              <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-extrabold text-white/70">{((p.amount / total) * 100).toFixed(0)}%</div>
+            </div>;
+          })}
+        </div>
+      )}
+    </div>
+    <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy || round?.phase === 'done'} label={mine ? `Add more (you have ${mine.amount} TON in)` : 'Your bet (TON)'} /></div>
+    <div className="mt-3"><BigBtn disabled={busy || round?.phase === 'done' || (round?.phase === 'open' && left < 2)} onClick={join}>{round?.phase === 'done' ? 'Next round soon…' : mine ? `Add ${amount || 0} TON` : `Join with ${amount || 0} TON`}</BigBtn></div>
+    <ErrLine err={err} />
+    <div className="mt-2 text-center text-[12px] text-[#8794a8]">Your chance = your share of the pot. Winner takes the pot minus 5%. Needs 2+ players, otherwise bets are refunded.</div>
+    <div className="mt-4 text-[15px] font-extrabold">Players <span className="text-[#8794a8]">{players.length}</span></div>
+    <div className="mt-2 rounded-[16px] bg-[#1a2230] overflow-hidden">
+      {players.length === 0 && <div className="py-6 text-center text-[13px] text-[#8794a8]">Be the first to join</div>}
+      {players.map((p, i) => <div key={p.uid} className="flex items-center gap-2.5 px-3 py-2.5 border-b border-white/5 last:border-0">
+        <span className="w-[10px] h-[10px] rounded-full shrink-0" style={{ background: color(i) }}></span>
+        <SafePic src={p.photo} className="w-[30px] h-[30px] rounded-full object-cover" fallback={<div className="w-[30px] h-[30px] rounded-full bg-[#2481cc] flex items-center justify-center text-[13px] font-extrabold">{(p.name || 'P').charAt(0)}</div>} />
+        <div className="flex-1 min-w-0 text-[14px] font-bold truncate">{p.uid === myId ? 'You' : p.name}{round?.phase === 'done' && p.uid === round.winner ? ' 👑' : ''}</div>
+        <div className="text-[13px] font-bold tabular-nums text-[#c3cbd6]">{p.amount} TON</div>
+        <div className="w-[44px] text-right text-[12px] font-extrabold text-[#8794a8]">{((p.amount / total) * 100).toFixed(0)}%</div>
+      </div>)}
+    </div>
+    {hist.length > 0 && <>
+      <div className="mt-4 text-[15px] font-extrabold">Last winners</div>
+      <div className="mt-2 rounded-[16px] bg-[#1a2230] overflow-hidden">
+        {hist.slice(0, 6).map(h => <div key={h.id} className="flex items-center justify-between px-3 py-2 border-b border-white/5 last:border-0 text-[13px]">
+          <span className="font-bold truncate">#{h.id} {h.winner}</span><span className="font-extrabold text-[#ffd23f] tabular-nums">{h.prize} TON · {(h.chance * 100).toFixed(0)}%</span></div>)}
+      </div>
+    </>}
+    <FairNote />
+  </GameShell>;
 }
