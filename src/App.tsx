@@ -1,4 +1,4 @@
-// MRKT NFT v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { createPortal } from 'react-dom';
@@ -1211,6 +1211,31 @@ function MarketplaceContent() {
 
   const [safeTop, setSafeTop] = useState(0);
   const [safeBottom, setSafeBottom] = useState(0);
+
+  // Keyboard open (search etc.): keep the bottom bar where it is instead of riding up on the keyboard
+  const [kbOpen, setKbOpen] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const isField = (el: any) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+    let maxH = window.innerHeight;
+    const check = () => {
+      const h = (window as any).visualViewport?.height || window.innerHeight;
+      if (h > maxH) maxH = h;
+      setKbOpen(isField(document.activeElement) || h < maxH - 150);
+    };
+    const onIn = (e: any) => { if (isField(e.target)) setKbOpen(true); };
+    const onOut = () => setTimeout(check, 120);
+    document.addEventListener('focusin', onIn);
+    document.addEventListener('focusout', onOut);
+    window.addEventListener('resize', check);
+    (window as any).visualViewport?.addEventListener('resize', check);
+    return () => {
+      document.removeEventListener('focusin', onIn);
+      document.removeEventListener('focusout', onOut);
+      window.removeEventListener('resize', check);
+      (window as any).visualViewport?.removeEventListener('resize', check);
+    };
+  }, []);
 
   const [tgReady, setTgReady] = useState(typeof window !== 'undefined' && !!(window as any).Telegram?.WebApp);
 
@@ -2851,7 +2876,7 @@ function MarketplaceContent() {
       )}
 
       {/* Bottom Navigation */}
-      <div className="fixed left-0 right-0 bottom-0 z-40 px-3 flex items-center gap-2.5" style={{ paddingBottom: `max(calc(env(safe-area-inset-bottom) + 10px), ${safeBottom + 10}px)` }}>
+      <div className="fixed left-0 right-0 bottom-0 z-40 px-3 flex items-center gap-2.5" style={{ paddingBottom: `max(calc(env(safe-area-inset-bottom) + 2px), ${safeBottom + 2}px, 8px)`, visibility: kbOpen ? 'hidden' : 'visible', pointerEvents: kbOpen ? 'none' : undefined }}>
         <div className="flex-1 h-[66px] rounded-full bg-[#1c1f24] border-[1.5px] border-white/25 flex items-center justify-around px-1">
           {([
             ['market', 'Market', <path key="m" fillRule="evenodd" d="M6 21V9a6 6 0 0 1 12 0v12h-4.3v-3.6a1.7 1.7 0 0 0-3.4 0V21zM10.4 8.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0z" />],
@@ -3045,7 +3070,7 @@ function MarketplaceContent() {
                 <>
                   <div className="flex-1 min-h-0">{body}</div>
                   {/* Footer: TON Connect + ? */}
-                  <div className="shrink-0 bg-[#eff1f4] flex items-center justify-between px-4 pt-3" style={{ paddingBottom: `max(calc(env(safe-area-inset-bottom) + 12px), ${safeBottom + 12}px)` }}>
+                  <div className="shrink-0 bg-[#eff1f4] flex items-center justify-between px-4 pt-2.5" style={{ paddingBottom: `max(calc(env(safe-area-inset-bottom) + 4px), ${safeBottom + 4}px, 10px)` }}>
                     <div className="flex items-center gap-2">
                       <svg width="30" height="30" viewBox="0 0 56 56" fill="none"><circle cx="28" cy="28" r="28" fill="#0098EA"/><path d="M37.6 15.6H18.4c-3.5 0-5.7 3.8-4 6.9l11.9 20.6c.8 1.3 2.6 1.3 3.4 0l11.9-20.6c1.7-3.1-.5-6.9-4-6.9Zm-11.4 21.3-2.6-5-6.2-11.1c-.4-.7.1-1.6.9-1.6h7.9v17.7Zm12.4-16.1L32.4 32l-2.6 5V19.2h7.9c.9 0 1.3.9.9 1.6Z" fill="#fff"/></svg>
                       <span className="text-[19px] font-bold tracking-[-0.01em]">TON <span className="font-semibold">Connect</span></span>
@@ -3724,26 +3749,26 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
       </div>
 
       {/* Unlisted / Listed */}
-      <div className="mt-3 h-[48px] p-[5px] rounded-full bg-[#2a2d33] grid grid-cols-2">
+      <div className="mt-3 h-[40px] p-[4px] rounded-full bg-[#2a2d33] grid grid-cols-2">
         {([['unlisted', 'Unlisted', unlisted.length], ['listed', 'Listed', listed.length]] as const).map(([id, label, n]) => (
-          <button key={id} onClick={() => setTab(id)} className={`mk-press rounded-full flex items-center justify-center gap-2 text-[16px] font-bold outline-none transition-colors ${tab === id ? 'bg-white text-black' : 'text-[#6b7078]'}`}>
+          <button key={id} onClick={() => setTab(id)} className={`mk-press rounded-full flex items-center justify-center gap-2 text-[15px] font-bold outline-none transition-colors ${tab === id ? 'bg-white text-black' : 'text-[#6b7078]'}`}>
             {label}
-            <span className={`min-w-[24px] h-[24px] px-1.5 rounded-full text-[13px] font-bold flex items-center justify-center ${tab === id ? 'bg-[#6b7078] text-white' : 'bg-white/[0.06] text-[#6b7078]'}`}>{n}</span>
+            <span className={`min-w-[21px] h-[21px] px-1.5 rounded-full text-[12px] font-bold flex items-center justify-center ${tab === id ? 'bg-[#6b7078] text-white' : 'bg-white/[0.06] text-[#6b7078]'}`}>{n}</span>
           </button>
         ))}
       </div>
 
       {/* Actions (Portals style) */}
-      <div className="mt-3 rounded-[26px] bg-[#1f2023] border border-white/[0.07] grid grid-cols-4 pt-3.5 pb-3">
+      <div className="mt-2.5 rounded-[22px] bg-[#1f2023] border border-white/[0.07] grid grid-cols-4 pt-2 pb-1.5">
         {([
-          ['Add', () => openAdd(), <svg key="a" width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor" /><path d="M12 7.5v9M7.5 12h9" stroke="#1f2023" strokeWidth="2.4" strokeLinecap="round" /></svg>],
-          ['Withdraw', () => topAction('withdraw'), <svg key="w" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21V4M6.5 9.5 12 4l5.5 5.5" /></svg>],
-          ['Send', () => topAction('send'), <svg key="s" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M11 2.5h6.5v6.5H11z" /><path d="M13.6 2.5h1.3v6.5h-1.3z" fill="#1f2023" /><path d="M2.5 13.2c0-.7.6-1.2 1.2-1.2H6c.5 0 1 .2 1.4.5l2 1.6h3.4a1.6 1.6 0 0 1 0 3.2H9.6v.3h4.1c.5 0 1-.2 1.4-.5l3.6-3c.7-.6 1.7-.5 2.3.2.5.7.4 1.6-.2 2.2l-4.7 4.3c-.6.5-1.3.8-2.1.8H3.7c-.7 0-1.2-.5-1.2-1.2z" /></svg>],
-          ['Sell', () => topAction('sell'), <svg key="c" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 4h2.6l2.3 10.2h10.4L20 7.2H6.2" /><circle cx="9" cy="19" r="1.4" fill="currentColor" stroke="none" /><circle cx="16.5" cy="19" r="1.4" fill="currentColor" stroke="none" /></svg>]
+          ['Add', () => openAdd(), <svg key="a" width="21" height="21" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor" /><path d="M12 7.5v9M7.5 12h9" stroke="#1f2023" strokeWidth="2.4" strokeLinecap="round" /></svg>],
+          ['Withdraw', () => topAction('withdraw'), <svg key="w" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21V4M6.5 9.5 12 4l5.5 5.5" /></svg>],
+          ['Send', () => topAction('send'), <svg key="s" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M11 2.5h6.5v6.5H11z" /><path d="M13.6 2.5h1.3v6.5h-1.3z" fill="#1f2023" /><path d="M2.5 13.2c0-.7.6-1.2 1.2-1.2H6c.5 0 1 .2 1.4.5l2 1.6h3.4a1.6 1.6 0 0 1 0 3.2H9.6v.3h4.1c.5 0 1-.2 1.4-.5l3.6-3c.7-.6 1.7-.5 2.3.2.5.7.4 1.6-.2 2.2l-4.7 4.3c-.6.5-1.3.8-2.1.8H3.7c-.7 0-1.2-.5-1.2-1.2z" /></svg>],
+          ['Sell', () => topAction('sell'), <svg key="c" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 4h2.6l2.3 10.2h10.4L20 7.2H6.2" /><circle cx="9" cy="19" r="1.4" fill="currentColor" stroke="none" /><circle cx="16.5" cy="19" r="1.4" fill="currentColor" stroke="none" /></svg>]
         ] as [string, () => void, any][]).map(([label, fn, icon]) => (
-          <button key={label} onClick={fn} className="mk-press flex flex-col items-center gap-2 text-white bg-transparent border-0 outline-none">
+          <button key={label} onClick={fn} className="mk-press flex flex-col items-center gap-1 text-white bg-transparent border-0 outline-none">
             {icon}
-            <span className="text-[15.5px] font-normal tracking-[.01em]">{label}</span>
+            <span className="text-[14.5px] font-normal leading-[18px] tracking-[.01em]">{label}</span>
           </button>
         ))}
       </div>
