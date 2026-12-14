@@ -1,6 +1,7 @@
-// MRKT NFT v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
+import { createPortal } from 'react-dom';
 import { 
   TonConnectUIProvider, 
   useTonConnectUI, 
@@ -3771,8 +3772,8 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
       {err && !showAdd && !sel && <div className="mt-4 text-center text-[13px] text-[#ff6b6b] font-medium">{err}</div>}
 
       {/* Add gift sheet: Telegram / Blockchain (Portals style) */}
-      {showAdd && (
-        <div className={`fixed inset-0 z-[60] bg-black/60 flex items-end justify-center ${addClosing ? 'mk-fade-out' : 'mk-fade'}`} style={{ height: vh, top: 'auto', bottom: 0 }} onClick={closeAdd}>
+      {showAdd && createPortal(
+        <div className={`fixed inset-0 z-[1000] bg-black/60 flex items-end justify-center ${addClosing ? 'mk-fade-out' : 'mk-fade'}`} style={{ height: vh, top: 'auto', bottom: 0 }} onClick={closeAdd}>
           <div onClick={e => e.stopPropagation()} className={`relative w-full max-w-md bg-[#1c1f24] rounded-t-[30px] border-t border-white/10 overflow-hidden flex flex-col ${addClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} style={{ maxHeight: vh - 8 }}>
             <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-white/50 z-10"></div>
             <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pt-3.5" style={{ overscrollBehavior: 'contain' }}>
@@ -3852,7 +3853,7 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
             </div>
           </div>
         </div>
-      )}
+      , document.body)}
 
       {/* Gift sheet: Sell / Withdraw / Send */}
       {sel && (() => {
@@ -3860,7 +3861,8 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
         const ready = g.status === 'unlisted' || g.status === 'listed';
         const fee = Math.round((Number(price) || 0) * 0.03 * 100) / 100;
         return (
-          <div className={`fixed inset-0 z-[60] bg-black/60 flex items-end justify-center ${selClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeSel}>
+          createPortal(
+          <div className={`fixed inset-0 z-[1000] bg-black/60 flex items-end justify-center ${selClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeSel}>
             <div onClick={e => e.stopPropagation()} className={`w-full max-w-md bg-[#1c1f24] rounded-t-[32px] border-t border-white/10 px-4 pt-3 pb-6 ${selClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`}>
               <div className="mx-auto w-10 h-1 rounded-full bg-white/20"></div>
               <div className="mt-4 flex items-center gap-3.5">
@@ -3928,6 +3930,7 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
               {err && <div className="mt-3 text-center text-[13px] text-[#ff6b6b] font-medium">{err}</div>}
             </div>
           </div>
+          , document.body)
         );
       })()}
 
