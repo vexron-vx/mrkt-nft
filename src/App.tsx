@@ -1,4 +1,4 @@
-// MRKT NFT v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { 
@@ -3488,22 +3488,49 @@ function SafePic({ src, className, fallback }: { src?: string; className?: strin
 
 // ---- My Gifts (Portals-style): gifts the user deposited to MRKT — Unlisted / Listed, Add (Telegram / Blockchain), Withdraw, Send, Sell ----
 function GiftHeart({ size = 132 }: { size?: number }) {
+  const spark = (x: string, y: string, d: string, sz: number) => (
+    <svg className="mgh-sp" style={{ left: x, top: y, animationDelay: d }} width={sz} height={sz} viewBox="0 0 24 24" fill="#ffd0d0"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" /></svg>
+  );
   return (
-    <svg width={size} height={size} viewBox="0 0 120 110" style={{ filter: 'drop-shadow(0 10px 18px rgba(220,30,40,.35))' }}>
-      <defs>
-        <radialGradient id="mgH" cx="38%" cy="30%" r="75%">
-          <stop offset="0" stopColor="#ff7a7a" /><stop offset=".45" stopColor="#f0262e" /><stop offset="1" stopColor="#a50d16" />
-        </radialGradient>
-        <linearGradient id="mgS" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffb3b3" /><stop offset="1" stopColor="#ff6b6b" />
-        </linearGradient>
-      </defs>
-      <path d="M60 104C30 84 6 64 6 37 6 19 19 6 36 6c11 0 19 6 24 14C65 12 73 6 84 6c17 0 30 13 30 31 0 27-24 47-54 67z" fill="url(#mgH)" stroke="#8a0a12" strokeWidth="3" />
-      <path d="M60 30l7 6 9-1 1 9 7 6-6 7 1 9-9 1-6 7-7-6-9 1-1-9-7-6 6-7-1-9 9-1z" fill="url(#mgS)" opacity=".75" />
-      <path d="M60 41l3.6 7.3 8 1.2-5.8 5.6 1.4 8L60 59.3l-7.2 3.8 1.4-8-5.8-5.6 8-1.2z" fill="#e8222b" />
-      <ellipse cx="34" cy="26" rx="14" ry="8" transform="rotate(-28 34 26)" fill="#fff" opacity=".55" />
-      <ellipse cx="25" cy="42" rx="3.2" ry="5" fill="#fff" opacity=".4" />
-    </svg>
+    <div className="relative" style={{ width: size * 1.4, height: size * 1.25 }}>
+      <style>{`
+        @keyframes mghBeat { 0%,100% { transform: scale(1) rotate(0) } 12% { transform: scale(1.12) rotate(-4deg) } 24% { transform: scale(.96) rotate(2deg) } 36% { transform: scale(1.07) rotate(-2deg) } 50% { transform: scale(1) rotate(0) } 75% { transform: translateY(-5px) rotate(1.5deg) } }
+        @keyframes mghShine { 0%,55% { transform: translateX(-140%) skewX(-20deg) } 80%,100% { transform: translateX(160%) skewX(-20deg) } }
+        @keyframes mghSp { 0%,100% { opacity: 0; transform: scale(.2) rotate(0) } 40% { opacity: 1; transform: scale(1) rotate(90deg) } 70% { opacity: 0; transform: scale(.4) rotate(160deg) } }
+        @keyframes mghGlow { 0%,100% { opacity: .35; transform: scale(.9) } 50% { opacity: .6; transform: scale(1.08) } }
+        .mgh-beat { animation: mghBeat 2.4s cubic-bezier(.4,0,.2,1) infinite; transform-origin: 50% 60%; }
+        .mgh-sp { position: absolute; animation: mghSp 2.4s ease-in-out infinite; }
+        .mgh-glow { animation: mghGlow 2.4s ease-in-out infinite; }
+        .mgh-shine { animation: mghShine 2.4s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) { .mgh-beat,.mgh-sp,.mgh-glow,.mgh-shine { animation: none !important; } }
+      `}</style>
+      <div className="mgh-glow absolute inset-[18%] rounded-full" style={{ background: 'radial-gradient(circle, rgba(255,60,70,.55), rgba(255,60,70,0) 70%)', filter: 'blur(8px)' }}></div>
+      <div className="mgh-beat absolute inset-0 flex items-center justify-center">
+        <div className="relative" style={{ width: size, height: size * 110 / 120 }}>
+          <svg width={size} height={size * 110 / 120} viewBox="0 0 120 110" style={{ filter: 'drop-shadow(0 10px 18px rgba(220,30,40,.35))' }}>
+            <defs>
+              <radialGradient id="mgH" cx="38%" cy="30%" r="75%">
+                <stop offset="0" stopColor="#ff7a7a" /><stop offset=".45" stopColor="#f0262e" /><stop offset="1" stopColor="#a50d16" />
+              </radialGradient>
+              <linearGradient id="mgS" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#ffb3b3" /><stop offset="1" stopColor="#ff6b6b" />
+              </linearGradient>
+              <clipPath id="mgC"><path d="M60 104C30 84 6 64 6 37 6 19 19 6 36 6c11 0 19 6 24 14C65 12 73 6 84 6c17 0 30 13 30 31 0 27-24 47-54 67z" /></clipPath>
+            </defs>
+            <path d="M60 104C30 84 6 64 6 37 6 19 19 6 36 6c11 0 19 6 24 14C65 12 73 6 84 6c17 0 30 13 30 31 0 27-24 47-54 67z" fill="url(#mgH)" stroke="#8a0a12" strokeWidth="3" />
+            <path d="M60 30l7 6 9-1 1 9 7 6-6 7 1 9-9 1-6 7-7-6-9 1-1-9-7-6 6-7-1-9 9-1z" fill="url(#mgS)" opacity=".75" />
+            <path d="M60 41l3.6 7.3 8 1.2-5.8 5.6 1.4 8L60 59.3l-7.2 3.8 1.4-8-5.8-5.6 8-1.2z" fill="#e8222b" />
+            <ellipse cx="34" cy="26" rx="14" ry="8" transform="rotate(-28 34 26)" fill="#fff" opacity=".55" />
+            <ellipse cx="25" cy="42" rx="3.2" ry="5" fill="#fff" opacity=".4" />
+            <g clipPath="url(#mgC)"><rect className="mgh-shine" x="20" y="-10" width="22" height="130" fill="#fff" opacity=".28" style={{ transformBox: 'fill-box' }} /></g>
+          </svg>
+        </div>
+      </div>
+      {spark('6%', '18%', '0s', 16)}
+      {spark('84%', '10%', '.6s', 13)}
+      {spark('88%', '64%', '1.2s', 17)}
+      {spark('2%', '70%', '1.8s', 12)}
+    </div>
   );
 }
 
@@ -3574,6 +3601,13 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
   });
 
   const openAdd = (m?: 'telegram' | 'blockchain') => { if (m) setAddMode(m); setErr(''); setShowAdd(true); };
+  const [vh, setVh] = useState<number>(() => (window as any).Telegram?.WebApp?.viewportStableHeight || window.innerHeight);
+  useEffect(() => {
+    const tg = (window as any).Telegram?.WebApp;
+    const upd = () => setVh(Math.min(window.innerHeight, tg?.viewportStableHeight || window.innerHeight));
+    upd(); window.addEventListener('resize', upd); try { tg?.onEvent?.('viewportChanged', upd); } catch (_) {}
+    return () => { window.removeEventListener('resize', upd); try { tg?.offEvent?.('viewportChanged', upd); } catch (_) {} };
+  }, []);
   const closeAdd = () => { setAddClosing(true); setTimeout(() => { setShowAdd(false); setAddClosing(false); setErr(''); }, 200); };
   const openSel = (g: any, m: '' | 'sell' | 'withdraw' | 'send' = '') => { setSel(g); setSelMode(m); setPrice(g.price ? String(g.price) : ''); setSendTo(''); setErr(''); };
   const closeSel = () => { setSelClosing(true); setTimeout(() => { setSel(null); setSelClosing(false); setSelMode(''); setErr(''); }, 200); };
@@ -3736,18 +3770,36 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
       )}
       {err && !showAdd && !sel && <div className="mt-4 text-center text-[13px] text-[#ff6b6b] font-medium">{err}</div>}
 
-      {/* Add gift sheet: Telegram / Blockchain */}
+      {/* Add gift sheet: Telegram / Blockchain (Portals style) */}
       {showAdd && (
-        <div className={`fixed inset-0 z-[60] bg-black/60 flex items-end justify-center ${addClosing ? 'mk-fade-out' : 'mk-fade'}`} onClick={closeAdd}>
-          <div onClick={e => e.stopPropagation()} className={`w-full max-w-md bg-[#1c1f24] rounded-t-[32px] border-t border-white/10 overflow-hidden flex flex-col ${addClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} style={{ maxHeight: '92vh' }}>
-            <div className="relative h-[92px] shrink-0 mx-0 rounded-b-[44px] overflow-hidden" style={{ background: 'linear-gradient(180deg,#7cc4ff,#55b0ff)' }}>
-              <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-white/60"></div>
-              <svg className="absolute left-[14%] top-[34%]" width="26" height="26" viewBox="0 0 24 24" fill="#a9dbff"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" /></svg>
-              <svg className="absolute right-[14%] top-[44%]" width="26" height="26" viewBox="0 0 24 24" fill="#a9dbff"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" /></svg>
-              <div className="absolute inset-0 flex items-center justify-center"><span className="text-[40px]">🎁</span></div>
-            </div>
-            <div className="px-4 pt-4 pb-5 overflow-y-auto" style={{ overscrollBehavior: 'contain' }}>
-              <div className="h-[52px] p-[5px] rounded-full bg-[#2a2d33] grid grid-cols-2">
+        <div className={`fixed inset-0 z-[60] bg-black/60 flex items-end justify-center ${addClosing ? 'mk-fade-out' : 'mk-fade'}`} style={{ height: vh, top: 'auto', bottom: 0 }} onClick={closeAdd}>
+          <div onClick={e => e.stopPropagation()} className={`relative w-full max-w-md bg-[#1c1f24] rounded-t-[30px] border-t border-white/10 overflow-hidden flex flex-col ${addClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} style={{ maxHeight: vh - 8 }}>
+            <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-white/50 z-10"></div>
+            <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pt-3.5" style={{ overscrollBehavior: 'contain' }}>
+              {/* Blue header with Item › MRKT card */}
+              <div className="relative h-[176px] rounded-[30px] overflow-hidden" style={{ background: 'linear-gradient(180deg,#2b8ff8 0%,#5aaefc 60%,#7cc6ff 100%)' }}>
+                {([['8%', '50%', 26, 1], ['92%', '50%', 26, 1], ['18%', '18%', 18, .75], ['80%', '14%', 18, .75], ['16%', '80%', 24, .5], ['82%', '84%', 24, .5]] as const).map(([x, y, sz, o], i) => (
+                  <svg key={i} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: x, top: y, opacity: o }} width={sz} height={sz} viewBox="0 0 24 24" fill="#fff"><path d="M12 2.5c.7 4.6 2.9 6.8 9.5 9.5-6.6 2.7-8.8 4.9-9.5 9.5-.7-4.6-2.9-6.8-9.5-9.5 6.6-2.7 8.8-4.9 9.5-9.5z" /></svg>
+                ))}
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div key={addMode} className="mk-pop-c bg-white rounded-[24px] px-6 py-3.5 flex items-center gap-4 shadow-[0_6px_20px_rgba(0,40,120,.18)]">
+                    <div className="flex flex-col items-center w-[84px]">
+                      {addMode === 'telegram'
+                        ? <div className="w-[70px] h-[70px] rounded-full flex items-center justify-center text-[36px]" style={{ background: 'radial-gradient(circle at 35% 30%,#8fe07a,#3aa53a)' }}>🎁</div>
+                        : <div className="w-[70px] h-[70px] rounded-full flex items-center justify-center text-white" style={{ background: 'linear-gradient(180deg,#2b8ff8,#1677e6)' }}><svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor"><path d="M4 7a3 3 0 0 1 3-3h10a2 2 0 0 1 2 2v1H7a1 1 0 0 0 0 2h12a2 2 0 0 1 2 2v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zm12.5 8a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" /></svg></div>}
+                      <div className="mt-2 text-[15px] font-semibold text-[#6b7078]">{addMode === 'telegram' ? 'Item' : 'Wallet'}</div>
+                    </div>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#b5bac2" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="-mt-6"><path d="M9 5l7 7-7 7" /></svg>
+                    <div className="flex flex-col items-center w-[84px]">
+                      <img src={PORTALS_LOGO} alt="Portals MRKT" draggable={false} className="w-[70px] h-[70px] rounded-full object-cover bg-[#0a1230]" />
+                      <div className="mt-2 text-[15px] font-semibold text-[#6b7078]">MRKT</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="px-1.5 pt-3.5 pb-28">
+              <div className="h-[50px] p-[4px] rounded-full bg-[#2a2d33] grid grid-cols-2">
                 {([['telegram', 'Telegram', plane], ['blockchain', 'Blockchain', link]] as const).map(([id, label, ic]) => (
                   <button key={id} onClick={() => { setAddMode(id); setErr(''); }} className={`mk-press rounded-full flex items-center justify-center gap-2 text-[16px] font-bold outline-none ${addMode === id ? 'bg-white text-black' : 'text-[#8a8f98]'}`}>{ic}{label}</button>
                 ))}
@@ -3789,7 +3841,11 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
               )}
 
               {err && <div className="mt-3 text-center text-[13px] text-[#ff6b6b] font-medium">{err}</div>}
-              <button disabled={!!busy} onClick={addMode === 'telegram' ? addTelegram : sentOnChain} className="mk-press mt-4 w-full h-[56px] rounded-full bg-white text-black text-[18px] font-semibold flex items-center justify-center gap-2 outline-none disabled:opacity-70">
+              </div>
+            </div>
+            {/* Pinned button */}
+            <div className="absolute left-0 right-0 bottom-0 px-4 pt-6" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))', background: 'linear-gradient(180deg,rgba(28,31,36,0),#1c1f24 38%)' }}>
+              <button disabled={!!busy} onClick={addMode === 'telegram' ? addTelegram : sentOnChain} className="mk-press w-full h-[54px] rounded-full bg-white text-black text-[18px] font-semibold flex items-center justify-center gap-2 outline-none disabled:opacity-70">
                 {busy && <span className="w-5 h-5 rounded-full border-2 border-black/15 border-t-black animate-spin"></span>}
                 {addMode === 'telegram' ? 'Add gift' : busy ? 'Checking…' : "I've sent it"}
               </button>
