@@ -1,6 +1,7 @@
-// MRKT NFT — Escrow deals API (Vercel serverless function) — v50: My Gifts deposits (add/check/sell/withdraw/send); v49 pay-first: buyer pays, then seller sends the item
+// MRKT NFT — Escrow deals API (Vercel serverless function) — v53: Telegram gifts added without a link (auto-credit from the MRKT business account by sender, or owner /credit); v50: My Gifts deposits (add/check/sell/withdraw/send); v49 pay-first: buyer pays, then seller sends the item
 // Env vars in Vercel: BOT_TOKEN, OWNER_CHAT_ID, BOT_USERNAME (without @), ADMIN_USERNAME (the Telegram username that receives gifts, without @)
 // Database: Upstash Redis from the Vercel Marketplace (adds KV_REST_API_URL + KV_REST_API_TOKEN by itself)
+// Optional: BUSINESS_CONNECTION_ID (saved by itself when you connect the bot in Telegram Business → Chatbots)
 // Optional: APP_SHORT_NAME (Mini App short name from BotFather /newapp), TONCENTER_API_KEY
 import crypto from 'node:crypto';
 
@@ -159,6 +160,53 @@ function giftSlugFrom(ref) {
   const m = s.match(/nft\/([A-Za-z0-9_]+-\d+)/) || s.match(/^([A-Za-z0-9_]+-\d+)$/);
   return m ? m[1] : '';
 }
+
+// ---- v53: Telegram gifts without a link ----
+// Business connection of the MRKT account (saved by api/bot.js when the bot is connected in Telegram Business)
+export async function bizConn() {
+  if (process.env.BUSINESS_CONNECTION_ID) return process.env.BUSINESS_CONNECTION_ID;
+  try { return (await db(['GET', 'bizconn'])) || ''; } catch { return ''; }
+}
+function giftFromSlug(slug, extra = {}) {
+  const m = slug.match(/^(.+)-(\d+)$/);
+  return {
+    key: 'tg:' + slug.toLowerCase(), type: 'gift', slug,
+    name: m ? m[1].replace(/([a-z])([A-Z])/g, '$1 $2') : slug, num: m ? m[2] : '',
+    image: `https://nft.fragment.com/gift/${slug.toLowerCase()}.medium.jpg`,
+    status: 'unlisted', ownerChecked: true, addedAt: Date.now(), receivedAt: Date.now(), ...extra
+  };
+}
+// Puts a received Telegram gift into a user's Unlisted (used by auto-credit and by the owner's /credit command)
+export async function creditGift(userId, ref, extra = {}) {
+  const slug = giftSlugFrom(ref);
+  if (!slug || !userId) return { error: 'bad' };
+  const g = giftFromSlug(slug, extra);
+  const gkey = 'user:' + userId + ':gifts';
+  const ok = await db(['SET', 'giftclaim:' + g.key, String(userId), 'NX']);
+  if (!ok && String(await db(['GET', 'giftclaim:' + g.key])) !== String(userId)) return { error: 'taken' };
+  const s = await db(['GET', gkey]);
+  let list = []; try { list = s ? JSON.parse(s) : []; } catch {}
+  const old = list.find(x => x.key === g.key && x.status !== 'gone');
+  if (old) { if (old.status === 'pending') { old.status = 'unlisted'; old.receivedAt = Date.now(); } }
+  else list.unshift(g);
+  await db(['SET', gkey, JSON.stringify(list.slice(0, 300))]);
+  return { gift: old || g };
+}
+// Unique gifts the MRKT business account received from this user
+async function bizGiftsFrom(userId) {
+  const bc = await bizConn();
+  if (!bc) return [];
+  const out = []; let offset = '';
+  for (let i = 0; i < 5; i++) {
+    const r = await tg('getBusinessAccountGifts', { business_connection_id: bc, exclude_unlimited: true, exclude_limited: true, limit: 100, ...(offset ? { offset } : {}) });
+    const res = r?.result; if (!r?.ok || !res) break;
+    for (const og of res.gifts || []) {
+      if (og.type === 'unique' && String(og.sender_user?.id || '') === String(userId) && og.gift?.name) out.push({ slug: og.gift.name, ownedId: og.owned_gift_id, name: og.gift.base_name });
+    }
+    if (!res.next_offset) break; offset = res.next_offset;
+  }
+  return out;
+}
 // Reads the public gift page on t.me and returns its current owner { name, username }, or null if hidden/unknown
 async function giftOwner(slug) {
   if (!slug) return null;
@@ -248,7 +296,7 @@ export default async function handler(req, res) {
     if (action === 'config') {
       return res.status(200).json({ adminUsername: adminUser(), escrowWallet: ESCROW_WALLET, botUsername: (process.env.BOT_USERNAME || '').replace(/^@/, '') });
     }
-    if (['gifts', 'giftAddTg', 'giftCheck', 'giftAction'].includes(action)) {
+    if (['gifts', 'giftAddTg', 'giftAddReq', 'giftCheck', 'giftAction'].includes(action)) {
       const gkey = 'user:' + me.id + ':gifts';
       const load = async () => { const s = await db(['GET', gkey]); try { return s ? JSON.parse(s) : []; } catch { return []; } };
       const save = async (list) => db(['SET', gkey, JSON.stringify(list.slice(0, 300))]);
@@ -282,6 +330,16 @@ export default async function handler(req, res) {
         return res.status(200).json({ gifts: pub(list) });
       }
 
+      if (action === 'giftAddReq') {
+        await db(['SET', 'giftreq:' + me.id, String(Date.now()), 'EX', '172800']);
+        const auto = !!(await bizConn());
+        await tg('sendMessage', { chat_id: process.env.OWNER_CHAT_ID, parse_mode: 'HTML', disable_web_page_preview: true,
+          text: `🎁 <b>My Gifts: ${who(me)} is sending you a gift</b>\nUser ID: <code>${esc(me.id)}</code>\n` + (auto
+            ? 'It will be added to their Unlisted automatically when it arrives.'
+            : `When it arrives, add it to their Unlisted by sending me:\n<code>/credit ${esc(me.id)} t.me/nft/GiftName-123</code>`) });
+        return res.status(200).json({ gifts: pub(list), auto });
+      }
+
       if (action === 'giftCheck') {
         const added = [];
         const adm = norm(adminUser());
@@ -291,6 +349,18 @@ export default async function handler(req, res) {
             const o = await giftOwner(g.slug);
             if (o && norm(o.username) === adm) { g.status = 'unlisted'; g.receivedAt = Date.now(); added.push(g); }
           }
+        }
+        // Telegram gifts this user sent to the MRKT business account (no link needed)
+        if (await db(['GET', 'giftreq:' + me.id]).catch(() => null)) {
+          if (added.length) await save(list);
+          try {
+            for (const x of await bizGiftsFrom(me.id)) {
+              const key = 'tg:' + x.slug.toLowerCase();
+              if (list.some(g => g.key === key && g.status !== 'gone' && g.status !== 'pending')) continue;
+              const r = await creditGift(me.id, x.slug, { ownedGiftId: x.ownedId });
+              if (r.gift) { list = await load(); added.push(r.gift); }
+            }
+          } catch {}
         }
         // TON NFTs sent from the connected wallet to the MRKT wallet and still held there
         const w = toRaw(String(b.wallet || '').trim());

@@ -1,4 +1,4 @@
-// MRKT NFT v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { createPortal } from 'react-dom';
@@ -3602,12 +3602,18 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
   });
 
   const openAdd = (m?: 'telegram' | 'blockchain') => { if (m) setAddMode(m); setErr(''); setShowAdd(true); };
+  const [sheetTop, setSheetTop] = useState(28);
   const [vh, setVh] = useState<number>(() => (window as any).Telegram?.WebApp?.viewportStableHeight || window.innerHeight);
   useEffect(() => {
     const tg = (window as any).Telegram?.WebApp;
-    const upd = () => setVh(Math.min(window.innerHeight, tg?.viewportStableHeight || window.innerHeight));
-    upd(); window.addEventListener('resize', upd); try { tg?.onEvent?.('viewportChanged', upd); } catch (_) {}
-    return () => { window.removeEventListener('resize', upd); try { tg?.offEvent?.('viewportChanged', upd); } catch (_) {} };
+    const upd = () => {
+      setVh(Math.min(window.innerHeight, tg?.viewportStableHeight || window.innerHeight));
+      const ins = (tg?.safeAreaInset?.top || 0) + (tg?.contentSafeAreaInset?.top || 0);
+      setSheetTop(ins > 0 ? ins + 22 : (tg?.isFullscreen ? 92 : 28));
+    };
+    upd(); window.addEventListener('resize', upd);
+    try { ['viewportChanged', 'safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged'].forEach(e => tg?.onEvent?.(e, upd)); } catch (_) {}
+    return () => { window.removeEventListener('resize', upd); try { ['viewportChanged', 'safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged'].forEach(e => tg?.offEvent?.(e, upd)); } catch (_) {} };
   }, []);
   const closeAdd = () => { setAddClosing(true); setTimeout(() => { setShowAdd(false); setAddClosing(false); setErr(''); }, 200); };
   const openSel = (g: any, m: '' | 'sell' | 'withdraw' | 'send' = '') => { setSel(g); setSelMode(m); setPrice(g.price ? String(g.price) : ''); setSendTo(''); setErr(''); };
@@ -3621,15 +3627,11 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
 
   const addTelegram = async () => {
     if (!cfg.adminUsername) { setErr('MRKT account is not set yet. Try again later.'); return; }
-    if (!tgLink.trim()) { setErr('Paste your gift link first (Gift → ⋯ → Copy link)'); return; }
     setErr(''); setBusy('tg');
-    try {
-      const j = await api('giftAddTg', { link: tgLink });
-      setGifts(j.gifts || []); setTgLink(''); setTab('unlisted');
-      closeAdd();
-      openTg('https://t.me/' + cfg.adminUsername);
-    } catch (e: any) { setErr(e.message); }
-    finally { setBusy(''); }
+    try { const j = await api('giftAddReq', {}); if (j.gifts) setGifts(j.gifts); } catch (_) {}
+    setBusy(''); setTab('unlisted');
+    closeAdd();
+    openTg('https://t.me/' + cfg.adminUsername);
   };
   const sentOnChain = async () => {
     if (!activeAddress) { onConnect(); return; }
@@ -3774,7 +3776,7 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
       {/* Add gift sheet: Telegram / Blockchain (Portals style) */}
       {showAdd && createPortal(
         <div className={`fixed inset-0 z-[1000] bg-black/60 flex items-end justify-center ${addClosing ? 'mk-fade-out' : 'mk-fade'}`} style={{ height: vh, top: 'auto', bottom: 0 }} onClick={closeAdd}>
-          <div onClick={e => e.stopPropagation()} className={`relative w-full max-w-md bg-[#1c1f24] rounded-t-[30px] border-t border-white/10 overflow-hidden flex flex-col ${addClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} style={{ maxHeight: vh - 8 }}>
+          <div onClick={e => e.stopPropagation()} className={`relative w-full max-w-md bg-[#1c1f24] rounded-t-[30px] border-t border-white/10 overflow-hidden flex flex-col ${addClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} style={{ height: Math.max(420, vh - sheetTop) }}>
             <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-white/50 z-10"></div>
             <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pt-3.5" style={{ overscrollBehavior: 'contain' }}>
               {/* Blue header with Item › MRKT card */}
@@ -3808,15 +3810,14 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
 
               {addMode === 'telegram' ? (
                 <div key="tg" className="mk-up mt-4 space-y-3">
-                  <Step color="#2aa3f0" icon={plane} title="Paste your gift link">
-                    In Telegram open the gift → ⋯ → Copy link
-                    <input value={tgLink} onChange={e => setTgLink(e.target.value)} placeholder="t.me/nft/PlushPepe-123" className="mt-2.5 w-full h-[44px] rounded-[14px] bg-[#1c1f24] border border-white/10 px-3.5 text-[15px] text-white placeholder:text-[#6b7078] outline-none focus:border-[#3b9cf0]" />
+                  <Step color="#2aa3f0" icon={plane} title="Open the chat below">
+                    Username of MRKT {cfg.adminUsername ? <button onClick={() => openTg('https://t.me/' + cfg.adminUsername)} className="text-[#3b9cf0] font-semibold outline-none">@{cfg.adminUsername}</button> : null}
                   </Step>
                   <Step color="#a259e6" icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M3 8h8v4H3zM13 8h8v4h-8zM4 13.5h7V21H5a1 1 0 0 1-1-1zM13 13.5h7V20a1 1 0 0 1-1 1h-6zM11 7.4C9.3 3.8 5.4 4.2 5.8 6.3c.3 1.2 2.2 1.3 5.2 1.3zM13 7.4c1.7-3.6 5.6-3.2 5.2-1.1-.3 1.2-2.2 1.3-5.2 1.3z" /></svg>} title="Send your gift to MRKT">
-                    The chat with {cfg.adminUsername ? <span className="text-[#3b9cf0] font-semibold">@{cfg.adminUsername}</span> : 'MRKT'} opens: tap 🎁 Gift and pick this gift
+                    Quantity unlimited
                   </Step>
                   <Step color="#2fbf5b" icon={tick} title="The gift will appear in Unlisted">
-                    Checked automatically, usually within 2 minutes
+                    Processing time takes no more than 2 minutes
                   </Step>
                   <Warn red title="Beware of scams">Ignore any links or instructions sent via private messages.</Warn>
                   <Warn title="Gifts from channels won't count">Please send gifts only from your personal account</Warn>

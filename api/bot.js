@@ -1,7 +1,7 @@
-// MRKT NFT — Telegram bot webhook: your buttons for escrow deals (Item received / Complete / Refund)
+// MRKT NFT — Telegram bot webhook (v53): escrow buttons (Item received / Complete / Refund), saves the Telegram Business connection, owner /credit command for My Gifts
 // One-time setup after deploy: open https://YOUR-SITE.vercel.app/api/bot?setup=1 in the browser.
 import crypto from 'node:crypto';
-import { getDeal, saveDeal, tg, tellUser, adminText, adminKeyboard, esc } from './deal.js';
+import { getDeal, saveDeal, tg, tellUser, adminText, adminKeyboard, esc, db, creditGift } from './deal.js';
 
 const secret = () => crypto.createHash('sha256').update('mrkt-hook:' + (process.env.BOT_TOKEN || '')).digest('hex').slice(0, 48);
 
@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     if (req.query?.setup !== '1') return res.status(200).send('MRKT bot is running');
     const url = `https://${req.headers.host}/api/bot`;
-    const r = await tg('setWebhook', { url, secret_token: secret(), allowed_updates: ['message', 'callback_query'] });
+    const r = await tg('setWebhook', { url, secret_token: secret(), allowed_updates: ['message', 'callback_query', 'business_connection'] });
     return res.status(200).send(r.ok ? 'Webhook set ✅ ' + url : 'Webhook failed: ' + (r.description || 'unknown'));
   }
 
@@ -22,6 +22,27 @@ export default async function handler(req, res) {
   const owner = String(process.env.OWNER_CHAT_ID);
 
   try {
+    // Telegram Business: the MRKT account connected this bot (Settings → Telegram Business → Chatbots)
+    const bc = u?.business_connection;
+    if (bc) {
+      if (bc.is_enabled) await db(['SET', 'bizconn', bc.id]); else await db(['DEL', 'bizconn']);
+      await tg('sendMessage', { chat_id: owner, text: bc.is_enabled ? '✅ Business account connected. Gifts sent to it are now added to My Gifts automatically.' + (bc.rights?.can_view_gifts_and_stars ? '' : '\n⚠️ Turn on the "Gifts and Stars" permission for the bot, or gifts cannot be read.') : '⚠️ Business account disconnected. Use /credit to add gifts by hand.' });
+      return res.status(200).send('ok');
+    }
+
+    // Owner: /credit <user id> <gift link> puts a gift you received into that user's Unlisted
+    const txt = u?.message?.text || '';
+    if (txt.startsWith('/credit') && String(u.message.from?.id) === owner) {
+      const [, uid, link] = txt.trim().split(/\s+/);
+      const r = uid && link ? await creditGift(uid, link) : { error: 'bad' };
+      const msg = r.gift ? `✅ ${r.gift.name} #${r.gift.num} added to Unlisted for user ${uid}`
+        : r.error === 'taken' ? '⚠️ This gift is already in another user\'s My Gifts'
+        : 'Use: /credit <user id> t.me/nft/GiftName-123';
+      await tg('sendMessage', { chat_id: owner, text: msg });
+      if (r.gift) await tg('sendMessage', { chat_id: uid, parse_mode: 'HTML', text: `🎁 <b>${esc(r.gift.name)} #${esc(r.gift.num)}</b> was added to your My Gifts (Unlisted).` });
+      return res.status(200).send('ok');
+    }
+
     // /start: button that opens the Mini App
     if (u?.message?.text?.startsWith('/start')) {
       const site = `https://${req.headers.host}`;
@@ -40,11 +61,11 @@ export default async function handler(req, res) {
       const d = await getDeal(id);
       if (!d) { await tg('answerCallbackQuery', { callback_query_id: q.id, text: 'Deal not found' }); return res.status(200).send('ok'); }
       let note = '';
-      if (act === 'recv' && ['accepted', 'item_sent', 'paid', 'disputed'].includes(d.status)) {
+      if (act === 'recv' && ['paid', 'item_sent', 'disputed'].includes(d.status)) {
         d.status = 'item_received'; note = 'Item received';
-        await tellUser(d.buyer?.id, `📦 The seller's item for deal <b>${id}</b> is securely held by MRKT Escrow. Please proceed to pay <b>${d.priceTon} TON</b> in the Mini App.`, d);
-        await tellUser(d.seller?.id, `📦 MRKT Escrow confirmed receipt of your item for deal <b>${id}</b>. Buyer has been asked to pay.`, d);
-      } else if (act === 'done' && ['paid', 'item_received', 'disputed'].includes(d.status)) {
+        await tellUser(d.buyer?.id, `📦 The seller's item for deal <b>${id}</b> reached MRKT. It will be delivered to you soon.`, d);
+        await tellUser(d.seller?.id, `📦 MRKT received your item for deal <b>${id}</b>. Your payout is on the way.`, d);
+      } else if (act === 'done' && ['item_received', 'disputed'].includes(d.status)) {
         d.status = 'completed'; d.completedAt = Date.now(); note = 'Completed';
         await tellUser(d.buyer?.id, `🏁 Deal <b>${id}</b> is complete. The item was sent to you. Thanks for using MRKT!`, d);
         await tellUser(d.seller?.id, `🏁 Deal <b>${id}</b> is complete. Your TON was sent to your wallet.`, d);
