@@ -1,4 +1,4 @@
-// MRKT NFT v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { createPortal } from 'react-dom';
@@ -2837,14 +2837,7 @@ function MarketplaceContent() {
       )}
 
       {/* Games page */}
-      {page === 'games' && (
-        <div className="mk-up px-3.5 pt-5 text-center">
-          <h1 className="text-[22px] font-extrabold tracking-tight">Games</h1>
-          <div className="mt-10 text-[44px]">🎮</div>
-          <div className="mt-2 text-[15px] font-bold">No games yet</div>
-          <div className="mt-1 text-[13px] text-[#8794a8]">Play games and win gifts here soon.</div>
-        </div>
-      )}
+      {page === 'games' && <GamesPage tgUser={tgUser} activeAddress={activeAddress} onConnect={handleWalletClick} payWithWallet={payWithWallet} />}
 
       {/* Splash / loading: NFT wall in the background, name in the middle, progress bar */}
       {booting && (
@@ -3993,6 +3986,333 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
       })()}
 
       {toast && <div className="fixed left-1/2 -translate-x-1/2 bottom-[110px] z-[70] px-4 py-2.5 rounded-full bg-white text-black text-[14px] font-semibold shadow-lg mk-fade">{toast}</div>}
+    </div>
+  );
+}
+
+// ================= Games hub (Portals-style cards) + Crash =================
+const CRASH_GROWTH = 0.00006; // must match api/crash.js
+const crashApi = async (action: string, extra: any = {}) => {
+  const initData = (window as any).Telegram?.WebApp?.initData || '';
+  const r = await fetch('/api/crash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, initData, ...extra }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(j.error || 'Connection problem, try again');
+  return j;
+};
+const fmtX = (m: number) => (m >= 100 ? m.toFixed(0) : m.toFixed(2)) + 'x';
+const crashColor = (m: number) => (m < 1.5 ? '#ff5b5b' : m < 2 ? '#f5a623' : m < 10 ? '#3ddc84' : '#ffd23f');
+const haptic = (t: 'light' | 'medium' | 'heavy' | 'success' | 'error') => {
+  const h = (window as any).Telegram?.WebApp?.HapticFeedback;
+  try { if (t === 'success' || t === 'error') h?.notificationOccurred(t); else h?.impactOccurred(t); } catch (_) {}
+};
+
+type GameCard = { id: string; title: string; tag: 'Solo' | 'PvP'; isNew?: boolean; bg: string; art: React.ReactNode; wide?: boolean; live?: boolean };
+const GAME_CARDS: GameCard[] = [
+  { id: 'crash', title: 'Crash', tag: 'Solo', isNew: true, wide: true, live: true, bg: 'linear-gradient(135deg,#ff3d6e 0%,#7a2cff 55%,#1b1f4a 100%)', art: (
+    <svg viewBox="0 0 200 120" className="absolute right-0 bottom-0 w-[64%] h-full">
+      <path d="M10 112 C 80 108, 130 80, 175 20" stroke="#fff" strokeWidth="7" fill="none" strokeLinecap="round" opacity=".95" />
+      <path d="M10 112 C 80 108, 130 80, 175 20 L175 120 L10 120 Z" fill="#fff" opacity=".12" />
+      <text x="180" y="22" fontSize="40" textAnchor="middle" dominantBaseline="middle">🚀</text>
+    </svg>) },
+  { id: 'arena', title: 'Arena', tag: 'PvP', bg: 'linear-gradient(135deg,#1f8bff,#2b6bff)', art: <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[64px]">⚔️</div> },
+  { id: 'snakes', title: 'Snakes', tag: 'Solo', isNew: true, bg: 'linear-gradient(160deg,#1f6b45,#0f3d29)', art: <div className="absolute inset-x-0 top-4 text-center text-[58px]">🎲🐍</div> },
+  { id: 'trading', title: 'Trading', tag: 'Solo', isNew: true, bg: 'linear-gradient(160deg,#1b6b4a,#0c3326)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">📈</div> },
+  { id: 'wheel', title: 'Wheel', tag: 'Solo', bg: 'linear-gradient(160deg,#16a37f,#0d5f8a)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">🎡</div> },
+  { id: 'mines', title: 'Mines', tag: 'Solo', isNew: true, bg: 'linear-gradient(160deg,#3a5bd9,#22307a)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">💎💣</div> },
+  { id: 'escape', title: 'Escape', tag: 'Solo', bg: 'linear-gradient(160deg,#5a2bd9,#120a3d)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">🌀</div> },
+  { id: 'ladder', title: 'Ladder', tag: 'Solo', bg: 'linear-gradient(160deg,#3b2a8a,#170f40)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">🪜</div> },
+  { id: 'coinflip', title: 'Coinflip', tag: 'Solo', bg: 'linear-gradient(160deg,#2b7bff,#123b8a)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">🪙</div> },
+  { id: 'blocks', title: 'Blocks', tag: 'Solo', bg: 'linear-gradient(160deg,#4aa3ff,#1c5fd1)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">🧱</div> },
+  { id: 'race', title: 'Race', tag: 'PvP', bg: 'linear-gradient(160deg,#8a3bd9,#3d1470)', art: <div className="absolute inset-x-0 top-5 text-center text-[58px]">🏁</div> },
+];
+
+function GamesPage({ tgUser, activeAddress, onConnect, payWithWallet }: { tgUser: any; activeAddress: string; onConnect: () => void; payWithWallet: (tx: any) => Promise<any> }) {
+  const [open, setOpen] = useState<string>('');
+  const [toast, setToast] = useState('');
+  const flash = (t: string) => { setToast(t); setTimeout(() => setToast(''), 1800); };
+  if (open === 'crash') return <CrashGame tgUser={tgUser} activeAddress={activeAddress} onConnect={onConnect} payWithWallet={payWithWallet} onBack={() => setOpen('')} />;
+  return (
+    <div className="mk-up px-3.5 pt-4 pb-4">
+      <h1 className="text-[22px] font-extrabold tracking-tight mb-3">Games</h1>
+      <div className="grid grid-cols-2 gap-3">
+        {GAME_CARDS.map((g, i) => (
+          <button key={g.id} onClick={() => { haptic('light'); if (g.live) setOpen(g.id); else flash(`${g.title} is coming soon`); }}
+            className={`mk-press mk-up relative overflow-hidden rounded-[26px] text-left border-0 outline-none ${g.wide ? 'col-span-2 h-[150px]' : 'aspect-square'}`}
+            style={{ background: g.bg, animationDelay: `${i * 35}ms` }}>
+            {g.art}
+            <div className="absolute left-3 top-3 flex gap-1.5">
+              {g.isNew && <span className="h-[26px] px-2.5 rounded-full bg-[#ff5a1f] text-white text-[12px] font-extrabold flex items-center gap-1">🔥 NEW</span>}
+              <span className="h-[26px] px-2.5 rounded-full bg-black/30 backdrop-blur text-white text-[12px] font-extrabold flex items-center">{g.tag === 'PvP' ? '⚔ PvP' : 'Solo'}</span>
+              {g.live ? <span className="h-[26px] px-2.5 rounded-full bg-black/30 text-[#3ddc84] text-[12px] font-extrabold flex items-center gap-1"><span className="w-[7px] h-[7px] rounded-full bg-[#3ddc84]"></span>Live</span>
+                : <span className="h-[26px] px-2.5 rounded-full bg-black/30 text-white/70 text-[12px] font-bold flex items-center">Soon</span>}
+            </div>
+            <div className={`absolute left-3.5 bottom-3 font-black text-white tracking-tight drop-shadow-[0_2px_6px_rgba(0,0,0,.45)] ${g.wide ? 'text-[38px]' : 'text-[30px]'}`}>{g.title}</div>
+          </button>
+        ))}
+      </div>
+      {toast && <div className="mk-pop fixed left-1/2 -translate-x-1/2 bottom-[100px] z-50 px-4 py-2.5 rounded-full bg-[#1c1f24] border border-white/15 text-[13px] font-bold text-white">{toast}</div>}
+    </div>
+  );
+}
+
+function CrashGame({ tgUser, activeAddress, onConnect, payWithWallet, onBack }: { tgUser: any; activeAddress: string; onConnect: () => void; payWithWallet: (tx: any) => Promise<any>; onBack: () => void }) {
+  const [round, setRound] = useState<any>(null);
+  const [bets, setBets] = useState<any[]>([]);
+  const [hist, setHist] = useState<any[]>([]);
+  const [balance, setBalance] = useState<number | null>(null);
+  const [amount, setAmount] = useState('1');
+  const [auto, setAuto] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [mult, setMult] = useState(1);
+  const [sheet, setSheet] = useState<'' | 'deposit' | 'withdraw' | 'fair'>('');
+  const [depAmount, setDepAmount] = useState('1');
+  const [depCode, setDepCode] = useState('');
+  const [depMsg, setDepMsg] = useState('');
+  const [wdAmount, setWdAmount] = useState('');
+  const [win, setWin] = useState<{ mult: number; win: number } | null>(null);
+  const offset = useRef(0);
+  const roundRef = useRef<any>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const lastId = useRef(0);
+  const myId = tgUser?.id;
+  const myBet = bets.find(b => b.uid === myId);
+
+  const serverNow = () => Date.now() + offset.current;
+  const apply = (j: any) => {
+    if (j.now) offset.current = j.now - Date.now();
+    if (j.round) { roundRef.current = j.round; setRound(j.round); }
+    if (j.bets) setBets(j.bets);
+    if (j.hist) setHist(j.hist);
+    if (typeof j.balance === 'number') setBalance(j.balance);
+  };
+
+  // Polling: only as often as needed (keeps the Upstash free plan alive)
+  useEffect(() => {
+    let alive = true; let t: any;
+    const load = async (first = false) => {
+      let wait = 1500;
+      try {
+        const prev = roundRef.current;
+        const needHist = first || !prev || prev.id !== lastId.current || (prev.phase !== 'crashed');
+        const j = await crashApi('state', { withHist: first || needHist, withBal: first || (prev && prev.phase !== 'crashed') });
+        if (!alive) return;
+        if (j.round.phase === 'crashed' && prev && prev.phase !== 'crashed' && prev.id === j.round.id) haptic('heavy');
+        lastId.current = j.round.id;
+        apply(j); setErr('');
+        const now = j.now;
+        if (j.round.phase === 'betting') wait = Math.min(2500, Math.max(150, j.round.betEnd - now + 120));
+        else if (j.round.phase === 'running') wait = 900;
+        else wait = Math.max(300, (j.round.nextAt || now + 2000) - now + 150);
+      } catch (e: any) { if (alive) setErr(e.message); wait = 3000; }
+      if (alive) t = setTimeout(() => load(), wait);
+    };
+    load(true);
+    return () => { alive = false; clearTimeout(t); };
+  }, []);
+
+  // Smooth multiplier + chart, drawn from the server clock
+  useEffect(() => {
+    let raf = 0;
+    const draw = () => {
+      const r = roundRef.current; const c = canvasRef.current;
+      if (r && c) {
+        const now = serverNow();
+        let m = 1, t = 0;
+        if (r.phase === 'crashed') { m = r.crash; t = Math.log(Math.max(1, r.crash)) / CRASH_GROWTH; }
+        else if (now >= r.betEnd) { t = now - r.betEnd; m = Math.floor(Math.exp(CRASH_GROWTH * t) * 100) / 100; }
+        setMult(m);
+        const dpr = window.devicePixelRatio || 1; const W = c.clientWidth, H = c.clientHeight;
+        if (c.width !== W * dpr) { c.width = W * dpr; c.height = H * dpr; }
+        const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+        g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1;
+        for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, (H * i) / 4); g.lineTo(W, (H * i) / 4); g.stroke(); }
+        if (t > 0) {
+          const maxT = Math.max(8000, t * 1.15), maxM = Math.max(2, m * 1.15);
+          const X = (tt: number) => 8 + (tt / maxT) * (W - 16);
+          const Y = (mm: number) => H - 10 - ((mm - 1) / (maxM - 1)) * (H - 30);
+          const col = r.phase === 'crashed' ? '#ff5b5b' : '#3ddc84';
+          g.beginPath(); g.moveTo(X(0), Y(1));
+          const steps = 60; for (let i = 1; i <= steps; i++) { const tt = (t * i) / steps; g.lineTo(X(tt), Y(Math.exp(CRASH_GROWTH * tt))); }
+          const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, col + '55'); grad.addColorStop(1, col + '00');
+          g.lineTo(X(t), H); g.lineTo(X(0), H); g.closePath(); g.fillStyle = grad; g.fill();
+          g.beginPath(); g.moveTo(X(0), Y(1)); for (let i = 1; i <= steps; i++) { const tt = (t * i) / steps; g.lineTo(X(tt), Y(Math.exp(CRASH_GROWTH * tt))); }
+          g.strokeStyle = col; g.lineWidth = 4; g.lineCap = 'round'; g.stroke();
+          g.font = '26px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText(r.phase === 'crashed' ? '💥' : '🚀', X(t), Y(Math.exp(CRASH_GROWTH * t)) - 6);
+        }
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const localPhase = (() => { if (!round) return 'loading'; if (round.phase === 'betting' && serverNow() >= round.betEnd) return 'running'; return round.phase; })();
+  const autoHit = myBet && !myBet.cashed && myBet.auto && localPhase === 'running' && mult >= myBet.auto;
+  const cashedAt = myBet?.cashed || (autoHit ? myBet.auto : 0);
+
+  const placeBet = async () => {
+    setErr(''); setBusy(true);
+    try { const j = await crashApi('bet', { amount: Number(amount), auto: Number(auto) || 0 }); setBalance(j.balance); haptic('medium'); apply(await crashApi('state')); }
+    catch (e: any) { setErr(e.message); haptic('error'); } finally { setBusy(false); }
+  };
+  const cashOut = async () => {
+    setErr(''); setBusy(true);
+    try { const j = await crashApi('cashout'); setBalance(j.balance); setWin({ mult: j.mult, win: j.win }); haptic('success'); setTimeout(() => setWin(null), 2500); apply(await crashApi('state')); }
+    catch (e: any) { setErr(e.message); haptic('error'); } finally { setBusy(false); }
+  };
+  const startDeposit = async () => {
+    if (!activeAddress) { onConnect(); return; }
+    const ton = Number(depAmount);
+    if (!(ton >= 0.1)) { setDepMsg('Minimum deposit 0.1 TON'); return; }
+    setBusy(true); setDepMsg('');
+    try {
+      const j = await crashApi('depositStart');
+      setDepCode(j.code);
+      await payWithWallet({ validUntil: Math.floor(Date.now() / 1000) + 600, network: '-239', messages: [{ address: j.wallet, amount: BigInt(Math.round(ton * 1e9)).toString(), payload: commentPayload(j.code) }] } as any);
+      setDepMsg('Sent! Waiting for the blockchain…');
+      for (let i = 0; i < 20; i++) {
+        await new Promise(r => setTimeout(r, 4000));
+        const c = await crashApi('depositCheck', { code: j.code });
+        if (c.found) { setBalance(c.balance); setDepMsg(`✅ ${c.ton} TON added to your balance`); haptic('success'); setDepCode(''); return; }
+      }
+      setDepMsg('Not seen yet. Tap "Check again" in a minute.');
+    } catch (e: any) { setDepMsg(e.message || 'Cancelled'); } finally { setBusy(false); }
+  };
+  const checkDeposit = async () => {
+    if (!depCode) return; setBusy(true);
+    try { const c = await crashApi('depositCheck', { code: depCode }); if (c.found) { setBalance(c.balance); setDepMsg(`✅ ${c.ton} TON added`); setDepCode(''); } else setDepMsg('Not seen yet, try again shortly.'); }
+    catch (e: any) { setDepMsg(e.message); } finally { setBusy(false); }
+  };
+  const withdraw = async () => {
+    if (!activeAddress) { onConnect(); return; }
+    setBusy(true); setDepMsg('');
+    try { const j = await crashApi('withdraw', { amount: Number(wdAmount), wallet: activeAddress }); setBalance(j.balance); setDepMsg(`✅ Request ${j.id} sent. TON arrives after MRKT approves it.`); setWdAmount(''); }
+    catch (e: any) { setDepMsg(e.message); } finally { setBusy(false); }
+  };
+
+  const secs = round && localPhase === 'betting' ? Math.max(0, (round.betEnd - serverNow()) / 1000) : 0;
+  const bigColor = localPhase === 'crashed' ? '#ff5b5b' : cashedAt ? '#3ddc84' : '#fff';
+  const setAmt = (v: number) => setAmount(String(Math.max(0.1, Math.round(v * 100) / 100)));
+  const field = 'w-full h-[46px] rounded-[12px] bg-[#1a2230] border border-white/10 px-3 text-[16px] font-bold text-white outline-none focus:border-[#2481cc]';
+
+  let btn: React.ReactNode;
+  if (localPhase === 'betting' && !myBet) btn = <button disabled={busy} onClick={placeBet} className="mk-press w-full h-[54px] rounded-[16px] bg-[#2481cc] text-white text-[17px] font-extrabold border-0 disabled:opacity-60">Bet {amount || 0} TON</button>;
+  else if (localPhase === 'betting' && myBet) btn = <div className="w-full h-[54px] rounded-[16px] bg-[#1a2230] border border-[#2481cc]/40 text-[#8fc4ff] text-[15px] font-bold flex items-center justify-center">Bet placed · {myBet.amount} TON{myBet.auto ? ` · auto ${fmtX(myBet.auto)}` : ''}</div>;
+  else if (localPhase === 'running' && myBet && !cashedAt) btn = <button disabled={busy} onClick={cashOut} className="mk-press w-full h-[54px] rounded-[16px] bg-[#3ddc84] text-[#06210f] text-[17px] font-extrabold border-0 disabled:opacity-70">Cash out {(myBet.amount * mult).toFixed(2)} TON</button>;
+  else if (myBet && cashedAt) btn = <div className="w-full h-[54px] rounded-[16px] bg-[#3ddc84]/15 border border-[#3ddc84]/40 text-[#3ddc84] text-[15px] font-extrabold flex items-center justify-center">Won {(myBet.amount * cashedAt).toFixed(2)} TON at {fmtX(cashedAt)}</div>;
+  else if (localPhase === 'crashed' && myBet) btn = <div className="w-full h-[54px] rounded-[16px] bg-[#ff5b5b]/12 border border-[#ff5b5b]/40 text-[#ff8a8a] text-[15px] font-extrabold flex items-center justify-center">Lost {myBet.amount} TON</div>;
+  else btn = <div className="w-full h-[54px] rounded-[16px] bg-[#1a2230] text-[#8794a8] text-[15px] font-bold flex items-center justify-center">Wait for the next round…</div>;
+
+  return (
+    <div className="mk-up px-3.5 pt-3 pb-4">
+      <div className="flex items-center gap-2">
+        <button onClick={onBack} aria-label="Back" className="mk-press w-[38px] h-[38px] rounded-full bg-[#1c1f24] border border-white/15 flex items-center justify-center text-white outline-none">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <h1 className="text-[22px] font-extrabold tracking-tight flex-1">Crash 🚀</h1>
+        <button onClick={() => { setDepMsg(''); setSheet('deposit'); }} className="mk-press h-[38px] pl-3 pr-1.5 rounded-full bg-[#1c1f24] border border-white/15 flex items-center gap-1.5 text-white outline-none">
+          <TonIcon size={16} /><span className="text-[15px] font-extrabold tabular-nums">{balance === null ? '…' : fmtTon(balance)}</span>
+          <span className="w-[26px] h-[26px] rounded-full bg-[#2481cc] flex items-center justify-center text-[18px] font-bold leading-none">+</span>
+        </button>
+      </div>
+
+      <div className="mt-3 flex gap-1.5 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+        {hist.map(h => <button key={h.id} onClick={() => setSheet('fair')} className="shrink-0 h-[28px] px-2.5 rounded-full bg-[#1a2230] text-[12.5px] font-extrabold tabular-nums border-0" style={{ color: crashColor(h.crash) }}>{fmtX(h.crash)}</button>)}
+      </div>
+
+      <div className="mt-3 relative h-[250px] rounded-[22px] overflow-hidden border border-white/10" style={{ background: 'radial-gradient(circle at 30% 20%,#23305a 0%,#121820 70%)' }}>
+        <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+          {localPhase === 'betting' ? (<>
+            <div className="text-[14px] font-bold text-[#8794a8]">Next round in</div>
+            <div className="text-[46px] font-black tabular-nums text-white">{secs.toFixed(1)}s</div>
+            <div className="mt-1 w-[160px] h-[6px] rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#2481cc]" style={{ width: `${Math.min(100, (secs / 7) * 100)}%` }}></div></div>
+          </>) : localPhase === 'loading' ? <div className="text-[15px] font-bold text-[#8794a8]">Loading…</div> : (<>
+            <div className="text-[56px] font-black tabular-nums leading-none drop-shadow-[0_3px_12px_rgba(0,0,0,.5)]" style={{ color: bigColor }}>{fmtX(mult)}</div>
+            {localPhase === 'crashed' && <div className="mt-2 text-[15px] font-extrabold text-[#ff8a8a]">Crashed!</div>}
+          </>)}
+        </div>
+        {win && <div className="mk-pop absolute left-1/2 -translate-x-1/2 top-3 px-4 py-2 rounded-full bg-[#3ddc84] text-[#06210f] text-[14px] font-extrabold">+{win.win.toFixed(2)} TON · {fmtX(win.mult)}</div>}
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <div>
+          <div className="text-[12px] font-bold text-[#8794a8] mb-1">Bet (TON)</div>
+          <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} className={field} />
+          <div className="mt-1.5 flex gap-1.5">
+            {[['½', () => setAmt(Number(amount) / 2)], ['2x', () => setAmt(Number(amount) * 2)], ['Max', () => setAmt(Math.min(10, balance || 0))]].map(([l, f]: any) => (
+              <button key={l} onClick={f} className="mk-press flex-1 h-[30px] rounded-[9px] bg-[#1a2230] text-[12.5px] font-extrabold text-[#c3cbd6] border-0">{l}</button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="text-[12px] font-bold text-[#8794a8] mb-1">Auto cash out (x)</div>
+          <input inputMode="decimal" placeholder="Off" value={auto} onChange={e => setAuto(e.target.value.replace(/[^0-9.]/g, ''))} className={field} />
+          <div className="mt-1.5 flex gap-1.5">
+            {['1.5', '2', '5'].map(v => <button key={v} onClick={() => setAuto(v)} className="mk-press flex-1 h-[30px] rounded-[9px] bg-[#1a2230] text-[12.5px] font-extrabold text-[#c3cbd6] border-0">{v}x</button>)}
+          </div>
+        </div>
+      </div>
+      <div className="mt-3">{btn}</div>
+      {err && <div className="mt-2 text-center text-[13px] font-semibold text-[#ff8a8a]">{err}</div>}
+
+      <div className="mt-4 flex items-center justify-between">
+        <div className="text-[15px] font-extrabold">Players <span className="text-[#8794a8]">{bets.length}</span></div>
+        <button onClick={() => setSheet('fair')} className="mk-press h-[28px] px-2.5 rounded-full bg-[#1a2230] text-[12px] font-bold text-[#8fc4ff] border-0">🔒 Provably fair</button>
+      </div>
+      <div className="mt-2 rounded-[16px] bg-[#1a2230] overflow-hidden">
+        {bets.length === 0 && <div className="py-6 text-center text-[13px] text-[#8794a8]">No bets yet this round</div>}
+        {bets.map(b => (
+          <div key={b.uid} className="flex items-center gap-2.5 px-3 py-2.5 border-b border-white/5 last:border-0">
+            <SafePic src={b.photo} className="w-[30px] h-[30px] rounded-full object-cover" fallback={<div className="w-[30px] h-[30px] rounded-full bg-[#2481cc] flex items-center justify-center text-[13px] font-extrabold">{(b.name || 'P').charAt(0)}</div>} />
+            <div className="flex-1 min-w-0 text-[14px] font-bold truncate">{b.uid === myId ? 'You' : b.name}</div>
+            <div className="text-[13px] font-bold tabular-nums text-[#c3cbd6]">{b.amount} TON</div>
+            <div className="w-[86px] text-right text-[13px] font-extrabold tabular-nums" style={{ color: b.cashed ? '#3ddc84' : localPhase === 'crashed' ? '#ff8a8a' : '#8794a8' }}>
+              {b.cashed ? `+${b.win.toFixed(2)}` : localPhase === 'crashed' ? 'lost' : '—'}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {sheet && createPortal(
+        <div className="fixed inset-0 z-[70] bg-black/60 flex items-end justify-center mk-fade" onClick={() => !busy && setSheet('')}>
+          <div className="mk-sheet-in w-full max-w-md bg-[#121820] rounded-t-[26px] border-t border-white/10 px-4 pt-4 pb-8 max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-3"></div>
+            {sheet !== 'fair' && (
+              <div className="flex gap-1.5 p-1 rounded-[12px] bg-[#1a2230] mb-4">
+                {(['deposit', 'withdraw'] as const).map(s => <button key={s} onClick={() => { setSheet(s); setDepMsg(''); }} className={`flex-1 h-[36px] rounded-[9px] text-[14px] font-extrabold border-0 ${sheet === s ? 'bg-[#2481cc] text-white' : 'bg-transparent text-[#8794a8]'}`}>{s === 'deposit' ? 'Deposit' : 'Withdraw'}</button>)}
+              </div>
+            )}
+            {sheet === 'deposit' && (<>
+              <div className="text-[13px] text-[#8794a8] mb-2">Send TON from your wallet. It's added to your Crash balance once the blockchain confirms it.</div>
+              <input inputMode="decimal" value={depAmount} onChange={e => setDepAmount(e.target.value.replace(/[^0-9.]/g, ''))} className={field} />
+              <button disabled={busy} onClick={startDeposit} className="mk-press mt-3 w-full h-[50px] rounded-[14px] bg-[#2481cc] text-white text-[16px] font-extrabold border-0 disabled:opacity-60">{activeAddress ? `Deposit ${depAmount || 0} TON` : 'Connect wallet'}</button>
+              {depCode && !busy && <button onClick={checkDeposit} className="mk-press mt-2 w-full h-[44px] rounded-[14px] bg-[#1a2230] text-[#8fc4ff] text-[14px] font-bold border-0">Check again</button>}
+            </>)}
+            {sheet === 'withdraw' && (<>
+              <div className="text-[13px] text-[#8794a8] mb-2">Balance: <b className="text-white">{fmtTon(balance || 0)} TON</b>. Sent to your connected wallet after MRKT approves it.</div>
+              <input inputMode="decimal" placeholder="Amount" value={wdAmount} onChange={e => setWdAmount(e.target.value.replace(/[^0-9.]/g, ''))} className={field} />
+              <button disabled={busy} onClick={withdraw} className="mk-press mt-3 w-full h-[50px] rounded-[14px] bg-[#2481cc] text-white text-[16px] font-extrabold border-0 disabled:opacity-60">{activeAddress ? 'Request withdrawal' : 'Connect wallet'}</button>
+            </>)}
+            {depMsg && <div className="mt-3 text-center text-[13px] font-semibold text-[#c3cbd6]">{depMsg}</div>}
+            {sheet === 'fair' && (<>
+              <div className="text-[18px] font-extrabold mb-1">🔒 Provably fair</div>
+              <div className="text-[13px] leading-[19px] text-[#8794a8]">Each round's crash point is made on the MRKT server from a secret random key before betting opens. You see the key's fingerprint (SHA-256) during the round, and the key itself after the crash, so you can check nothing changed. Nobody, including the app on your phone, can see the crash point in advance.</div>
+              {round && <div className="mt-3 rounded-[12px] bg-[#1a2230] px-3 py-2.5"><div className="text-[11px] font-bold text-[#8794a8]">Current round #{round.id} fingerprint</div><div className="text-[11px] font-mono break-all text-[#c3cbd6]">{round.hash}</div></div>}
+              <div className="mt-3 space-y-2">
+                {hist.slice(0, 10).map(h => (
+                  <div key={h.id} className="rounded-[12px] bg-[#1a2230] px-3 py-2.5">
+                    <div className="flex justify-between text-[13px] font-extrabold"><span>#{h.id}</span><span style={{ color: crashColor(h.crash) }}>{fmtX(h.crash)}</span></div>
+                    <div className="mt-1 text-[10.5px] font-mono break-all text-[#8794a8]">key: {h.seed}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 text-[11.5px] leading-[17px] text-[#8794a8]">Check: sha256(key) = fingerprint; crash = HMAC-SHA256(key, "MRKT-crash"), the same formula as in api/crash.js.</div>
+            </>)}
+          </div>
+        </div>, document.body)}
     </div>
   );
 }
