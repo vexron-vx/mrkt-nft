@@ -1,4 +1,4 @@
-// MRKT NFT v64: Crash players always on for the owner's phone (no button), bare MRKT labels renamed to Portals; v63: Crash plane stays on the line and flies flatter as it climbs (no steep nose-up), plain shield icon, load-test players with real-looking names and no TEST tags (still only on the owner's phone); v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v65: TON logo instead of the word TON on every amount, solid Provably fair shield, smaller Crash players text, min bet/deposit 0.01; v64: Crash players always on for the owner's phone (no button), bare MRKT labels renamed to Portals; v63: Crash plane stays on the line and flies flatter as it climbs (no steep nose-up), plain shield icon, load-test players with real-looking names and no TEST tags (still only on the owner's phone); v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { createPortal } from 'react-dom';
@@ -127,6 +127,9 @@ function TonIcon({ size = 18, className = "" }: { size?: number; className?: str
     </svg>
   );
 }
+
+// TON logo used in place of the word "TON" next to amounts
+const TI = ({ s = 13 }: { s?: number }) => <TonIcon size={s} className="mx-[3px] -translate-y-[1px]" />;
 
 interface Item {
   id: string;
@@ -1592,7 +1595,7 @@ function MarketplaceContent() {
   const escCreate = async () => {
     const price = parseFloat(escForm.price.replace(',', '.'));
     if (!escForm.itemRef.trim()) { setEscErr(escForm.type === 'nft' ? 'Add the NFT address or link' : 'Add the gift link'); return; }
-    if (!(price >= 0.1)) { setEscErr('Enter a price of at least 0.1 TON'); return; }
+    if (!(price >= 0.1)) { setEscErr('Enter a price of at least 0.1'); return; }
     if (escForm.role === 'seller' && !escWallet()) { openWalletPicker(); return; }
     setEscErr(''); setEscBusy('create');
     try {
@@ -2105,7 +2108,7 @@ function MarketplaceContent() {
           </p>
           <div className="mt-4 flex items-start gap-2.5 rounded-[12px] bg-[#1a2230] border border-[#1e293b] px-3.5 py-3">
             <span className="mt-[5px] w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-            <span className="text-[12.5px] leading-[18px] text-[#aab4c3] font-medium">The buyer's TON is held by Portals until the seller's item arrives. Seller pays a 3% fee.</span>
+            <span className="text-[12.5px] leading-[18px] text-[#aab4c3] font-medium">The buyer's <TI s={12} /> is held by Portals until the seller's item arrives. Seller pays a 3% fee.</span>
           </div>
 
           <div className="mt-4 flex items-center gap-2">
@@ -2197,7 +2200,7 @@ function MarketplaceContent() {
             <input
               type="text" inputMode="decimal" value={escForm.price}
               onChange={e => { setEscForm(f => ({ ...f, price: e.target.value.replace(/[^0-9.,]/g, '').slice(0, 12) })); setEscErr(''); }}
-              placeholder="Amount in TON"
+              placeholder="Amount"
               className="w-full bg-transparent text-sm text-white placeholder-[#8794a8] focus:outline-none font-medium"
             />
           </div>
@@ -2350,7 +2353,7 @@ function MarketplaceContent() {
                       </div>
                       <span className="text-[10.5px] font-bold text-white truncate max-w-[70px] px-0.5" title={buyerName}>{buyerName}</span>
                       <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-[4px] truncate max-w-[68px] ${buyerPaid ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/5 text-[#8794a8]'}`}>
-                        {buyerPaid ? 'Paid TON ✓' : 'Buyer'}
+                        {buyerPaid ? <>Paid <TI s={11} /> ✓</> : 'Buyer'}
                       </span>
                     </div>
                   </div>
@@ -2384,9 +2387,9 @@ function MarketplaceContent() {
                 </div>
 
                 <div className="flex justify-between text-[12px]"><span className="text-[#8794a8]">Receipt ID</span><span className="font-mono text-white font-bold">{d.id}</span></div>
-                <div className="flex justify-between text-[12px]"><span className="text-[#8794a8]">Total Paid</span><span className="font-bold text-white flex items-center gap-1"><TonIcon size={12} /> {d.paidTon || d.priceTon} TON</span></div>
-                <div className="flex justify-between text-[12px]"><span className="text-[#8794a8]">Escrow Fee (3%)</span><span className="font-medium text-[#8794a8]">{d.fee} TON</span></div>
-                <div className="flex justify-between text-[12px]"><span className="text-[#8794a8]">Seller Net Payout</span><span className="font-bold text-emerald-400 flex items-center gap-1"><TonIcon size={12} /> {d.sellerGets} TON</span></div>
+                <div className="flex justify-between text-[12px]"><span className="text-[#8794a8]">Total Paid</span><span className="font-bold text-white flex items-center gap-1"><TonIcon size={12} /> {d.paidTon || d.priceTon}</span></div>
+                <div className="flex justify-between text-[12px]"><span className="text-[#8794a8]">Escrow Fee (3%)</span><span className="font-medium text-[#8794a8] flex items-center gap-1"><TonIcon size={12} /> {d.fee}</span></div>
+                <div className="flex justify-between text-[12px]"><span className="text-[#8794a8]">Seller Net Payout</span><span className="font-bold text-emerald-400 flex items-center gap-1"><TonIcon size={12} /> {d.sellerGets}</span></div>
                 {d.payTx && (
                   <div className="flex justify-between text-[12px] items-center gap-2">
                     <span className="text-[#8794a8] shrink-0">Transaction</span>
@@ -2428,7 +2431,7 @@ function MarketplaceContent() {
               </>)}
 
               {d.status === 'open' && me === 'guest' && (<>
-                <Note>You're invited as the <b className="text-white">{d.creatorRole === 'seller' ? 'buyer' : 'seller'}</b>. {d.creatorRole === 'seller' ? 'After you accept, you pay TON to Portals Escrow. Portals holds it while the seller sends the item, then delivers the item to you.' : 'After you accept, the buyer pays TON to Portals Escrow first. Once the payment is confirmed, you send the item to Portals and get your payout.'}</Note>
+                <Note>You're invited as the <b className="text-white">{d.creatorRole === 'seller' ? 'buyer' : 'seller'}</b>. {d.creatorRole === 'seller' ? <>After you accept, you pay <TI s={12} /> to Portals Escrow. Portals holds it while the seller sends the item, then delivers the item to you.</> : <>After you accept, the buyer pays <TI s={12} /> to Portals Escrow first. Once the payment is confirmed, you send the item to Portals and get your payout.</>}</Note>
                 <Btn k="accept" onClick={escAccept}>{d.creatorRole === 'buyer' && !escWallet() ? 'Connect Wallet to Accept' : 'Accept Deal'}</Btn>
               </>)}
 
@@ -2496,14 +2499,14 @@ function MarketplaceContent() {
 
               {/* STEP 1: Deal accepted -> Buyer pays TON to Portals Escrow first */}
               {d.status === 'accepted' && me === 'buyer' && (<>
-                <Note>Pay <b className="text-white">{d.priceTon} TON</b> to Portals Escrow. Portals holds your TON until the seller's item arrives, then delivers it to you. If the item never comes, you get a refund.</Note>
-                {d._checking && <div className="flex items-center justify-center gap-2 text-[12.5px] font-semibold text-[#8794a8]"><span className="w-3.5 h-3.5 rounded-full border-2 border-[#2481cc] border-t-transparent animate-spin"></span>Checking payment on TON…</div>}
-                <Btn k="pay" onClick={escPay}>{escWallet() ? <>Pay <TonIcon size={13} /> {d.priceTon} TON</> : 'Connect Wallet to Pay'}</Btn>
+                <Note>Pay <b className="text-white">{d.priceTon}<TI s={12} /></b> to Portals Escrow. Portals holds your <TI s={12} /> until the seller's item arrives, then delivers it to you. If the item never comes, you get a refund.</Note>
+                {d._checking && <div className="flex items-center justify-center gap-2 text-[12.5px] font-semibold text-[#8794a8]"><span className="w-3.5 h-3.5 rounded-full border-2 border-[#2481cc] border-t-transparent animate-spin"></span>Checking payment on <TI s={12} />…</div>}
+                <Btn k="pay" onClick={escPay}>{escWallet() ? <>Pay <TonIcon size={13} /> {d.priceTon}</> : 'Connect Wallet to Pay'}</Btn>
                 <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
               </>)}
 
               {d.status === 'accepted' && me === 'seller' && (<>
-                <Note>Waiting for the buyer to pay <b className="text-white">{d.priceTon} TON</b> to Portals Escrow. <b className="text-white">Don't send the item yet</b> — you'll be asked to send it once the payment is confirmed.</Note>
+                <Note>Waiting for the buyer to pay <b className="text-white">{d.priceTon}<TI s={12} /></b> to Portals Escrow. <b className="text-white">Don't send the item yet</b> — you'll be asked to send it once the payment is confirmed.</Note>
                 <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
               </>)}
 
@@ -2518,10 +2521,10 @@ function MarketplaceContent() {
               )}
 
               {d.status === 'item_received' && me === 'seller' && (
-                <Note>✅ Your item arrived at Portals Escrow. Your payout of <b className="text-white">{d.sellerGets} TON</b> is being sent to your wallet.</Note>
+                <Note>✅ Your item arrived at Portals Escrow. Your payout of <b className="text-white">{d.sellerGets}<TI s={12} /></b> is being sent to your wallet.</Note>
               )}
 
-              {d.status === 'completed' && <Note>Deal complete 🎉 {me === 'buyer' ? 'The item was delivered to you.' : 'Your TON payout was sent to your wallet.'}</Note>}
+              {d.status === 'completed' && <Note>Deal complete 🎉 {me === 'buyer' ? 'The item was delivered to you.' : <>Your <TI s={12} /> payout was sent to your wallet.</>}</Note>}
               {d.status === 'disputed' && <Note>A dispute is open. Portals will contact both sides{d.adminUsername ? <> — or message <b className="text-white">@{d.adminUsername}</b></> : ''}.</Note>}
               {d.status === 'cancelled' && <Note>This deal was cancelled.</Note>}
               {d.status === 'refunded' && <Note>This deal was refunded to the buyer.</Note>}
@@ -2810,9 +2813,9 @@ function MarketplaceContent() {
               </button>
             </div>
             <div className="grid grid-cols-3 border-t border-[#1e293b] px-3.5 py-3 text-[12px]">
-              <div><div className="font-extrabold text-[14px]">0 <span className="text-[#8794a8]">TON</span></div><div className="text-[#8794a8] font-medium">Inventory Cost</div></div>
+              <div><div className="font-extrabold text-[14px]">0<TI s={12} /></div><div className="text-[#8794a8] font-medium">Inventory Cost</div></div>
               <div><div className="font-extrabold text-[14px]">0/0</div><div className="text-[#8794a8] font-medium">Bought/Sold</div></div>
-              <div><div className="font-extrabold text-[14px]">0 <span className="text-[#8794a8]">TON</span></div><div className="text-[#8794a8] font-medium">Total Volume</div></div>
+              <div><div className="font-extrabold text-[14px]">0<TI s={12} /></div><div className="text-[#8794a8] font-medium">Total Volume</div></div>
             </div>
           </div>
           {activeAddress ? (
@@ -3125,7 +3128,7 @@ function MarketplaceContent() {
                   <span className="text-xs text-[#8794a8] font-bold">Total</span>
                   <div className="flex items-center gap-1.5 text-base font-black text-white">
                     <TonIcon size={20} />
-                    <span>{cartTotal.toLocaleString('en-US')} TON</span>
+                    <span className="inline-flex items-center">{cartTotal.toLocaleString('en-US')}<TI s={14} /></span>
                   </div>
                 </div>
                 <button
@@ -3414,12 +3417,12 @@ function MarketplaceContent() {
               <span className="text-xs text-[#8794a8] font-bold">Current Price / Minimum Bid:</span>
               <div className="flex items-center gap-1.5 text-base font-black text-white">
                 <TonIcon size={22} />
-                <span>{selectedItem.priceTon.toLocaleString('en-US')} TON</span>
+                <span className="inline-flex items-center">{selectedItem.priceTon.toLocaleString('en-US')}<TI s={14} /></span>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs text-[#8794a8] mb-1.5 font-bold">Your Offer (TON)</label>
+              <label className="block text-xs text-[#8794a8] mb-1.5 font-bold">Your Offer <TI s={11} /></label>
               <div className="relative flex items-center">
                 <div className="absolute left-3">
                   <TonIcon size={18} />
@@ -3442,7 +3445,7 @@ function MarketplaceContent() {
               {isSubmitting ? (
                 <span>Confirming in Wallet...</span>
               ) : activeAddress ? (
-                <span>Place Bid / Buy with TON</span>
+                <span className="inline-flex items-center">Place Bid / Buy with <TI s={14} /></span>
               ) : (
                 <span>Connect Wallet to Buy</span>
               )}
@@ -3706,9 +3709,9 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
   };
 
   const statusBadge = (g: any) => {
-    const m: Record<string, [string, string]> = {
+    const m: Record<string, [React.ReactNode, string]> = {
       pending: ['Waiting', 'bg-[#f5a524]/15 text-[#f5b84a]'], withdrawing: ['Withdrawing', 'bg-[#3b9cf0]/15 text-[#5cb0f5]'],
-      sending: ['Sending', 'bg-[#3b9cf0]/15 text-[#5cb0f5]'], listed: [`${g.price} TON`, 'bg-white/10 text-white']
+      sending: ['Sending', 'bg-[#3b9cf0]/15 text-[#5cb0f5]'], listed: [<span className="inline-flex items-center">{g.price}<TI s={10} /></span>, 'bg-white/10 text-white']
     };
     const v = m[g.status];
     return v ? <span className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10.5px] font-bold backdrop-blur ${v[1]}`}>{v[0]}</span> : null;
@@ -3922,7 +3925,7 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
                   <div className="text-[19px] font-extrabold text-white truncate">{g.name}</div>
                   <div className="text-[13.5px] text-[#8a8f98] font-medium truncate">{g.num ? '#' + g.num + ' · ' : ''}{g.type === 'nft' ? 'TON NFT' : 'Telegram Gift'}</div>
                   <div className="mt-1 text-[13px] font-bold" style={{ color: ready ? '#4cd17a' : '#f5b84a' }}>
-                    {g.status === 'pending' ? 'Waiting for the gift to arrive' : g.status === 'withdrawing' ? 'Withdraw in progress' : g.status === 'sending' ? `Sending to ${g.to}` : g.status === 'listed' ? `Listed · ${g.price} TON` : 'In Portals · Unlisted'}
+                    {g.status === 'pending' ? 'Waiting for the gift to arrive' : g.status === 'withdrawing' ? 'Withdraw in progress' : g.status === 'sending' ? `Sending to ${g.to}` : g.status === 'listed' ? <>Listed · {g.price}<TI s={11} /></> : 'In Portals · Unlisted'}
                   </div>
                 </div>
               </div>
@@ -3949,10 +3952,10 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
                 <div className="mt-5">
                   <div className="h-[54px] rounded-[16px] bg-[#2a2d33] flex items-center px-4 gap-2">
                     <input value={price} onChange={e => setPrice(e.target.value.replace(',', '.').replace(/[^0-9.]/g, ''))} inputMode="decimal" placeholder="Price" className="flex-1 min-w-0 bg-transparent outline-none text-[18px] font-bold text-white placeholder:text-[#6b7078]" />
-                    <span className="text-[15px] font-bold text-[#8a8f98]">TON</span>
+                    <TonIcon size={16} />
                   </div>
                   <div className="mt-2 flex justify-between text-[13px] text-[#8a8f98] font-medium px-1">
-                    <span>Portals fee 3%</span><span>You get <b className="text-white">{Math.max(0, Math.round(((Number(price) || 0) - fee) * 100) / 100)} TON</b></span>
+                    <span>Portals fee 3%</span><span>You get <b className="text-white">{Math.max(0, Math.round(((Number(price) || 0) - fee) * 100) / 100)}<TI s={12} /></b></span>
                   </div>
                 </div>
               )}
@@ -3997,7 +4000,7 @@ const CRASH_MIN_BET = 0.01; // must match api/crash.js
 // Load test: only these Telegram user IDs see the button. Simulated players live only in that phone's app — nothing goes to the server, other players never see them.
 const LOAD_TEST_IDS = [8410951796];
 const SIM_FIRST = ['Alex','Max','Leo','Mia','Emma','Noah','Liam','Sofia','Daniel','Arman','Sara','Reza','Ali','Nika','Omid','Dima','Ivan','Olga','Kate','Lucas','Mateo','Yuki','Kenji','Ahmed','Omar','Lina','Zara','Ethan','Adam','Elif','Mehmet','Anna','Pavel','Artem','Milan','Hugo','Nina','Tara','Kian','Sam'];
-const SIM_LAST = ['', '', '', ' K.', ' M.', ' R.', ' S.', ' T.', ' 💎', ' TON', '_ton', '777', '.eth', ' 🐸', ' V.', ' A.'];
+const SIM_LAST = ['', '', '', ' K.', ' M.', ' R.', ' S.', ' T.', ' 💎', ' ✨', '_ton', '777', '.eth', ' 🐸', ' V.', ' A.'];
 const simName = () => SIM_FIRST[Math.floor(Math.random() * SIM_FIRST.length)] + SIM_LAST[Math.floor(Math.random() * SIM_LAST.length)];
 const CRASH_LIST_MAX = 100; // rows drawn in the players list (biggest bets first); the header still shows the full count
 
@@ -4385,8 +4388,8 @@ function GameShell({ ctx, title, children }: { ctx: GameCtx; title: string; chil
   );
 }
 const fieldCls = 'w-full h-[46px] rounded-[12px] bg-[#1a2230] border border-white/10 px-3 text-[16px] font-bold text-white outline-none focus:border-[#2481cc] disabled:opacity-60';
-function BetInput({ ctx, amount, setAmount, disabled, label = 'Bet (TON)' }: { ctx: GameCtx; amount: string; setAmount: (s: string) => void; disabled?: boolean; label?: string }) {
-  const set = (v: number) => setAmount(String(Math.max(0.1, Math.round(v * 100) / 100)));
+function BetInput({ ctx, amount, setAmount, disabled, label = <span className="inline-flex items-center">Bet<TI s={11} /></span> }: { ctx: GameCtx; amount: string; setAmount: (s: string) => void; disabled?: boolean; label?: React.ReactNode }) {
+  const set = (v: number) => setAmount(String(Math.max(0.01, Math.round(v * 100) / 100)));
   return <div>
     <div className="text-[12px] font-bold text-[#8794a8] mb-1">{label}</div>
     <div className="flex gap-1.5">
@@ -4404,13 +4407,15 @@ function ResultBar({ res }: { res: { win: number; mult: number; amount?: number 
   if (!res) return null;
   const won = res.win > 0;
   return <div className={`mk-pop mt-3 rounded-[14px] px-3.5 py-2.5 text-center text-[15px] font-extrabold ${won ? 'bg-[#3ddc84]/15 border border-[#3ddc84]/40 text-[#3ddc84]' : 'bg-[#ff5b5b]/12 border border-[#ff5b5b]/40 text-[#ff8a8a]'}`}>
-    {won ? `You won ${res.win.toFixed(2)} TON (${fmtX(res.mult)})` : 'No luck this time'}
+    {won ? <>You won {res.win.toFixed(2)}<TI s={14} /> ({fmtX(res.mult)})</> : 'No luck this time'}
   </div>;
 }
 const ErrLine = ({ err }: { err: string }) => err ? <div className="mt-2 text-center text-[13px] font-semibold text-[#ff8a8a]">{err}</div> : null;
 const FairIcon = ({ size = 14 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path d="M12 2.5 4.5 5.3v6.1c0 4.6 3.1 8.6 7.5 10.1 4.4-1.5 7.5-5.5 7.5-10.1V5.3L12 2.5Z" fill="#2481cc" fillOpacity=".25" stroke="#8fc4ff" strokeWidth="1.8" strokeLinejoin="round" />
+    <defs><linearGradient id="mkShield" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#6cc2ff" /><stop offset="1" stopColor="#2481cc" /></linearGradient></defs>
+    <path d="M12 2.5 4.5 5.3v6.1c0 4.6 3.1 8.6 7.5 10.1 4.4-1.5 7.5-5.5 7.5-10.1V5.3L12 2.5Z" fill="url(#mkShield)" />
+    <path d="M12 4.3 6.2 6.5v4.9c0 3.6 2.4 6.8 5.8 8.1V4.3Z" fill="#fff" fillOpacity=".18" />
   </svg>
 );
 const FairNote = () => <div className="mt-4 text-center text-[11.5px] leading-[16px] text-[#6f7c90] flex items-center justify-center gap-1"><FairIcon size={13} /> Results are made on the Portals server, never on your phone.</div>;
@@ -4425,13 +4430,13 @@ function WalletSheet({ ctx, activeAddress, onConnect, payWithWallet, onClose }: 
   const [tab, setTab] = useState<'deposit' | 'withdraw'>('deposit');
   const [depAmount, setDepAmount] = useState('1');
   const [depCode, setDepCode] = useState('');
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState<React.ReactNode>('');
   const [wd, setWd] = useState('');
   const [busy, setBusy] = useState(false);
   const startDeposit = async () => {
     if (!activeAddress) { onConnect(); return; }
     const ton = Number(depAmount);
-    if (!(ton >= 0.1)) { setMsg('Minimum deposit 0.1 TON'); return; }
+    if (!(ton >= 0.01)) { setMsg('Minimum deposit 0.01'); return; }
     setBusy(true); setMsg('');
     try {
       const j = await crashApi('depositStart');
@@ -4441,20 +4446,20 @@ function WalletSheet({ ctx, activeAddress, onConnect, payWithWallet, onClose }: 
       for (let i = 0; i < 20; i++) {
         await new Promise(r => setTimeout(r, 4000));
         const c = await crashApi('depositCheck', { code: j.code });
-        if (c.found) { ctx.setBalance(c.balance); setMsg(`✅ ${c.ton} TON added to your balance`); sfx.coin(); haptic('success'); setDepCode(''); return; }
+        if (c.found) { ctx.setBalance(c.balance); setMsg(<>✅ {c.ton}<TI s={12} /> added to your balance</>); sfx.coin(); haptic('success'); setDepCode(''); return; }
       }
       setMsg('Not seen yet. Tap "Check again" in a minute.');
     } catch (e: any) { setMsg(e.message || 'Cancelled'); } finally { setBusy(false); }
   };
   const checkDeposit = async () => {
     if (!depCode) return; setBusy(true);
-    try { const c = await crashApi('depositCheck', { code: depCode }); if (c.found) { ctx.setBalance(c.balance); setMsg(`✅ ${c.ton} TON added`); setDepCode(''); sfx.coin(); } else setMsg('Not seen yet, try again shortly.'); }
+    try { const c = await crashApi('depositCheck', { code: depCode }); if (c.found) { ctx.setBalance(c.balance); setMsg(<>✅ {c.ton}<TI s={12} /> added</>); setDepCode(''); sfx.coin(); } else setMsg('Not seen yet, try again shortly.'); }
     catch (e: any) { setMsg(e.message); } finally { setBusy(false); }
   };
   const withdraw = async () => {
     if (!activeAddress) { onConnect(); return; }
     setBusy(true); setMsg('');
-    try { const j = await crashApi('withdraw', { amount: Number(wd), wallet: activeAddress }); ctx.setBalance(j.balance); setMsg(`✅ Request ${j.id} sent. TON arrives after Portals approves it.`); setWd(''); }
+    try { const j = await crashApi('withdraw', { amount: Number(wd), wallet: activeAddress }); ctx.setBalance(j.balance); setMsg(<>✅ Request {j.id} sent. <TI s={12} /> arrives after Portals approves it.</>); setWd(''); }
     catch (e: any) { setMsg(e.message); } finally { setBusy(false); }
   };
   return createPortal(
@@ -4465,12 +4470,12 @@ function WalletSheet({ ctx, activeAddress, onConnect, payWithWallet, onClose }: 
           {(['deposit', 'withdraw'] as const).map(s => <button key={s} onClick={() => { setTab(s); setMsg(''); }} className={`flex-1 h-[36px] rounded-[9px] text-[14px] font-extrabold border-0 ${tab === s ? 'bg-[#2481cc] text-white' : 'bg-transparent text-[#8794a8]'}`}>{s === 'deposit' ? 'Deposit' : 'Withdraw'}</button>)}
         </div>
         {tab === 'deposit' ? (<>
-          <div className="text-[13px] text-[#8794a8] mb-2">Send TON from your wallet. It's added to your games balance once the blockchain confirms it.</div>
+          <div className="text-[13px] text-[#8794a8] mb-2">Send <TI s={12} /> from your wallet. It's added to your games balance once the blockchain confirms it.</div>
           <input inputMode="decimal" value={depAmount} onChange={e => setDepAmount(e.target.value.replace(/[^0-9.]/g, ''))} className={fieldCls} />
-          <div className="mt-3"><BigBtn disabled={busy} onClick={startDeposit}>{activeAddress ? `Deposit ${depAmount || 0} TON` : 'Connect wallet'}</BigBtn></div>
+          <div className="mt-3"><BigBtn disabled={busy} onClick={startDeposit}>{activeAddress ? <>Deposit {depAmount || 0}<TI s={16} /></> : 'Connect wallet'}</BigBtn></div>
           {depCode && !busy && <button onClick={checkDeposit} className="mk-press mt-2 w-full h-[44px] rounded-[14px] bg-[#1a2230] text-[#8fc4ff] text-[14px] font-bold border-0">Check again</button>}
         </>) : (<>
-          <div className="text-[13px] text-[#8794a8] mb-2">Balance: <b className="text-white">{fmtTon(ctx.balance || 0)} TON</b>. Sent to your connected wallet after Portals approves it.</div>
+          <div className="text-[13px] text-[#8794a8] mb-2">Balance: <b className="text-white">{fmtTon(ctx.balance || 0)}<TI s={12} /></b>. Sent to your connected wallet after Portals approves it.</div>
           <input inputMode="decimal" placeholder="Amount" value={wd} onChange={e => setWd(e.target.value.replace(/[^0-9.]/g, ''))} className={fieldCls} />
           <div className="mt-3"><BigBtn disabled={busy} onClick={withdraw}>{activeAddress ? 'Request withdrawal' : 'Connect wallet'}</BigBtn></div>
         </>)}
@@ -4740,11 +4745,11 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
   const secs = round && localPhase === 'betting' ? Math.max(0, (round.betEnd - serverNow()) / 1000) : 0;
   const bigColor = localPhase === 'crashed' ? '#ff5b5b' : cashedAt ? '#3ddc84' : '#fff';
   let btn: React.ReactNode;
-  if (localPhase === 'betting' && !myBet) btn = <BigBtn disabled={busy} onClick={placeBet}>Bet {amount || 0} TON</BigBtn>;
-  else if (localPhase === 'betting' && myBet) btn = <div className="w-full h-[54px] rounded-[16px] bg-[#1a2230] border border-[#2481cc]/40 text-[#8fc4ff] text-[15px] font-bold flex items-center justify-center">Bet placed · {myBet.amount} TON{myBet.auto ? ` · auto ${fmtX(myBet.auto)}` : ''}</div>;
-  else if (localPhase === 'running' && myBet && !cashedAt) btn = <BigBtn disabled={busy} onClick={cashOut} color="#3ddc84" text="#06210f">Cash out {(myBet.amount * mult).toFixed(2)} TON</BigBtn>;
-  else if (myBet && cashedAt) btn = <div className="w-full h-[54px] rounded-[16px] bg-[#3ddc84]/15 border border-[#3ddc84]/40 text-[#3ddc84] text-[15px] font-extrabold flex items-center justify-center">Won {(myBet.amount * cashedAt).toFixed(2)} TON at {fmtX(cashedAt)}</div>;
-  else if (localPhase === 'crashed' && myBet) btn = <div className="w-full h-[54px] rounded-[16px] bg-[#ff5b5b]/12 border border-[#ff5b5b]/40 text-[#ff8a8a] text-[15px] font-extrabold flex items-center justify-center">Lost {myBet.amount} TON</div>;
+  if (localPhase === 'betting' && !myBet) btn = <BigBtn disabled={busy} onClick={placeBet}>Bet {amount || 0}<TI s={16} /></BigBtn>;
+  else if (localPhase === 'betting' && myBet) btn = <div className="w-full h-[54px] rounded-[16px] bg-[#1a2230] border border-[#2481cc]/40 text-[#8fc4ff] text-[15px] font-bold flex items-center justify-center">Bet placed · {myBet.amount}<TI s={13} />{myBet.auto ? ` · auto ${fmtX(myBet.auto)}` : ''}</div>;
+  else if (localPhase === 'running' && myBet && !cashedAt) btn = <BigBtn disabled={busy} onClick={cashOut} color="#3ddc84" text="#06210f">Cash out {(myBet.amount * mult).toFixed(2)}<TI s={16} /></BigBtn>;
+  else if (myBet && cashedAt) btn = <div className="w-full h-[54px] rounded-[16px] bg-[#3ddc84]/15 border border-[#3ddc84]/40 text-[#3ddc84] text-[15px] font-extrabold flex items-center justify-center">Won {(myBet.amount * cashedAt).toFixed(2)}<TI s={13} /> at {fmtX(cashedAt)}</div>;
+  else if (localPhase === 'crashed' && myBet) btn = <div className="w-full h-[54px] rounded-[16px] bg-[#ff5b5b]/12 border border-[#ff5b5b]/40 text-[#ff8a8a] text-[15px] font-extrabold flex items-center justify-center">Lost {myBet.amount}<TI s={13} /></div>;
   else btn = <div className="w-full h-[54px] rounded-[16px] bg-[#1a2230] text-[#8794a8] text-[15px] font-bold flex items-center justify-center">Wait for the next round…</div>;
 
   return (
@@ -4764,11 +4769,11 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
             {localPhase === 'crashed' && <div className="mt-2 text-[15px] font-extrabold text-[#ff8a8a]">Crashed!</div>}
           </>)}
         </div>
-        {win && <div className="mk-pop absolute left-1/2 -translate-x-1/2 top-3 px-4 py-2 rounded-full bg-[#3ddc84] text-[#06210f] text-[14px] font-extrabold">+{win.win.toFixed(2)} TON · {fmtX(win.mult)}</div>}
+        {win && <div className="mk-pop absolute left-1/2 -translate-x-1/2 top-3 px-4 py-2 rounded-full bg-[#3ddc84] text-[#06210f] text-[14px] font-extrabold">+{win.win.toFixed(2)}<TI s={13} /> · {fmtX(win.mult)}</div>}
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <div>
-          <div className="text-[11.5px] font-bold text-[#8794a8] mb-1">Bet (TON)</div>
+          <div className="text-[11.5px] font-bold text-[#8794a8] mb-1 flex items-center">Bet<TI s={11} /></div>
           <div className="flex gap-1">
             <input disabled={!!myBet && localPhase === 'betting'} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} className={fieldCls + ' !h-[40px] !px-2.5 min-w-0'} />
             {[['½', 0.5], ['2x', 2]].map(([l, k]: any) => <button key={l} disabled={!!myBet && localPhase === 'betting'} onClick={() => { sfx.click(); setAmount(String(Math.max(CRASH_MIN_BET, Math.round(Number(amount || 0) * k * 100) / 100))); }} className="mk-press shrink-0 w-[36px] h-[40px] rounded-[11px] bg-[#1a2230] text-[12.5px] font-extrabold text-[#c3cbd6] border-0 disabled:opacity-50">{l}</button>)}
@@ -4784,18 +4789,18 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
       </div>
       <div className="mt-2.5 [&>*]:!h-[48px]">{btn}</div>
       <ErrLine err={err} />
-      <div className="mt-3 flex items-center justify-between">
-        <div className="text-[15px] font-extrabold">Players <span className="text-[#8794a8]">{allBets.length}</span>{allBets.length > 0 && <span className="ml-2 text-[12px] font-bold text-[#c3cbd6]">{allTotal} TON</span>}{online > 0 && <span className="ml-2 text-[12px] font-bold text-[#3ddc84]">● {online} online</span>}</div>
-        <button onClick={() => setFair(true)} className="mk-press h-[28px] px-2.5 rounded-full bg-[#1a2230] text-[12px] font-bold text-[#8fc4ff] border-0 inline-flex items-center gap-1"><FairIcon size={14} /> Provably fair</button>
+      <div className="mt-3 flex items-center justify-between gap-2 whitespace-nowrap">
+        <div className="min-w-0 flex items-center text-[13.5px] font-extrabold">Players <span className="ml-1 text-[#8794a8]">{allBets.length}</span>{allBets.length > 0 && <span className="ml-1.5 text-[11.5px] font-bold text-[#c3cbd6]">{allTotal}<TI s={11} /></span>}{online > 0 && <span className="ml-1.5 text-[11px] font-bold text-[#3ddc84]">● {online}</span>}</div>
+        <button onClick={() => setFair(true)} className="mk-press shrink-0 h-[26px] px-2 rounded-full bg-[#1a2230] text-[11px] font-bold text-[#8fc4ff] border-0 inline-flex items-center gap-1 whitespace-nowrap"><FairIcon size={13} /> Provably fair</button>
       </div>
       <div className="mt-2 rounded-[16px] bg-[#1a2230] overflow-hidden">
         {allBets.length === 0 && <div className="py-6 text-center text-[13px] text-[#8794a8]">No bets yet this round</div>}
         {listBets.map(b => (
-          <div key={b.uid} className="flex items-center gap-2.5 px-3 py-2.5 border-b border-white/5 last:border-0">
-            <SafePic src={b.photo} className="w-[30px] h-[30px] rounded-full object-cover" fallback={<div className="w-[30px] h-[30px] rounded-full bg-[#2481cc] flex items-center justify-center text-[13px] font-extrabold">{(b.name || 'P').charAt(0)}</div>} />
-            <div className="flex-1 min-w-0 text-[14px] font-bold truncate">{b.uid === myId ? 'You' : b.name}</div>
-            <div className="text-[13px] font-bold tabular-nums text-[#c3cbd6]">{b.amount} TON</div>
-            <div className="w-[86px] text-right text-[13px] font-extrabold tabular-nums" style={{ color: b.cashed ? '#3ddc84' : localPhase === 'crashed' ? '#ff8a8a' : '#8794a8' }}>{b.cashed ? `+${b.win.toFixed(2)}` : localPhase === 'crashed' ? 'lost' : '—'}</div>
+          <div key={b.uid} className="flex items-center gap-2 px-3 py-[7px] border-b border-white/5 last:border-0">
+            <SafePic src={b.photo} className="w-[24px] h-[24px] rounded-full object-cover" fallback={<div className="w-[24px] h-[24px] rounded-full bg-[#2481cc] flex items-center justify-center text-[11px] font-extrabold">{(b.name || 'P').charAt(0)}</div>} />
+            <div className="flex-1 min-w-0 text-[12.5px] font-bold truncate">{b.uid === myId ? 'You' : b.name}</div>
+            <div className="text-[12px] font-bold tabular-nums text-[#c3cbd6] flex items-center">{b.amount}<TI s={11} /></div>
+            <div className="w-[70px] text-right text-[12px] font-extrabold tabular-nums" style={{ color: b.cashed ? '#3ddc84' : localPhase === 'crashed' ? '#ff8a8a' : '#8794a8' }}>{b.cashed ? `+${b.win.toFixed(2)}` : localPhase === 'crashed' ? 'lost' : '—'}</div>
           </div>
         ))}
         {allBets.length > listBets.length && <div className="py-2.5 text-center text-[12px] font-bold text-[#8794a8]">+{allBets.length - listBets.length} more players</div>}
@@ -4845,10 +4850,10 @@ function CoinflipGame({ ctx }: { ctx: GameCtx }) {
       <div className="relative w-[170px] h-[170px]" style={{ transformStyle: 'preserve-3d', transform: `rotateY(${rot}deg)`, transition: 'transform 1.6s cubic-bezier(.2,.8,.2,1)' }}><Face /><Face back /></div>
     </div>
     <div className="mt-6 grid grid-cols-2 gap-2">
-      {(['heads', 'tails'] as const).map(s => <button key={s} disabled={busy} onClick={() => { sfx.click(); setSide(s); }} className={`mk-press h-[48px] rounded-[14px] text-[15px] font-extrabold border-2 ${side === s ? 'border-[#2481cc] bg-[#1a2230] text-white' : 'border-transparent bg-[#1a2230] text-[#8794a8]'}`}>{s === 'heads' ? 'TON' : 'Portals'} · 1.94x</button>)}
+      {(['heads', 'tails'] as const).map(s => <button key={s} disabled={busy} onClick={() => { sfx.click(); setSide(s); }} className={`mk-press h-[48px] rounded-[14px] text-[15px] font-extrabold border-2 ${side === s ? 'border-[#2481cc] bg-[#1a2230] text-white' : 'border-transparent bg-[#1a2230] text-[#8794a8]'}`}>{s === 'heads' ? <TonIcon size={15} /> : 'Portals'} · 1.94x</button>)}
     </div>
     <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy} /></div>
-    <div className="mt-3"><BigBtn disabled={busy} onClick={play}>{busy ? 'Flipping…' : `Flip for ${amount || 0} TON`}</BigBtn></div>
+    <div className="mt-3"><BigBtn disabled={busy} onClick={play}>{busy ? 'Flipping…' : <>Flip for {amount || 0}<TI s={16} /></>}</BigBtn></div>
     <ErrLine err={err} /><ResultBar res={res} /><FairNote />
   </GameShell>;
 }
@@ -4913,7 +4918,7 @@ function WheelGame({ ctx }: { ctx: GameCtx }) {
       <div className="absolute left-1/2 -translate-x-1/2 -top-1 w-0 h-0" style={{ borderLeft: '12px solid transparent', borderRight: '12px solid transparent', borderTop: '22px solid #fff', filter: 'drop-shadow(0 2px 4px rgba(0,0,0,.5))' }}></div>
     </div>
     <div className="mt-4"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy} /></div>
-    <div className="mt-3"><BigBtn disabled={busy} onClick={play}>{busy ? 'Spinning…' : `Spin for ${amount || 0} TON`}</BigBtn></div>
+    <div className="mt-3"><BigBtn disabled={busy} onClick={play}>{busy ? 'Spinning…' : <>Spin for {amount || 0}<TI s={16} /></>}</BigBtn></div>
     <ErrLine err={err} /><ResultBar res={res} /><FairNote />
   </GameShell>;
 }
@@ -4971,7 +4976,7 @@ function EscapeGame({ ctx }: { ctx: GameCtx }) {
       </svg>
     </div>
     <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy} /></div>
-    <div className="mt-3"><BigBtn disabled={busy} onClick={play}>{busy ? 'Dropping…' : `Drop for ${amount || 0} TON`}</BigBtn></div>
+    <div className="mt-3"><BigBtn disabled={busy} onClick={play}>{busy ? 'Dropping…' : <>Drop for {amount || 0}<TI s={16} /></>}</BigBtn></div>
     <ErrLine err={err} /><ResultBar res={res} /><FairNote />
   </GameShell>;
 }
@@ -5012,9 +5017,9 @@ function MinesGame({ ctx }: { ctx: GameCtx }) {
       <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy} /></div>
       <div className="mt-2.5 text-[12px] font-bold text-[#8794a8] mb-1">Mines</div>
       <div className="flex gap-1.5">{[1, 3, 5, 10, 24].map(m => <button key={m} onClick={() => { sfx.click(); setMines(m); }} className={`mk-press flex-1 h-[40px] rounded-[12px] text-[14px] font-extrabold border-2 ${mines === m ? 'border-[#2481cc] bg-[#1a2230] text-white' : 'border-transparent bg-[#1a2230] text-[#8794a8]'}`}>{m}</button>)}</div>
-      <div className="mt-3"><BigBtn disabled={busy} onClick={() => call('start', { amount: Number(amount), mines })}>Start · {amount || 0} TON</BigBtn></div>
+      <div className="mt-3"><BigBtn disabled={busy} onClick={() => call('start', { amount: Number(amount), mines })}>Start · {amount || 0}<TI s={16} /></BigBtn></div>
     </>) : (
-      <div className="mt-3"><BigBtn disabled={busy || !sess.opened.length} onClick={() => call('cashout')} color="#3ddc84" text="#06210f">{sess.opened.length ? `Cash out ${(sess.amount * sess.mult).toFixed(2)} TON` : 'Open a tile'}</BigBtn></div>
+      <div className="mt-3"><BigBtn disabled={busy || !sess.opened.length} onClick={() => call('cashout')} color="#3ddc84" text="#06210f">{sess.opened.length ? <>Cash out {(sess.amount * sess.mult).toFixed(2)}<TI s={16} /></> : 'Open a tile'}</BigBtn></div>
     )}
     <ErrLine err={err} /><ResultBar res={res} /><FairNote />
   </GameShell>;
@@ -5041,9 +5046,9 @@ function LadderGame({ ctx }: { ctx: GameCtx }) {
     </div>
     {!sess ? (<>
       <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy} /></div>
-      <div className="mt-3"><BigBtn disabled={busy} onClick={() => call('start', { amount: Number(amount) })}>Start · {amount || 0} TON</BigBtn></div>
+      <div className="mt-3"><BigBtn disabled={busy} onClick={() => call('start', { amount: Number(amount) })}>Start · {amount || 0}<TI s={16} /></BigBtn></div>
     </>) : (
-      <div className="mt-3"><BigBtn disabled={busy || !sess.row} onClick={() => call('cashout')} color="#3ddc84" text="#06210f">{sess.row ? `Cash out ${(sess.amount * sess.mult).toFixed(2)} TON` : 'Pick a tile in the bottom row'}</BigBtn></div>
+      <div className="mt-3"><BigBtn disabled={busy || !sess.row} onClick={() => call('cashout')} color="#3ddc84" text="#06210f">{sess.row ? <>Cash out {(sess.amount * sess.mult).toFixed(2)}<TI s={16} /></> : 'Pick a tile in the bottom row'}</BigBtn></div>
     )}
     <ErrLine err={err} /><ResultBar res={res} /><FairNote />
   </GameShell>;
@@ -5078,7 +5083,7 @@ function SnakesGame({ ctx }: { ctx: GameCtx }) {
     {sess && <div className="mt-3 flex justify-between text-[13px] font-bold"><span className="text-[#8794a8]">Now <b className="text-[#3ddc84]">{fmtX(sess.mult)}</b></span><span className="text-[#8794a8]">Next <b className="text-white">{fmtX(sess.next)}</b></span></div>}
     {!sess ? (<>
       <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy} /></div>
-      <div className="mt-3"><BigBtn disabled={busy} onClick={() => call('start', { amount: Number(amount) })}>Start · {amount || 0} TON</BigBtn></div>
+      <div className="mt-3"><BigBtn disabled={busy} onClick={() => call('start', { amount: Number(amount) })}>Start · {amount || 0}<TI s={16} /></BigBtn></div>
     </>) : (
       <div className="mt-3 grid grid-cols-2 gap-2">
         <BigBtn disabled={busy || rolling} onClick={roll}>🎲 Roll</BigBtn>
@@ -5130,7 +5135,7 @@ function PotGame({ ctx, room }: { ctx: GameCtx; room: 'arena' | 'race' }) {
   const spinDeg = round?.phase === 'done' ? 360 * 6 + (360 - (round.ticket / total) * 360) : 0;
 
   const header = round?.phase === 'done'
-    ? <div className="text-[15px] font-extrabold text-[#ffd23f]">{winnerIdx >= 0 ? `${players[winnerIdx].uid === myId ? 'You' : players[winnerIdx].name} won ${round.prize} TON` : ''}</div>
+    ? <div className="text-[15px] font-extrabold text-[#ffd23f]">{winnerIdx >= 0 ? <>{players[winnerIdx].uid === myId ? 'You' : players[winnerIdx].name} won {round.prize}<TI s={14} /></> : ''}</div>
     : round?.phase === 'open' ? <div className="text-[15px] font-extrabold text-white">Starts in <span className="tabular-nums">{left.toFixed(0)}s</span></div>
     : <div className="text-[14px] font-bold text-[#8794a8]">Waiting for players — the timer starts with the first bet</div>;
 
@@ -5150,7 +5155,7 @@ function PotGame({ ctx, room }: { ctx: GameCtx; room: 'arena' | 'race' }) {
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
             <div className="text-[12px] font-bold text-[#8fb4ff]">Pot</div>
             <div className="text-[24px] font-black tabular-nums">{fmtTon(total)}</div>
-            <div className="text-[11px] font-bold text-[#8fb4ff]">TON</div>
+            <TonIcon size={14} />
           </div>
           <div className="absolute left-1/2 -translate-x-1/2 -top-1 w-0 h-0" style={{ borderLeft: '11px solid transparent', borderRight: '11px solid transparent', borderTop: '20px solid #fff' }}></div>
         </div>
@@ -5171,8 +5176,8 @@ function PotGame({ ctx, room }: { ctx: GameCtx; room: 'arena' | 'race' }) {
         </div>
       )}
     </div>
-    <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy || round?.phase === 'done'} label={mine ? `Add more (you have ${mine.amount} TON in)` : 'Your bet (TON)'} /></div>
-    <div className="mt-3"><BigBtn disabled={busy || round?.phase === 'done' || (round?.phase === 'open' && left < 2)} onClick={join}>{round?.phase === 'done' ? 'Next round soon…' : mine ? `Add ${amount || 0} TON` : `Join with ${amount || 0} TON`}</BigBtn></div>
+    <div className="mt-3"><BetInput ctx={ctx} amount={amount} setAmount={setAmount} disabled={busy || round?.phase === 'done'} label={mine ? <span className="inline-flex items-center">Add more (you have {mine.amount}<TI s={11} /> in)</span> : <span className="inline-flex items-center">Your bet<TI s={11} /></span>} /></div>
+    <div className="mt-3"><BigBtn disabled={busy || round?.phase === 'done' || (round?.phase === 'open' && left < 2)} onClick={join}>{round?.phase === 'done' ? 'Next round soon…' : mine ? <>Add {amount || 0}<TI s={16} /></> : <>Join with {amount || 0}<TI s={16} /></>}</BigBtn></div>
     <ErrLine err={err} />
     <div className="mt-2 text-center text-[12px] text-[#8794a8]">Your chance = your share of the pot. Winner takes the pot minus 5%. Needs 2+ players, otherwise bets are refunded.</div>
     <div className="mt-4 text-[15px] font-extrabold">Players <span className="text-[#8794a8]">{players.length}</span></div>
@@ -5182,7 +5187,7 @@ function PotGame({ ctx, room }: { ctx: GameCtx; room: 'arena' | 'race' }) {
         <span className="w-[10px] h-[10px] rounded-full shrink-0" style={{ background: color(i) }}></span>
         <SafePic src={p.photo} className="w-[30px] h-[30px] rounded-full object-cover" fallback={<div className="w-[30px] h-[30px] rounded-full bg-[#2481cc] flex items-center justify-center text-[13px] font-extrabold">{(p.name || 'P').charAt(0)}</div>} />
         <div className="flex-1 min-w-0 text-[14px] font-bold truncate">{p.uid === myId ? 'You' : p.name}{round?.phase === 'done' && p.uid === round.winner ? ' 👑' : ''}</div>
-        <div className="text-[13px] font-bold tabular-nums text-[#c3cbd6]">{p.amount} TON</div>
+        <div className="text-[13px] font-bold tabular-nums text-[#c3cbd6]">{p.amount}<TI s={12} /></div>
         <div className="w-[44px] text-right text-[12px] font-extrabold text-[#8794a8]">{((p.amount / total) * 100).toFixed(0)}%</div>
       </div>)}
     </div>
@@ -5190,7 +5195,7 @@ function PotGame({ ctx, room }: { ctx: GameCtx; room: 'arena' | 'race' }) {
       <div className="mt-4 text-[15px] font-extrabold">Last winners</div>
       <div className="mt-2 rounded-[16px] bg-[#1a2230] overflow-hidden">
         {hist.slice(0, 6).map(h => <div key={h.id} className="flex items-center justify-between px-3 py-2 border-b border-white/5 last:border-0 text-[13px]">
-          <span className="font-bold truncate">#{h.id} {h.winner}</span><span className="font-extrabold text-[#ffd23f] tabular-nums">{h.prize} TON · {(h.chance * 100).toFixed(0)}%</span></div>)}
+          <span className="font-bold truncate">#{h.id} {h.winner}</span><span className="font-extrabold text-[#ffd23f] tabular-nums">{h.prize}<TI s={12} /> · {(h.chance * 100).toFixed(0)}%</span></div>)}
       </div>
     </>}
     <FairNote />
