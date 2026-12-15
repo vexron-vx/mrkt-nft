@@ -1,4 +1,4 @@
-// MRKT NFT v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { createPortal } from 'react-dom';
@@ -3992,6 +3992,37 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
 
 // ================= Games hub (Portals-style) + Crash + 10 server-side games =================
 const CRASH_GROWTH = 0.00006; // must match api/crash.js
+const CRASH_MAX = 127; // must match api/crash.js
+
+// moving night sky behind the Crash plane
+const hillY = (x: number, sd: number) => Math.sin(x * 0.011 + sd) * 0.5 + Math.sin(x * 0.027 + sd * 2.3) * 0.3 + Math.sin(x * 0.061 + sd * 5.1) * 0.2;
+const wrap = (v: number, n: number) => ((v % n) + n) % n;
+function drawCrashSky(g: CanvasRenderingContext2D, W: number, H: number, off: number) {
+  const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#0a1330'); sky.addColorStop(0.6, '#152a5e'); sky.addColorStop(1, '#24407e');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  const glow = g.createRadialGradient(W * 0.82, H * 0.95, 0, W * 0.82, H * 0.95, H * 0.9); glow.addColorStop(0, 'rgba(120,180,255,.22)'); glow.addColorStop(1, 'rgba(120,180,255,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 38; i++) {
+    const x = wrap(i * 97.3 - off * 0.05, W), y = (i * 53.7) % (H * 0.6);
+    g.fillStyle = `rgba(255,255,255,${0.25 + ((i * 7) % 5) / 8})`; g.fillRect(x, y, i % 4 ? 1.2 : 2, i % 4 ? 1.2 : 2);
+  }
+  const layer = (color: string, base: number, amp: number, speed: number, sd: number) => {
+    g.fillStyle = color; g.beginPath(); g.moveTo(0, H);
+    for (let x = 0; x <= W + 6; x += 6) g.lineTo(x, base - amp * (0.5 + 0.5 * hillY(x + off * speed, sd)));
+    g.lineTo(W, H); g.closePath(); g.fill();
+  };
+  layer('#1d3168', H * 0.72, H * 0.2, 0.12, 1.7);
+  for (let i = 0; i < 6; i++) {
+    const cx = wrap(i * 173 - off * 0.55, W + 180) - 90, cy = 26 + ((i * 47) % (H * 0.45));
+    g.fillStyle = 'rgba(200,220,255,.07)';
+    [[0, 0, 22], [22, 4, 16], [-20, 5, 15], [8, -10, 15]].forEach(([dx, dy, r]) => { g.beginPath(); g.arc(cx + dx, cy + dy, r, 0, Math.PI * 2); g.fill(); });
+  }
+  layer('#15264f', H * 0.86, H * 0.1, 0.35, 4.2);
+  g.save(); g.setLineDash([3, 9]); g.lineDashOffset = off * 0.8; g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1.5;
+  [0.3, 0.58].forEach(k => { g.beginPath(); g.moveTo(0, H * k); g.lineTo(W, H * k); g.stroke(); }); g.restore();
+  layer('#0e1a3d', H - 4, 9, 0.9, 7.7);
+}
+
 const postApi = (url: string) => async (action: string, extra: any = {}) => {
   const initData = (window as any).Telegram?.WebApp?.initData || '';
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, initData, ...extra }) });
@@ -4041,8 +4072,26 @@ const sfx = (() => {
   };
   const engineStop = () => {
     if (!eng) return; const a = ac!; const t = a.currentTime;
-    try { eng.g.gain.cancelScheduledValues(t); eng.g.gain.setTargetAtTime(0.0001, t, 0.05); eng.parts.forEach((p: any) => p.stop(t + 0.3)); } catch (_) {}
+    try { eng.g.gain.cancelScheduledValues(t); eng.g.gain.setTargetAtTime(0.0001, t, 0.06); eng.parts.forEach((p: any) => p.stop(t + 0.4)); } catch (_) {}
     eng = null;
+  };
+  // buffer with its own volume curve: env(t) in 0..1
+  const shapedNoise = (a: AudioContext, secs: number, env: (t: number) => number, brown = false) => {
+    const n = Math.floor(a.sampleRate * secs); const b = a.createBuffer(2, n, a.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch); let last = 0;
+      for (let i = 0; i < n; i++) {
+        const w = Math.random() * 2 - 1; let v = w;
+        if (brown) { last = (last + 0.02 * w) / 1.02; v = last * 3.5; }
+        d[i] = v * env(i / a.sampleRate);
+      }
+    }
+    return b;
+  };
+  let verb: ConvolverNode | null = null;
+  const reverb = (a: AudioContext) => {
+    if (verb) return verb; verb = a.createConvolver();
+    verb.buffer = shapedNoise(a, 2.8, t => Math.pow(1 - t / 2.8, 3)); verb.connect(a.destination); return verb;
   };
   return {
     isOn, unlock: () => { ctx(); },
@@ -4055,48 +4104,92 @@ const sfx = (() => {
     spin: () => tone(1800 + Math.random() * 300, 0.025, 'square', 0.03),
     dice: () => { for (let i = 0; i < 5; i++) tone(300 + Math.random() * 400, 0.04, 'square', 0.04, undefined, i * 0.06); },
     flip: () => noise(0.5, 0.12, 6000, 800),
-    boom: () => { noise(1.8, 0.7, 3000, 40); tone(90, 1.1, 'sine', 0.55, 28); tone(55, 1.4, 'triangle', 0.35, 25, 0.05); },
+    // deep, heavy explosion: low boom + sub-bass thump + long rumble + room echo (no crackle)
+    boom: () => {
+      if (!isOn()) return; const a = ctx(); if (!a) return; const t = a.currentTime;
+      const comp = a.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.4;
+      const out = a.createGain(); out.gain.value = 0.95; comp.connect(out).connect(a.destination);
+      const wet = a.createGain(); wet.gain.value = 0.32; out.connect(wet).connect(reverb(a));
+      const body = a.createBufferSource(); body.buffer = shapedNoise(a, 2.6, x => (x < 0.008 ? x / 0.008 : Math.exp(-(x - 0.008) * 2.4)));
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.8; lp.frequency.setValueAtTime(1100, t); lp.frequency.exponentialRampToValueAtTime(90, t + 1.6);
+      const bg = a.createGain(); bg.gain.value = 1.1; body.connect(lp).connect(bg).connect(comp); body.start(t);
+      const o = a.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(72, t); o.frequency.exponentialRampToValueAtTime(26, t + 1.0);
+      const og = a.createGain(); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(1.0, t + 0.012); og.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+      o.connect(og).connect(comp); o.start(t); o.stop(t + 1.4);
+      const rum = a.createBufferSource(); rum.buffer = shapedNoise(a, 3.6, x => (x < 0.05 ? x / 0.05 : Math.exp(-(x - 0.05) * 1.1)), true);
+      const rl = a.createBiquadFilter(); rl.type = 'lowpass'; rl.frequency.value = 220;
+      const rg = a.createGain(); rg.gain.value = 0.9; rum.connect(rl).connect(rg).connect(comp); rum.start(t + 0.02);
+    },
+    // piston propeller plane: low engine note chopped by the propeller, plus wind that grows with speed
     engineStart: () => {
       if (!isOn() || eng) return; const a = ctx(); if (!a) return;
       const g = a.createGain(); g.gain.value = 0.0001; g.connect(a.destination);
-      const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; f.connect(g);
-      const o1 = a.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 70;
-      const o2 = a.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 141;
+      const chop = a.createGain(); chop.gain.value = 0.55; chop.connect(g);
+      const lfo = a.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 18;
+      const depth = a.createGain(); depth.gain.value = 0.42; lfo.connect(depth).connect(chop.gain);
+      const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = 1.2; f.connect(chop);
+      const o1 = a.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 48;
+      const o2 = a.createOscillator(); o2.type = 'square'; o2.frequency.value = 96.5;
+      const o2g = a.createGain(); o2g.gain.value = 0.35; o1.connect(f); o2.connect(o2g).connect(f);
       const n = a.createBufferSource(); n.buffer = noiseBuf(a, 2); n.loop = true;
-      const nf = a.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 900; nf.Q.value = 0.7;
-      const ng = a.createGain(); ng.gain.value = 0.5;
-      o1.connect(f); o2.connect(f); n.connect(nf).connect(ng).connect(f);
-      o1.start(); o2.start(); n.start();
-      g.gain.setTargetAtTime(0.07, a.currentTime, 0.2);
-      eng = { g, f, o1, o2, nf, parts: [o1, o2, n] };
+      const nf = a.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 260; nf.Q.value = 1.1;
+      const ng = a.createGain(); ng.gain.value = 0.7; n.connect(nf).connect(ng).connect(f);
+      const w = a.createBufferSource(); w.buffer = noiseBuf(a, 2); w.loop = true;
+      const wf = a.createBiquadFilter(); wf.type = 'highpass'; wf.frequency.value = 1400;
+      const wg = a.createGain(); wg.gain.value = 0.05; w.connect(wf).connect(wg).connect(g);
+      o1.start(); o2.start(); n.start(); w.start(); lfo.start();
+      g.gain.setTargetAtTime(0.11, a.currentTime, 0.25);
+      eng = { g, f, o1, o2, lfo, wg, parts: [o1, o2, n, w, lfo] };
     },
     engineSet: (m: number) => {
       if (!eng) return; const t = ac!.currentTime; const k = Math.log2(Math.max(1, m));
-      eng.o1.frequency.setTargetAtTime(70 + k * 55, t, 0.1); eng.o2.frequency.setTargetAtTime(141 + k * 110, t, 0.1);
-      eng.f.frequency.setTargetAtTime(700 + k * 900, t, 0.1); eng.nf.frequency.setTargetAtTime(900 + k * 700, t, 0.1);
+      eng.o1.frequency.setTargetAtTime(48 + k * 14, t, 0.15); eng.o2.frequency.setTargetAtTime(96.5 + k * 28, t, 0.15);
+      eng.lfo.frequency.setTargetAtTime(18 + k * 6, t, 0.15); eng.f.frequency.setTargetAtTime(420 + k * 160, t, 0.15);
+      eng.wg.gain.setTargetAtTime(Math.min(0.16, 0.05 + k * 0.018), t, 0.2);
     },
     engineStop,
   };
 })();
 
-// ---- Portals jet (vector, used by the Crash game) ----
-const JET_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 90">
+// ---- Portals propeller plane with Pepe pilot (vector, used by the Crash game) ----
+// viewBox 240x140, nose (propeller) at x=228 y=74
+const JET_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 140">
 <defs>
-<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#dfe7f2"/><stop offset="1" stop-color="#9fb0c8"/></linearGradient>
-<linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fe2ff"/><stop offset="1" stop-color="#1d5fd6"/></linearGradient>
-<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d4e4"/><stop offset="1" stop-color="#7d8ea8"/></linearGradient>
+<linearGradient id="fu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd0ff"/><stop offset=".45" stop-color="#2f86f0"/><stop offset="1" stop-color="#0d3c9c"/></linearGradient>
+<linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb4ff"/><stop offset="1" stop-color="#1450b8"/></linearGradient>
+<linearGradient id="tl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4aa6ff"/><stop offset="1" stop-color="#1a55c0"/></linearGradient>
 </defs>
-<polygon points="30,42 54,38 36,8 22,8" fill="url(#w)" stroke="#5b6b84" stroke-width="1.5"/>
-<polygon points="96,40 128,40 80,10 66,10" fill="url(#w)" stroke="#5b6b84" stroke-width="1.5"/>
-<path d="M18 46 C 40 30, 130 28, 178 36 Q 214 45 178 54 C 130 62, 40 62, 18 46 Z" fill="url(#b)" stroke="#5b6b84" stroke-width="1.8"/>
-<path d="M178 36 Q 214 45 178 54 Z" fill="#2481cc"/>
-<rect x="10" y="40" width="12" height="12" rx="3" fill="#3b4558"/>
-<path d="M40 50 C 90 54, 140 54, 178 50" stroke="#2481cc" stroke-width="4" fill="none"/>
-<ellipse cx="150" cy="37" rx="22" ry="8" fill="url(#c)" stroke="#123b8a" stroke-width="1.5"/>
-<ellipse cx="144" cy="34.5" rx="9" ry="2.5" fill="#ffffff" opacity=".7"/>
-<text x="98" y="48" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="17" fill="#1a56c4" text-anchor="middle" letter-spacing=".5">Portals</text>
-<polygon points="92,52 132,52 82,86 66,86" fill="url(#w)" stroke="#5b6b84" stroke-width="1.5"/>
-<circle cx="76" cy="81" r="2.5" fill="#2481cc"/>
+<ellipse cx="46" cy="80" rx="28" ry="7" fill="#1a4fb0" stroke="#0b2a66" stroke-width="2"/>
+<path d="M38 70 L26 26 Q28 19 37 22 L76 64 Z" fill="url(#tl)" stroke="#0b2a66" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M30 38 L39 26 L47 35 L34 47 Z" fill="#ffffff" opacity=".9"/>
+<path d="M34 74 C44 52 96 46 156 46 C196 46 214 58 218 74 C214 92 192 102 156 102 C98 102 46 96 34 74 Z" fill="url(#fu)" stroke="#0b2a66" stroke-width="2.5"/>
+<path d="M62 60 C92 51 150 49 188 55" stroke="#ffffff" stroke-opacity=".45" stroke-width="5" fill="none" stroke-linecap="round"/>
+<path d="M48 90 C100 101 170 101 212 87" stroke="#ffffff" stroke-width="4.5" fill="none" opacity=".9"/>
+<g fill="#cfe6ff" opacity=".7">${[70, 84, 98, 172, 186, 200].map(x => `<circle cx="${x}" cy="66" r="1.6"/>`).join('')}</g>
+<ellipse cx="132" cy="50" rx="21" ry="6" fill="#071a3d"/>
+<path d="M118 51 Q117 37 131 36 Q146 36 147 51 Z" fill="#6b4a2b" stroke="#3b2814" stroke-width="1.2"/>
+<path d="M121 41 Q104 36 94 44 Q105 45 118 47 Z" fill="#ffffff" stroke="#c9d6ea" stroke-width="1"/>
+<path d="M120 40 Q132 46 144 40 L145 45 Q132 51 119 45 Z" fill="#ffffff" stroke="#c9d6ea" stroke-width="1"/>
+<ellipse cx="133" cy="27" rx="16" ry="12.5" fill="#5aa83c" stroke="#2f6b1e" stroke-width="1.6"/>
+<path d="M117 21 Q117 5 132 4 Q148 4 150 15 Q134 10 117 21 Z" fill="#7a5230" stroke="#3b2814" stroke-width="1.2"/>
+<ellipse cx="120" cy="28" rx="4" ry="6.5" fill="#7a5230" stroke="#3b2814" stroke-width="1"/>
+<circle cx="128" cy="8.5" r="3.6" fill="#a8dcff" stroke="#2b1d10" stroke-width="1.6"/><circle cx="139" cy="7.5" r="3.6" fill="#a8dcff" stroke="#2b1d10" stroke-width="1.6"/>
+<circle cx="130" cy="19" r="7" fill="#5aa83c" stroke="#2f6b1e" stroke-width="1.4"/><circle cx="142.5" cy="19.5" r="7" fill="#5aa83c" stroke="#2f6b1e" stroke-width="1.4"/>
+<ellipse cx="130.5" cy="20" rx="5.2" ry="4.6" fill="#ffffff"/><ellipse cx="143" cy="20.5" rx="5.2" ry="4.6" fill="#ffffff"/>
+<circle cx="132.5" cy="21" r="2.2" fill="#111111"/><circle cx="145" cy="21.5" r="2.2" fill="#111111"/>
+<path d="M125 19.5 A5.5 5.5 0 0 1 136 19.5 Z" fill="#5aa83c" stroke="#2f6b1e" stroke-width="1.2"/>
+<path d="M137.5 20 A5.5 5.5 0 0 1 148.5 20 Z" fill="#5aa83c" stroke="#2f6b1e" stroke-width="1.2"/>
+<path d="M128 32.5 Q139 29 149 30.5 Q147 36.5 138 36.5 Q131 36.5 128 32.5 Z" fill="#b5523f" stroke="#6e2a20" stroke-width="1.2"/>
+<path d="M129 33 Q139 33.2 148 31.2" stroke="#6e2a20" stroke-width="1.1" fill="none"/>
+<path d="M111 50 A21 6 0 0 0 153 50" stroke="#e8f2ff" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M156 49 L163 34 Q167 31 170 35 L172 49 Z" fill="#bfe6ff" fill-opacity=".55" stroke="#e3f3ff" stroke-width="1.5"/>
+<text x="80" y="76" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="18" fill="#ffffff" stroke="#0b2a66" stroke-width="1" paint-order="stroke" text-anchor="middle">Portals</text>
+<path d="M96 82 C112 76 170 76 188 84 C184 97 150 105 106 101 C91 99 87 88 96 82 Z" fill="url(#wg)" stroke="#0b2a66" stroke-width="2.2"/>
+<path d="M166 80 L160 101 M175 81 L170 100" stroke="#ffffff" stroke-width="3" opacity=".9"/>
+<path d="M104 86 C130 82 160 82 182 86" stroke="#ffffff" stroke-opacity=".35" stroke-width="3" fill="none"/>
+<ellipse cx="213" cy="74" rx="7" ry="22" fill="#0d2f73" stroke="#071d4a" stroke-width="2"/>
+<ellipse cx="228" cy="74" rx="3.5" ry="27" fill="#e6f0ff" opacity=".22"/>
+<path d="M217 65 Q235 74 217 83 Z" fill="#ffffff" stroke="#9fb0c8" stroke-width="1.2"/>
 </svg>`;
 let jetImg: HTMLImageElement | null = null;
 const getJet = () => { if (!jetImg && typeof Image !== 'undefined') { jetImg = new Image(); jetImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(JET_SVG); } return jetImg; };
@@ -4110,7 +4203,7 @@ function GameArt({ id }: { id: string }) {
       {[[40, 30], [120, 18], [300, 150], [360, 60], [210, 40]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i % 2 ? 1.6 : 2.4} fill="#fff" opacity=".7" />)}
       <path d="M150 175 C 240 168, 300 120, 340 50 L 400 50 L 400 180 L 150 180 Z" fill="#fff" opacity=".1" />
       <path d="M150 175 C 240 168, 300 120, 340 50" stroke="url(#ga-cr)" strokeWidth="7" fill="none" strokeLinecap="round" />
-      <image href={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(JET_SVG)} x="290" y="8" width="105" height="43" transform="rotate(-38 342 30)" />
+      <image href={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(JET_SVG)} x="282" y="0" width="114" height="66" transform="rotate(-24 339 33)" />
     </S>;
     case 'arena': return <S>
       <circle cx="132" cy="80" r="56" fill="#0b3fa8" opacity=".5" />
@@ -4372,7 +4465,7 @@ function WalletSheet({ ctx, activeAddress, onConnect, payWithWallet, onClose }: 
 }
 
 // ================= Crash =================
-type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; kind: 'fire' | 'spark' | 'smoke' | 'ring' | 'debris'; rot?: number; vr?: number };
+type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; kind: 'fire' | 'spark' | 'smoke' | 'ring' | 'debris' | 'puff'; rot?: number; vr?: number };
 function CrashGame({ ctx }: { ctx: GameCtx }) {
   const [round, setRound] = useState<any>(null);
   const [bets, setBets] = useState<any[]>([]);
@@ -4393,6 +4486,8 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
   const boomed = useRef(0);
   const lastJet = useRef({ x: 0, y: 0 });
   const lastTick = useRef(0);
+  const bgOff = useRef(0);
+  const lastPuff = useRef(0);
   const myId = ctx.me?.id;
   const myBet = bets.find(b => b.uid === myId);
   const serverNow = () => Date.now() + offset.current;
@@ -4445,15 +4540,18 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
         let m = 1, t = 0;
         const crashed = r.phase === 'crashed';
         if (crashed) { m = r.crash; t = Math.log(Math.max(1, r.crash)) / CRASH_GROWTH; }
-        else if (now >= r.betEnd) { t = now - r.betEnd; m = Math.floor(Math.exp(CRASH_GROWTH * t) * 100) / 100; seenRun.current = r.id; }
+        else if (now >= r.betEnd) { t = now - r.betEnd; m = Math.min(CRASH_MAX, Math.floor(Math.exp(CRASH_GROWTH * t) * 100) / 100); seenRun.current = r.id; }
         else if (r.betEnd - now < 3200 && Math.floor((r.betEnd - now) / 1000) !== lastTick.current) { lastTick.current = Math.floor((r.betEnd - now) / 1000); sfx.tick(); }
         setMult(m);
         if (!crashed && now >= r.betEnd) { sfx.engineStart(); sfx.engineSet(m); } else sfx.engineStop();
         const dpr = window.devicePixelRatio || 1; const W = c.clientWidth, H = c.clientHeight;
         if (c.width !== W * dpr) { c.width = W * dpr; c.height = H * dpr; }
         const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-        g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1;
-        for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, (H * i) / 4); g.lineTo(W, (H * i) / 4); g.stroke(); }
+        const running = !crashed && now >= r.betEnd;
+        const speed = running ? 45 + 55 * Math.log2(Math.max(1, m)) : crashed ? 6 : 14;
+        bgOff.current += speed * dt;
+        drawCrashSky(g, W, H, bgOff.current);
+        let drawPlane: null | (() => void) = null;
         if (t > 0) {
           const maxT = Math.max(8000, t * 1.25), maxM = Math.max(2, m * 1.25);
           const X = (tt: number) => 10 + (tt / maxT) * (W - 20);
@@ -4469,13 +4567,19 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
           if (crashed && boomed.current !== r.id && seenRun.current === r.id) { boomed.current = r.id; explode(jx, jy); sfx.engineStop(); sfx.boom(); haptic('heavy'); }
           if (crashed && seenRun.current !== r.id) boomed.current = r.id;
           if (!crashed) {
-            const t2 = Math.max(0, t - 400); const ang = Math.atan2(jy - Y(Math.exp(CRASH_GROWTH * t2)), jx - X(t2));
-            g.save(); g.translate(jx, jy); g.rotate(ang);
-            const fl = 18 + Math.random() * 14;
-            const fg = g.createLinearGradient(-44 - fl, 0, -40, 0); fg.addColorStop(0, 'rgba(255,90,0,0)'); fg.addColorStop(0.5, 'rgba(255,150,30,.85)'); fg.addColorStop(1, 'rgba(255,255,200,1)');
-            g.fillStyle = fg; g.beginPath(); g.moveTo(-40, -5); g.quadraticCurveTo(-44 - fl, 0, -40, 5); g.closePath(); g.fill();
-            const img = getJet(); if (img && img.complete) g.drawImage(img, -48, -20, 100, 41);
-            g.restore();
+            const t2 = Math.max(0, t - 400); const ang = Math.max(-0.55, Math.min(0.05, Math.atan2(jy - Y(Math.exp(CRASH_GROWTH * t2)), jx - X(t2))));
+            if (nowPerf - lastPuff.current > 65) {
+              lastPuff.current = nowPerf;
+              const bx = jx - Math.cos(ang) * 60 + Math.sin(ang) * 5, by = jy - Math.sin(ang) * 60 + Math.cos(ang) * 7;
+              parts.current.push({ x: bx, y: by, vx: -25 - Math.random() * 20 - speed * 0.4, vy: (Math.random() - 0.5) * 12, life: 0, max: 0.8 + Math.random() * 0.5, r: 3.5 + Math.random() * 3, kind: 'puff' });
+            }
+            drawPlane = () => {
+              g.save(); g.translate(jx, jy); g.rotate(ang);
+              const img = getJet(); if (img && img.complete) g.drawImage(img, -70, -41, 140, 82);
+              const pa = nowPerf * 0.07, PX = 64, PY = 2;
+              for (const o of [0, Math.PI]) { const sn = Math.cos(pa + o); g.fillStyle = '#1e2a40'; g.beginPath(); g.ellipse(PX - 1, PY + sn * 10, 2.3, Math.abs(sn) * 10 + 0.6, 0, 0, Math.PI * 2); g.fill(); }
+              g.restore();
+            };
           }
         }
         // explosion particles
@@ -4486,8 +4590,10 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
           if (p.kind === 'ring') { g.strokeStyle = `rgba(255,220,160,${1 - k})`; g.lineWidth = 4 * (1 - k) + 1; g.beginPath(); g.arc(p.x, p.y, 10 + k * 110, 0, Math.PI * 2); g.stroke(); continue; }
           p.x += p.vx * dt; p.y += p.vy * dt;
           if (p.kind === 'spark' || p.kind === 'debris') { p.vy += 380 * dt; p.vx *= 0.99; }
-          else { p.vx *= 0.92; p.vy *= 0.92; if (p.kind === 'smoke') p.vy -= 12 * dt; }
-          if (p.kind === 'fire') {
+          else if (p.kind !== 'puff') { p.vx *= 0.92; p.vy *= 0.92; if (p.kind === 'smoke') p.vy -= 12 * dt; }
+          if (p.kind === 'puff') {
+            const rr = p.r * (1 + k * 1.8); g.fillStyle = `rgba(235,242,255,${0.55 * (1 - k)})`; g.beginPath(); g.arc(p.x, p.y, rr, 0, Math.PI * 2); g.fill();
+          } else if (p.kind === 'fire') {
             const rr = p.r * (0.6 + k * 1.2); const fg = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, rr);
             fg.addColorStop(0, `rgba(255,255,210,${1 - k})`); fg.addColorStop(0.35, `rgba(255,170,40,${0.9 * (1 - k)})`); fg.addColorStop(1, 'rgba(200,40,0,0)');
             g.fillStyle = fg; g.beginPath(); g.arc(p.x, p.y, rr, 0, Math.PI * 2); g.fill();
@@ -4499,6 +4605,7 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
             const rr = p.r * (1 + k * 2.2); g.fillStyle = `rgba(70,70,80,${0.45 * (1 - k)})`; g.beginPath(); g.arc(p.x, p.y, rr, 0, Math.PI * 2); g.fill();
           }
         }
+        if (drawPlane) (drawPlane as () => void)();
       }
       raf = requestAnimationFrame(draw);
     };

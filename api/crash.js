@@ -1,4 +1,4 @@
-// MRKT NFT — Crash game API (Vercel serverless function), file: api/crash.js
+// MRKT NFT — Crash game API (v59: max 127x) (Vercel serverless function), file: api/crash.js
 // Uses the same env vars as api/deal.js: BOT_TOKEN, OWNER_CHAT_ID, KV_REST_API_URL, KV_REST_API_TOKEN (Upstash)
 // Optional: CRASH_MAX_BET (TON, default 10), CRASH_MIN_BET (TON, default 0.1), TONCENTER_API_KEY
 //
@@ -15,7 +15,7 @@ import { db, tg, ESCROW_WALLET } from './deal.js';
 const BET_MS = 7000;          // betting window
 const PAUSE_MS = 3500;        // pause after a crash before the next round
 const GROWTH = 0.00006;       // multiplier = e^(GROWTH * ms)  -> 2x ≈ 11.5s, 10x ≈ 38s
-const MAX_CRASH = 1000;
+const MAX_CRASH = 127;          // the plane never goes above 127x
 const NANO = 1e9;
 const MIN_BET = Number(process.env.CRASH_MIN_BET || 0.1);
 const MAX_BET = Number(process.env.CRASH_MAX_BET || 10);
