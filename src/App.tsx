@@ -1,4 +1,4 @@
-// MRKT NFT v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v63: Crash plane stays on the line and flies flatter as it climbs (no steep nose-up), plain shield icon, load-test players with real-looking names and no TEST tags (still only on the owner's phone); v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { createPortal } from 'react-dom';
@@ -3996,6 +3996,9 @@ const CRASH_MAX = 127; // must match api/crash.js
 const CRASH_MIN_BET = 0.01; // must match api/crash.js
 // Load test: only these Telegram user IDs see the button. Simulated players live only in that phone's app — nothing goes to the server, other players never see them.
 const LOAD_TEST_IDS = [8410951796];
+const SIM_FIRST = ['Alex','Max','Leo','Mia','Emma','Noah','Liam','Sofia','Daniel','Arman','Sara','Reza','Ali','Nika','Omid','Dima','Ivan','Olga','Kate','Lucas','Mateo','Yuki','Kenji','Ahmed','Omar','Lina','Zara','Ethan','Adam','Elif','Mehmet','Anna','Pavel','Artem','Milan','Hugo','Nina','Tara','Kian','Sam'];
+const SIM_LAST = ['', '', '', ' K.', ' M.', ' R.', ' S.', ' T.', ' 💎', ' TON', '_ton', '777', '.eth', ' 🐸', ' V.', ' A.'];
+const simName = () => SIM_FIRST[Math.floor(Math.random() * SIM_FIRST.length)] + SIM_LAST[Math.floor(Math.random() * SIM_LAST.length)];
 const CRASH_LIST_MAX = 100; // rows drawn in the players list (biggest bets first); the header still shows the full count
 
 // moving night sky behind the Crash plane
@@ -4408,7 +4411,6 @@ const ErrLine = ({ err }: { err: string }) => err ? <div className="mt-2 text-ce
 const FairIcon = ({ size = 14 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <path d="M12 2.5 4.5 5.3v6.1c0 4.6 3.1 8.6 7.5 10.1 4.4-1.5 7.5-5.5 7.5-10.1V5.3L12 2.5Z" fill="#2481cc" fillOpacity=".25" stroke="#8fc4ff" strokeWidth="1.8" strokeLinejoin="round" />
-    <path d="m8.4 12.2 2.5 2.5 4.8-5" stroke="#3ddc84" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 const FairNote = () => <div className="mt-4 text-center text-[11.5px] leading-[16px] text-[#6f7c90] flex items-center justify-center gap-1"><FairIcon size={13} /> Results are made on the MRKT server, never on your phone.</div>;
@@ -4528,7 +4530,7 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
       const u = Math.random();
       const amount = Math.max(CRASH_MIN_BET, Math.round((u < 0.55 ? 0.01 + Math.random() * 0.5 : u < 0.9 ? 0.5 + Math.random() * 3 : 3 + Math.random() * 7) * 100) / 100);
       const target = Math.random() < 0.15 ? 999 : Math.round((1.05 + -Math.log(1 - Math.random() * 0.97) * 1.6) * 100) / 100;
-      return { uid: 'sim' + i, name: 'Test player ' + (1000 + Math.floor(Math.random() * 9000)), photo: '', amount, target, joinAt: Math.random(), cashed: false, win: 0, sim: true };
+      return { uid: 'sim' + i, name: simName(), photo: '', amount, target, joinAt: Math.random(), cashed: false, win: 0, sim: true };
     });
     const t = setInterval(() => {
       const r = roundRef.current; if (!r) return;
@@ -4655,9 +4657,11 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
         drawCrashSky(g, W, H, bgOff.current);
         let drawPlane: null | (() => void) = null;
         if (t > 0) {
-          const maxT = Math.max(8000, t * 1.25), maxM = Math.max(2, m * 1.25);
+          const maxT = Math.max(8000, t * 1.25);
           const X = (tt: number) => 10 + (tt / maxT) * (W - 20 - 70);
-          const Y = (mm: number) => H - 12 - ((mm - 1) / (maxM - 1)) * (H - 75);
+          // curve rises quickly at first, then levels out, so the plane never points steeply up
+          const D = (mm: number) => 1 - 1 / Math.max(1, mm); const dTop = Math.max(D(2), D(m) / 0.85);
+          const Y = (mm: number) => H - 12 - (D(mm) / dTop) * (H - 75);
           const col = crashed ? '#ff5b5b' : '#3ddc84';
           const steps = 70;
           const trace = () => { g.beginPath(); g.moveTo(X(0), Y(1)); for (let i = 1; i <= steps; i++) { const tt = (t * i) / steps; g.lineTo(X(tt), Y(Math.exp(CRASH_GROWTH * tt))); } };
@@ -4669,7 +4673,7 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
           if (crashed && boomed.current !== r.id && seenRun.current === r.id) { boomed.current = r.id; const a = lastAng.current; explode(jx + Math.cos(a) * 36, jy + Math.sin(a) * 36); sfx.engineStop(); sfx.boom(); haptic('heavy'); }
           if (crashed && seenRun.current !== r.id) boomed.current = r.id;
           if (!crashed) {
-            const t2 = Math.max(0, t - 400); const ang = Math.max(-0.55, Math.min(0.05, Math.atan2(jy - Y(Math.exp(CRASH_GROWTH * t2)), jx - X(t2)))); lastAng.current = ang;
+            const t2 = Math.max(0, t - 150); const want = Math.max(-0.42, Math.min(0, Math.atan2(jy - Y(Math.exp(CRASH_GROWTH * t2)), jx - X(t2)))); const ang = lastAng.current + (want - lastAng.current) * Math.min(1, dt * 8); lastAng.current = ang;
             if (nowPerf - lastPuff.current > 65) {
               lastPuff.current = nowPerf;
               const bx = jx - Math.cos(ang) * 3, by = jy - Math.sin(ang) * 3;
@@ -4786,8 +4790,8 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
       </div>
       {canLoadTest && (
         <div className="mt-2 flex items-center gap-2">
-          <button onClick={() => setLoadTest(v => !v)} className={`mk-press h-[30px] px-3 rounded-full text-[12px] font-extrabold border-0 ${loadTest ? 'bg-[#f5a524] text-black' : 'bg-[#1a2230] text-[#f5b84a]'}`}>{loadTest ? 'Stop load test' : 'Load test (only you)'}</button>
-          {loadTest && <span className="text-[12px] font-bold text-[#f5b84a]">TEST · {simBets.length} simulated · <span style={{ color: fps >= 50 ? '#3ddc84' : fps >= 30 ? '#f5b84a' : '#ff8a8a' }}>{fps} FPS</span></span>}
+          <button onClick={() => setLoadTest(v => !v)} className={`mk-press h-[30px] px-3 rounded-full text-[12px] font-extrabold border-0 ${loadTest ? 'bg-[#f5a524] text-black' : 'bg-[#1a2230] text-[#f5b84a]'}`}>{loadTest ? 'Stop players' : 'Add players (only you)'}</button>
+          {loadTest && <span className="text-[12px] font-bold text-[#f5b84a]">{simBets.length} players · <span style={{ color: fps >= 50 ? '#3ddc84' : fps >= 30 ? '#f5b84a' : '#ff8a8a' }}>{fps} FPS</span></span>}
         </div>
       )}
       <div className="mt-2 rounded-[16px] bg-[#1a2230] overflow-hidden">
@@ -4795,7 +4799,7 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
         {listBets.map(b => (
           <div key={b.uid} className="flex items-center gap-2.5 px-3 py-2.5 border-b border-white/5 last:border-0">
             <SafePic src={b.photo} className="w-[30px] h-[30px] rounded-full object-cover" fallback={<div className="w-[30px] h-[30px] rounded-full bg-[#2481cc] flex items-center justify-center text-[13px] font-extrabold">{(b.name || 'P').charAt(0)}</div>} />
-            <div className="flex-1 min-w-0 text-[14px] font-bold truncate">{b.uid === myId ? 'You' : b.name}{b.sim && <span className="ml-1.5 text-[10px] font-extrabold text-[#f5b84a]">TEST</span>}</div>
+            <div className="flex-1 min-w-0 text-[14px] font-bold truncate">{b.uid === myId ? 'You' : b.name}</div>
             <div className="text-[13px] font-bold tabular-nums text-[#c3cbd6]">{b.amount} TON</div>
             <div className="w-[86px] text-right text-[13px] font-extrabold tabular-nums" style={{ color: b.cashed ? '#3ddc84' : localPhase === 'crashed' ? '#ff8a8a' : '#8794a8' }}>{b.cashed ? `+${b.win.toFixed(2)}` : localPhase === 'crashed' ? 'lost' : '—'}</div>
           </div>
