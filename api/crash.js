@@ -1,4 +1,4 @@
-// MRKT NFT — Crash game API (v60: instant crash news via short wait, real online count; v59: max 127x) (Vercel serverless function), file: api/crash.js
+// MRKT NFT — Crash game API (Vercel serverless function), file: api/crash.js
 // Uses the same env vars as api/deal.js: BOT_TOKEN, OWNER_CHAT_ID, KV_REST_API_URL, KV_REST_API_TOKEN (Upstash)
 // Optional: CRASH_MAX_BET (TON, default 10), CRASH_MIN_BET (TON, default 0.1), TONCENTER_API_KEY
 //
@@ -15,7 +15,7 @@ import { db, tg, ESCROW_WALLET } from './deal.js';
 const BET_MS = 7000;          // betting window
 const PAUSE_MS = 3500;        // pause after a crash before the next round
 const GROWTH = 0.00006;       // multiplier = e^(GROWTH * ms)  -> 2x ≈ 11.5s, 10x ≈ 38s
-const MAX_CRASH = 127;          // the plane never goes above 127x
+const MAX_CRASH = 1000;
 const NANO = 1e9;
 const MIN_BET = Number(process.env.CRASH_MIN_BET || 0.1);
 const MAX_BET = Number(process.env.CRASH_MAX_BET || 10);
@@ -162,19 +162,7 @@ export default async function handler(req, res) {
     const now = Date.now();
 
     if (action === 'state') {
-      // While the plane flies, hold the answer until the crash happens (or 1.5s), so phones learn about the crash right away.
-      // The crash point itself is never sent before it happens.
-      let at = now;
-      if (b.wait && now >= r.betEnd && now < r.crashAt) {
-        await sleep(Math.max(0, Math.min(r.crashAt, now + 1500) - now) + 5);
-        at = Date.now();
-      }
-      const out = { now: at, round: publicRound(r, at), bets: await publicBets(r, at) };
-      if (b.ping) {
-        await db(['ZADD', 'crash:online', at, uid]);
-        await db(['ZREMRANGEBYSCORE', 'crash:online', 0, at - 20000]);
-        out.online = Number(await db(['ZCARD', 'crash:online'])) || 1;
-      }
+      const out = { now, round: publicRound(r, now), bets: await publicBets(r, now) };
       if (b.withHist) out.hist = ((await db(['LRANGE', 'crash:hist', 0, 19])) || []).map(s => JSON.parse(s));
       if (b.withBal) out.balance = await balanceOf(uid);
       return res.json(out);
