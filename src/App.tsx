@@ -1,4 +1,4 @@
-// MRKT NFT v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { createPortal } from 'react-dom';
@@ -3993,6 +3993,10 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
 // ================= Games hub (Portals-style) + Crash + 10 server-side games =================
 const CRASH_GROWTH = 0.00006; // must match api/crash.js
 const CRASH_MAX = 127; // must match api/crash.js
+const CRASH_MIN_BET = 0.01; // must match api/crash.js
+// Load test: only these Telegram user IDs see the button. Simulated players live only in that phone's app — nothing goes to the server, other players never see them.
+const LOAD_TEST_IDS = [8410951796];
+const CRASH_LIST_MAX = 100; // rows drawn in the players list (biggest bets first); the header still shows the full count
 
 // moving night sky behind the Crash plane
 const hillY = (x: number, sd: number) => Math.sin(x * 0.011 + sd) * 0.5 + Math.sin(x * 0.027 + sd * 2.3) * 0.3 + Math.sin(x * 0.061 + sd * 5.1) * 0.2;
@@ -4401,7 +4405,13 @@ function ResultBar({ res }: { res: { win: number; mult: number; amount?: number 
   </div>;
 }
 const ErrLine = ({ err }: { err: string }) => err ? <div className="mt-2 text-center text-[13px] font-semibold text-[#ff8a8a]">{err}</div> : null;
-const FairNote = () => <div className="mt-4 text-center text-[11.5px] leading-[16px] text-[#6f7c90]">🔒 Results are made on the MRKT server, never on your phone.</div>;
+const FairIcon = ({ size = 14 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M12 2.5 4.5 5.3v6.1c0 4.6 3.1 8.6 7.5 10.1 4.4-1.5 7.5-5.5 7.5-10.1V5.3L12 2.5Z" fill="#2481cc" fillOpacity=".25" stroke="#8fc4ff" strokeWidth="1.8" strokeLinejoin="round" />
+    <path d="m8.4 12.2 2.5 2.5 4.8-5" stroke="#3ddc84" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const FairNote = () => <div className="mt-4 text-center text-[11.5px] leading-[16px] text-[#6f7c90] flex items-center justify-center gap-1"><FairIcon size={13} /> Results are made on the MRKT server, never on your phone.</div>;
 const finish = (ctx: GameCtx, j: any, setRes: any, amount?: number) => {
   if (typeof j.balance === 'number') ctx.setBalance(j.balance);
   setRes({ win: j.win || 0, mult: j.mult || 0, amount });
@@ -4499,41 +4509,105 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
   const multEl = useRef<HTMLDivElement>(null);
   const boomed = useRef(0);
   const lastJet = useRef({ x: 0, y: 0 });
+  const lastAng = useRef(0);
   const lastTick = useRef(0);
   const bgOff = useRef(0);
   const lastPuff = useRef(0);
   const myId = ctx.me?.id;
   const myBet = bets.find(b => b.uid === myId);
+
+  // ---- Load test (owner only, local simulation) ----
+  const canLoadTest = LOAD_TEST_IDS.includes(Number(myId));
+  const [loadTest, setLoadTest] = useState(false);
+  const [simBets, setSimBets] = useState<any[]>([]);
+  const [fps, setFps] = useState(0);
+  const sim = useRef<{ id: number; all: any[] }>({ id: 0, all: [] });
+  useEffect(() => {
+    if (!loadTest) { setSimBets([]); sim.current = { id: 0, all: [] }; return; }
+    const make = (n: number) => Array.from({ length: n }, (_, i) => {
+      const u = Math.random();
+      const amount = Math.max(CRASH_MIN_BET, Math.round((u < 0.55 ? 0.01 + Math.random() * 0.5 : u < 0.9 ? 0.5 + Math.random() * 3 : 3 + Math.random() * 7) * 100) / 100);
+      const target = Math.random() < 0.15 ? 999 : Math.round((1.05 + -Math.log(1 - Math.random() * 0.97) * 1.6) * 100) / 100;
+      return { uid: 'sim' + i, name: 'Test player ' + (1000 + Math.floor(Math.random() * 9000)), photo: '', amount, target, joinAt: Math.random(), cashed: false, win: 0, sim: true };
+    });
+    const t = setInterval(() => {
+      const r = roundRef.current; if (!r) return;
+      const now = Date.now() + offset.current;
+      if (sim.current.id !== r.id) sim.current = { id: r.id, all: make(1000 + Math.floor(Math.random() * 1001)) };
+      const all = sim.current.all;
+      let m = 1;
+      if (r.phase === 'crashed') m = r.crash;
+      else if (now >= r.betEnd) m = Math.min(CRASH_MAX, Math.exp(CRASH_GROWTH * (now - r.betEnd)));
+      const betProg = r.phase === 'betting' && now < r.betEnd ? Math.max(0, 1 - (r.betEnd - now) / 7000) : 1;
+      for (const b of all) if (!b.cashed && b.target <= m && (r.phase !== 'crashed' || b.target < r.crash)) { b.cashed = true; b.win = Math.round(b.amount * b.target * 100) / 100; }
+      setSimBets(all.filter(b => b.joinAt <= betProg).map(b => ({ ...b })));
+    }, 300);
+    let raf = 0, frames = 0, t0 = performance.now();
+    const loop = (tm: number) => { frames++; if (tm - t0 >= 1000) { setFps(Math.round(frames * 1000 / (tm - t0))); frames = 0; t0 = tm; } raf = requestAnimationFrame(loop); };
+    raf = requestAnimationFrame(loop);
+    return () => { clearInterval(t); cancelAnimationFrame(raf); };
+  }, [loadTest]);
+  const allBets = loadTest ? [...bets, ...simBets] : bets;
+  const listBets = allBets.length > CRASH_LIST_MAX
+    ? [...(myBet ? [myBet] : []), ...allBets.filter(b => b.uid !== myId).sort((a, b) => b.amount - a.amount).slice(0, CRASH_LIST_MAX - (myBet ? 1 : 0))]
+    : allBets;
+  const allTotal = Math.round(allBets.reduce((a, b) => a + Number(b.amount || 0), 0) * 100) / 100;
   const serverNow = () => Date.now() + offset.current;
   const apply = (j: any) => {
-    if (j.now) { const smp = j.now - Date.now(); if (offTarget.current === null) offset.current = smp; offTarget.current = smp; }
+    const cur = roundRef.current;
+    if (j.round && cur && (j.round.id < cur.id || (j.round.id === cur.id && cur.phase === 'crashed' && j.round.phase !== 'crashed'))) return; // older answer arrived late
     if (j.round) { roundRef.current = j.round; setRound(j.round); }
     if (j.bets) setBets(j.bets);
     if (j.hist) setHist(j.hist);
     if (typeof j.balance === 'number') ctx.setBalance(j.balance);
   };
 
+  // clock sync: keep the answer with the shortest round trip (most accurate), never change it mid-flight
+  const clockSamples = useRef<{ rtt: number; off: number }[]>([]);
+  const addClock = (j: any, t0: number, t1: number) => {
+    if (!j?.now) return;
+    const rtt = t1 - t0; const off = j.now + rtt / 2 - t1;
+    const L = clockSamples.current; L.push({ rtt, off }); if (L.length > 10) L.shift();
+    const best = L.reduce((a, b) => (b.rtt < a.rtt ? b : a));
+    if (offTarget.current === null) offset.current = best.off;
+    offTarget.current = best.off;
+  };
+  const isFlying = () => { const r = roundRef.current; return !!r && r.phase !== 'crashed' && Date.now() + offset.current >= r.betEnd; };
+
   useEffect(() => {
-    let alive = true; let t: any;
+    let alive = true; let t: any; let extra: any;
+    // a second, staggered "waiting" request during the flight, so one is always parked on the server when the plane crashes
+    const watch = async () => {
+      if (!alive) return;
+      if (isFlying()) { crashApi('state', { wait: true, waitMs: 6000 }).then(j => { if (alive) apply(j); }).catch(() => {}); extra = setTimeout(watch, 3000); }
+      else extra = setTimeout(watch, 250);
+    };
+    extra = setTimeout(watch, 250);
+    let startedWatchFor = 0;
     const load = async (first = false) => {
       let wait = 1500;
       try {
         const prev = roundRef.current;
         const ping = Date.now() - lastPing.current > 5000; if (ping) lastPing.current = Date.now();
-        const flying = !!prev && prev.phase !== 'crashed' && Date.now() + offset.current >= prev.betEnd;
-        const j = await crashApi('state', { withHist: first || !prev || prev.phase === 'crashed', withBal: first || (prev && prev.phase !== 'crashed'), wait: flying, ping });
+        const flying = isFlying();
+        if (flying && prev && startedWatchFor !== prev.id) { startedWatchFor = prev.id; clearTimeout(extra); extra = setTimeout(watch, 3000); }
+        const t0 = Date.now();
+        const j = await crashApi('state', { withHist: first || !prev || prev.phase === 'crashed', withBal: first || (prev && prev.phase !== 'crashed'), wait: flying, waitMs: 6000, ping });
+        const t1 = Date.now();
         if (!alive) return;
+        if (!flying && !isFlying()) addClock(j, t0, t1);
         apply(j); setErr('');
         if (typeof j.online === 'number') setOnline(j.online);
-        const now = j.now;
-        if (j.round.phase === 'betting') wait = Math.min(1500, Math.max(60, j.round.betEnd - now + 60));
-        else if (j.round.phase === 'running') wait = 60;
-        else wait = Math.max(300, (j.round.nextAt || now + 2000) - now + 150);
+        const r = roundRef.current || j.round; const now = Date.now() + offset.current;
+        if (r.phase === 'betting') wait = Math.min(1500, Math.max(0, r.betEnd - now + 30));
+        else if (r.phase === 'running') wait = 0;
+        else if (!j.bets) wait = 300; // crash answer came alone: fetch final bets right after
+        else wait = Math.max(300, (r.nextAt || now + 2000) - now + 150);
       } catch (e: any) { if (alive) setErr(e.message); wait = 3000; }
       if (alive) t = setTimeout(() => load(), wait);
     };
     load(true);
-    return () => { alive = false; clearTimeout(t); sfx.engineStop(); };
+    return () => { alive = false; clearTimeout(t); clearTimeout(extra); sfx.engineStop(); };
   }, []);
 
   const explode = (x: number, y: number) => {
@@ -4551,14 +4625,15 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
     let raf = 0; let lastT = performance.now();
     const draw = (nowPerf: number) => {
       const dt = Math.min(0.05, (nowPerf - lastT) / 1000); lastT = nowPerf;
-      const r = roundRef.current; const c = canvasRef.current;
+      const r0 = roundRef.current;
       // glide toward the newest server clock instead of jumping
-      if (offTarget.current !== null) offset.current += (offTarget.current - offset.current) * Math.min(1, dt * 1.2);
+      if (offTarget.current !== null && !(r0 && r0.phase !== 'crashed' && Date.now() + offset.current >= r0.betEnd)) offset.current += (offTarget.current - offset.current) * Math.min(1, dt * 2);
+      const r = roundRef.current; const c = canvasRef.current;
       if (r && c) {
         const now = serverNow();
         let m = 1, t = 0;
         const crashed = r.phase === 'crashed';
-        if (crashed) { m = r.crash; t = Math.log(Math.max(1, r.crash)) / CRASH_GROWTH; }
+        if (crashed) { m = r.crash; t = Math.log(Math.max(1, r.crash)) / CRASH_GROWTH; if (runT.current.id === r.id && runT.current.t > t) t = runT.current.t; }
         else if (now >= r.betEnd) { t = now - r.betEnd; if (runT.current.id === r.id && t < runT.current.t) t = runT.current.t; runT.current = { id: r.id, t }; m = Math.min(CRASH_MAX, Math.floor(Math.exp(CRASH_GROWTH * t) * 100) / 100); seenRun.current = r.id; }
         else if (r.betEnd - now < 3200 && Math.floor((r.betEnd - now) / 1000) !== lastTick.current) { lastTick.current = Math.floor((r.betEnd - now) / 1000); sfx.tick(); }
         if (multEl.current) multEl.current.textContent = fmtX(m);
@@ -4581,8 +4656,8 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
         let drawPlane: null | (() => void) = null;
         if (t > 0) {
           const maxT = Math.max(8000, t * 1.25), maxM = Math.max(2, m * 1.25);
-          const X = (tt: number) => 10 + (tt / maxT) * (W - 20);
-          const Y = (mm: number) => H - 12 - ((mm - 1) / (maxM - 1)) * (H - 50);
+          const X = (tt: number) => 10 + (tt / maxT) * (W - 20 - 70);
+          const Y = (mm: number) => H - 12 - ((mm - 1) / (maxM - 1)) * (H - 75);
           const col = crashed ? '#ff5b5b' : '#3ddc84';
           const steps = 70;
           const trace = () => { g.beginPath(); g.moveTo(X(0), Y(1)); for (let i = 1; i <= steps; i++) { const tt = (t * i) / steps; g.lineTo(X(tt), Y(Math.exp(CRASH_GROWTH * tt))); } };
@@ -4591,20 +4666,21 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
           trace(); g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = 10; g.globalAlpha = 0.18; g.stroke(); g.globalAlpha = 1; g.lineWidth = 4; g.stroke();
           const jx = X(t), jy = Y(Math.exp(CRASH_GROWTH * t));
           lastJet.current = { x: jx, y: jy };
-          if (crashed && boomed.current !== r.id && seenRun.current === r.id) { boomed.current = r.id; explode(jx, jy); sfx.engineStop(); sfx.boom(); haptic('heavy'); }
+          if (crashed && boomed.current !== r.id && seenRun.current === r.id) { boomed.current = r.id; const a = lastAng.current; explode(jx + Math.cos(a) * 36, jy + Math.sin(a) * 36); sfx.engineStop(); sfx.boom(); haptic('heavy'); }
           if (crashed && seenRun.current !== r.id) boomed.current = r.id;
           if (!crashed) {
-            const t2 = Math.max(0, t - 400); const ang = Math.max(-0.55, Math.min(0.05, Math.atan2(jy - Y(Math.exp(CRASH_GROWTH * t2)), jx - X(t2))));
+            const t2 = Math.max(0, t - 400); const ang = Math.max(-0.55, Math.min(0.05, Math.atan2(jy - Y(Math.exp(CRASH_GROWTH * t2)), jx - X(t2)))); lastAng.current = ang;
             if (nowPerf - lastPuff.current > 65) {
               lastPuff.current = nowPerf;
-              const bx = jx - Math.cos(ang) * 60 + Math.sin(ang) * 5, by = jy - Math.sin(ang) * 60 + Math.cos(ang) * 7;
+              const bx = jx - Math.cos(ang) * 3, by = jy - Math.sin(ang) * 3;
               parts.current.push({ x: bx, y: by, vx: -25 - Math.random() * 20 - speed * 0.4, vy: (Math.random() - 0.5) * 12, life: 0, max: 0.8 + Math.random() * 0.5, r: 3.5 + Math.random() * 3, kind: 'puff' });
             }
             drawPlane = () => {
               g.save(); g.translate(jx, jy); g.rotate(ang);
-              const img = getJet(); if (img && img.complete) g.drawImage(img, -70, -41, 140, 82);
-              const pa = nowPerf * 0.07, PX = 64, PY = 2;
-              for (const o of [0, Math.PI]) { const sn = Math.cos(pa + o); g.fillStyle = '#1e2a40'; g.beginPath(); g.ellipse(PX - 1, PY + sn * 10, 2.3, Math.abs(sn) * 10 + 0.6, 0, 0, Math.PI * 2); g.fill(); }
+              // smaller plane, its tail sits exactly on the end of the line
+              const img = getJet(); if (img && img.complete) g.drawImage(img, -12, -29.6, 96, 56);
+              const pa = nowPerf * 0.07, PX = 79, PY = 0;
+              for (const o of [0, Math.PI]) { const sn = Math.cos(pa + o); g.fillStyle = '#1e2a40'; g.beginPath(); g.ellipse(PX - 1, PY + sn * 7, 1.6, Math.abs(sn) * 7 + 0.5, 0, 0, Math.PI * 2); g.fill(); }
               g.restore();
             };
           }
@@ -4672,7 +4748,7 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
       <div className="mt-2 flex gap-1.5 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
         {hist.map(h => <button key={h.id} onClick={() => setFair(true)} className="shrink-0 h-[28px] px-2.5 rounded-full bg-[#1a2230] text-[12.5px] font-extrabold tabular-nums border-0" style={{ color: crashColor(h.crash) }}>{fmtX(h.crash)}</button>)}
       </div>
-      <div ref={boxRef} className="mt-2 relative h-[215px] rounded-[22px] overflow-hidden border border-white/10" style={{ background: 'radial-gradient(circle at 30% 20%,#23305a 0%,#121820 70%)' }}>
+      <div ref={boxRef} className="mt-2 relative h-[265px] rounded-[22px] overflow-hidden border border-white/10" style={{ background: 'radial-gradient(circle at 30% 20%,#23305a 0%,#121820 70%)' }}>
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           {localPhase === 'betting' ? (<>
@@ -4691,7 +4767,7 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
           <div className="text-[11.5px] font-bold text-[#8794a8] mb-1">Bet (TON)</div>
           <div className="flex gap-1">
             <input disabled={!!myBet && localPhase === 'betting'} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} className={fieldCls + ' !h-[40px] !px-2.5 min-w-0'} />
-            {[['½', 0.5], ['2x', 2]].map(([l, k]: any) => <button key={l} disabled={!!myBet && localPhase === 'betting'} onClick={() => { sfx.click(); setAmount(String(Math.max(0.1, Math.round(Number(amount || 0) * k * 100) / 100))); }} className="mk-press shrink-0 w-[36px] h-[40px] rounded-[11px] bg-[#1a2230] text-[12.5px] font-extrabold text-[#c3cbd6] border-0 disabled:opacity-50">{l}</button>)}
+            {[['½', 0.5], ['2x', 2]].map(([l, k]: any) => <button key={l} disabled={!!myBet && localPhase === 'betting'} onClick={() => { sfx.click(); setAmount(String(Math.max(CRASH_MIN_BET, Math.round(Number(amount || 0) * k * 100) / 100))); }} className="mk-press shrink-0 w-[36px] h-[40px] rounded-[11px] bg-[#1a2230] text-[12.5px] font-extrabold text-[#c3cbd6] border-0 disabled:opacity-50">{l}</button>)}
           </div>
         </div>
         <div>
@@ -4705,25 +4781,32 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
       <div className="mt-2.5 [&>*]:!h-[48px]">{btn}</div>
       <ErrLine err={err} />
       <div className="mt-3 flex items-center justify-between">
-        <div className="text-[15px] font-extrabold">Players <span className="text-[#8794a8]">{bets.length}</span>{online > 0 && <span className="ml-2 text-[12px] font-bold text-[#3ddc84]">● {online} online</span>}</div>
-        <button onClick={() => setFair(true)} className="mk-press h-[28px] px-2.5 rounded-full bg-[#1a2230] text-[12px] font-bold text-[#8fc4ff] border-0">🔒 Provably fair</button>
+        <div className="text-[15px] font-extrabold">Players <span className="text-[#8794a8]">{allBets.length}</span>{allBets.length > 0 && <span className="ml-2 text-[12px] font-bold text-[#c3cbd6]">{allTotal} TON</span>}{online > 0 && <span className="ml-2 text-[12px] font-bold text-[#3ddc84]">● {online} online</span>}</div>
+        <button onClick={() => setFair(true)} className="mk-press h-[28px] px-2.5 rounded-full bg-[#1a2230] text-[12px] font-bold text-[#8fc4ff] border-0 inline-flex items-center gap-1"><FairIcon size={14} /> Provably fair</button>
       </div>
+      {canLoadTest && (
+        <div className="mt-2 flex items-center gap-2">
+          <button onClick={() => setLoadTest(v => !v)} className={`mk-press h-[30px] px-3 rounded-full text-[12px] font-extrabold border-0 ${loadTest ? 'bg-[#f5a524] text-black' : 'bg-[#1a2230] text-[#f5b84a]'}`}>{loadTest ? 'Stop load test' : 'Load test (only you)'}</button>
+          {loadTest && <span className="text-[12px] font-bold text-[#f5b84a]">TEST · {simBets.length} simulated · <span style={{ color: fps >= 50 ? '#3ddc84' : fps >= 30 ? '#f5b84a' : '#ff8a8a' }}>{fps} FPS</span></span>}
+        </div>
+      )}
       <div className="mt-2 rounded-[16px] bg-[#1a2230] overflow-hidden">
-        {bets.length === 0 && <div className="py-6 text-center text-[13px] text-[#8794a8]">No bets yet this round</div>}
-        {bets.map(b => (
+        {allBets.length === 0 && <div className="py-6 text-center text-[13px] text-[#8794a8]">No bets yet this round</div>}
+        {listBets.map(b => (
           <div key={b.uid} className="flex items-center gap-2.5 px-3 py-2.5 border-b border-white/5 last:border-0">
             <SafePic src={b.photo} className="w-[30px] h-[30px] rounded-full object-cover" fallback={<div className="w-[30px] h-[30px] rounded-full bg-[#2481cc] flex items-center justify-center text-[13px] font-extrabold">{(b.name || 'P').charAt(0)}</div>} />
-            <div className="flex-1 min-w-0 text-[14px] font-bold truncate">{b.uid === myId ? 'You' : b.name}</div>
+            <div className="flex-1 min-w-0 text-[14px] font-bold truncate">{b.uid === myId ? 'You' : b.name}{b.sim && <span className="ml-1.5 text-[10px] font-extrabold text-[#f5b84a]">TEST</span>}</div>
             <div className="text-[13px] font-bold tabular-nums text-[#c3cbd6]">{b.amount} TON</div>
             <div className="w-[86px] text-right text-[13px] font-extrabold tabular-nums" style={{ color: b.cashed ? '#3ddc84' : localPhase === 'crashed' ? '#ff8a8a' : '#8794a8' }}>{b.cashed ? `+${b.win.toFixed(2)}` : localPhase === 'crashed' ? 'lost' : '—'}</div>
           </div>
         ))}
+        {allBets.length > listBets.length && <div className="py-2.5 text-center text-[12px] font-bold text-[#8794a8]">+{allBets.length - listBets.length} more players</div>}
       </div>
       {fair && createPortal(
         <div className="fixed inset-0 z-[70] bg-black/60 flex items-end justify-center mk-fade" onClick={() => setFair(false)}>
           <div className="mk-sheet-in w-full max-w-md bg-[#121820] rounded-t-[26px] border-t border-white/10 px-4 pt-4 pb-8 max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-3"></div>
-            <div className="text-[18px] font-extrabold mb-1">🔒 Provably fair</div>
+            <div className="text-[18px] font-extrabold mb-1 flex items-center gap-1.5"><FairIcon size={20} /> Provably fair</div>
             <div className="text-[13px] leading-[19px] text-[#8794a8]">Each round's crash point is made on the MRKT server from a secret random key before betting opens. You see the key's fingerprint (SHA-256) during the round and the key itself after the crash, so you can check nothing changed.</div>
             {round && <div className="mt-3 rounded-[12px] bg-[#1a2230] px-3 py-2.5"><div className="text-[11px] font-bold text-[#8794a8]">Current round #{round.id} fingerprint</div><div className="text-[11px] font-mono break-all text-[#c3cbd6]">{round.hash}</div></div>}
             <div className="mt-3 space-y-2">

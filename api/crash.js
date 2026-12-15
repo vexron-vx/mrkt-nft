@@ -1,6 +1,6 @@
-// MRKT NFT — Crash game API (Vercel serverless function), file: api/crash.js
+// MRKT NFT — Crash game API (v62: min bet 0.01 TON; v61: longer parked requests + faster crash answer; v60: instant crash news via short wait, real online count; v59: max 127x) (Vercel serverless function), file: api/crash.js
 // Uses the same env vars as api/deal.js: BOT_TOKEN, OWNER_CHAT_ID, KV_REST_API_URL, KV_REST_API_TOKEN (Upstash)
-// Optional: CRASH_MAX_BET (TON, default 10), CRASH_MIN_BET (TON, default 0.1), TONCENTER_API_KEY
+// Optional: CRASH_MAX_BET (TON, default 10), CRASH_MIN_BET (TON, default 0.01), TONCENTER_API_KEY
 //
 // Anti-cheat design:
 //  - The crash point is made ONLY on the server from a 256-bit random secret (crypto.randomBytes).
@@ -12,12 +12,14 @@
 import crypto from 'node:crypto';
 import { db, tg, ESCROW_WALLET } from './deal.js';
 
+export const config = { maxDuration: 15 }; // parked requests wait up to 8s
+
 const BET_MS = 7000;          // betting window
 const PAUSE_MS = 3500;        // pause after a crash before the next round
 const GROWTH = 0.00006;       // multiplier = e^(GROWTH * ms)  -> 2x ≈ 11.5s, 10x ≈ 38s
-const MAX_CRASH = 1000;
+const MAX_CRASH = 127;          // the plane never goes above 127x
 const NANO = 1e9;
-const MIN_BET = Number(process.env.CRASH_MIN_BET || 0.1);
+const MIN_BET = Number(process.env.CRASH_MIN_BET || 0.01);
 const MAX_BET = Number(process.env.CRASH_MAX_BET || 10);
 
 const DB_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -162,9 +164,27 @@ export default async function handler(req, res) {
     const now = Date.now();
 
     if (action === 'state') {
-      const out = { now, round: publicRound(r, now), bets: await publicBets(r, now) };
-      if (b.withHist) out.hist = ((await db(['LRANGE', 'crash:hist', 0, 19])) || []).map(s => JSON.parse(s));
-      if (b.withBal) out.balance = await balanceOf(uid);
+      // While the plane flies, hold the answer until the crash happens (or 1.5s), so phones learn about the crash right away.
+      // The crash point itself is never sent before it happens.
+      let at = now;
+      if (b.wait && now >= r.betEnd && now < r.crashAt) {
+        const hold = Math.max(500, Math.min(8000, Number(b.waitMs) || 1500));
+        await sleep(Math.max(0, Math.min(r.crashAt, now + hold) - now) + 2);
+        at = Date.now();
+      }
+      const round = publicRound(r, at);
+      // The crash answer goes out right away; bets, history and balance follow on the next request.
+      if (b.wait && round.phase === 'crashed') return res.json({ now: at, round });
+      const out = { now: at, round };
+      const jobs = [publicBets(r, at).then(v => { out.bets = v; })];
+      if (b.ping) jobs.push((async () => {
+        await db(['ZADD', 'crash:online', at, uid]);
+        await db(['ZREMRANGEBYSCORE', 'crash:online', 0, at - 20000]);
+        out.online = Number(await db(['ZCARD', 'crash:online'])) || 1;
+      })());
+      if (b.withHist) jobs.push(db(['LRANGE', 'crash:hist', 0, 19]).then(v => { out.hist = (v || []).map(s => JSON.parse(s)); }));
+      if (b.withBal) jobs.push(balanceOf(uid).then(v => { out.balance = v; }));
+      await Promise.all(jobs);
       return res.json(out);
     }
 
