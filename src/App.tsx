@@ -1,4 +1,4 @@
-// MRKT NFT v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { createPortal } from 'react-dom';
@@ -4123,29 +4123,32 @@ const sfx = (() => {
     // piston propeller plane: low engine note chopped by the propeller, plus wind that grows with speed
     engineStart: () => {
       if (!isOn() || eng) return; const a = ctx(); if (!a) return;
-      const g = a.createGain(); g.gain.value = 0.0001; g.connect(a.destination);
-      const chop = a.createGain(); chop.gain.value = 0.55; chop.connect(g);
-      const lfo = a.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 18;
-      const depth = a.createGain(); depth.gain.value = 0.42; lfo.connect(depth).connect(chop.gain);
-      const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = 1.2; f.connect(chop);
-      const o1 = a.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 48;
-      const o2 = a.createOscillator(); o2.type = 'square'; o2.frequency.value = 96.5;
-      const o2g = a.createGain(); o2g.gain.value = 0.35; o1.connect(f); o2.connect(o2g).connect(f);
+      const comp = a.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 4; comp.connect(a.destination);
+      const g = a.createGain(); g.gain.value = 0.0001; g.connect(comp);
+      const chop = a.createGain(); chop.gain.value = 0.7; chop.connect(g);
+      const lfo = a.createOscillator(); lfo.type = 'triangle'; lfo.frequency.value = 22;
+      const depth = a.createGain(); depth.gain.value = 0.3; lfo.connect(depth).connect(chop.gain);
+      const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500; f.Q.value = 0.9; f.connect(chop);
+      const o1 = a.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 110;
+      const o2 = a.createOscillator(); o2.type = 'square'; o2.frequency.value = 220.7;
+      const o3 = a.createOscillator(); o3.type = 'sawtooth'; o3.frequency.value = 331;
+      const o2g = a.createGain(); o2g.gain.value = 0.35; const o3g = a.createGain(); o3g.gain.value = 0.18;
+      o1.connect(f); o2.connect(o2g).connect(f); o3.connect(o3g).connect(f);
       const n = a.createBufferSource(); n.buffer = noiseBuf(a, 2); n.loop = true;
-      const nf = a.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 260; nf.Q.value = 1.1;
-      const ng = a.createGain(); ng.gain.value = 0.7; n.connect(nf).connect(ng).connect(f);
+      const nf = a.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 700; nf.Q.value = 1.4;
+      const ng = a.createGain(); ng.gain.value = 0.25; n.connect(nf).connect(ng).connect(f);
       const w = a.createBufferSource(); w.buffer = noiseBuf(a, 2); w.loop = true;
-      const wf = a.createBiquadFilter(); wf.type = 'highpass'; wf.frequency.value = 1400;
-      const wg = a.createGain(); wg.gain.value = 0.05; w.connect(wf).connect(wg).connect(g);
-      o1.start(); o2.start(); n.start(); w.start(); lfo.start();
-      g.gain.setTargetAtTime(0.11, a.currentTime, 0.25);
-      eng = { g, f, o1, o2, lfo, wg, parts: [o1, o2, n, w, lfo] };
+      const wf = a.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 2500; wf.Q.value = 0.6;
+      const wg = a.createGain(); wg.gain.value = 0.03; w.connect(wf).connect(wg).connect(g);
+      o1.start(); o2.start(); o3.start(); n.start(); w.start(); lfo.start();
+      g.gain.setTargetAtTime(0.2, a.currentTime, 0.2);
+      eng = { g, f, o1, o2, o3, lfo, wg, parts: [o1, o2, o3, n, w, lfo] };
     },
     engineSet: (m: number) => {
       if (!eng) return; const t = ac!.currentTime; const k = Math.log2(Math.max(1, m));
-      eng.o1.frequency.setTargetAtTime(48 + k * 14, t, 0.15); eng.o2.frequency.setTargetAtTime(96.5 + k * 28, t, 0.15);
-      eng.lfo.frequency.setTargetAtTime(18 + k * 6, t, 0.15); eng.f.frequency.setTargetAtTime(420 + k * 160, t, 0.15);
-      eng.wg.gain.setTargetAtTime(Math.min(0.16, 0.05 + k * 0.018), t, 0.2);
+      eng.o1.frequency.setTargetAtTime(110 + k * 22, t, 0.2); eng.o2.frequency.setTargetAtTime(220.7 + k * 44, t, 0.2); eng.o3.frequency.setTargetAtTime(331 + k * 66, t, 0.2);
+      eng.lfo.frequency.setTargetAtTime(22 + k * 5, t, 0.2); eng.f.frequency.setTargetAtTime(1500 + k * 300, t, 0.2);
+      eng.wg.gain.setTargetAtTime(Math.min(0.1, 0.03 + k * 0.012), t, 0.3);
     },
     engineStop,
   };
@@ -4483,6 +4486,10 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const parts = useRef<Particle[]>([]);
   const seenRun = useRef(0);
+  const offTarget = useRef<number | null>(null);
+  const runT = useRef({ id: 0, t: 0 });
+  const lastSet = useRef(0);
+  const multEl = useRef<HTMLDivElement>(null);
   const boomed = useRef(0);
   const lastJet = useRef({ x: 0, y: 0 });
   const lastTick = useRef(0);
@@ -4492,7 +4499,7 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
   const myBet = bets.find(b => b.uid === myId);
   const serverNow = () => Date.now() + offset.current;
   const apply = (j: any) => {
-    if (j.now) offset.current = j.now - Date.now();
+    if (j.now) { const smp = j.now - Date.now(); if (offTarget.current === null) offset.current = smp; offTarget.current = smp; }
     if (j.round) { roundRef.current = j.round; setRound(j.round); }
     if (j.bets) setBets(j.bets);
     if (j.hist) setHist(j.hist);
@@ -4535,14 +4542,17 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
     const draw = (nowPerf: number) => {
       const dt = Math.min(0.05, (nowPerf - lastT) / 1000); lastT = nowPerf;
       const r = roundRef.current; const c = canvasRef.current;
+      // glide toward the newest server clock instead of jumping
+      if (offTarget.current !== null) offset.current += (offTarget.current - offset.current) * Math.min(1, dt * 1.2);
       if (r && c) {
         const now = serverNow();
         let m = 1, t = 0;
         const crashed = r.phase === 'crashed';
         if (crashed) { m = r.crash; t = Math.log(Math.max(1, r.crash)) / CRASH_GROWTH; }
-        else if (now >= r.betEnd) { t = now - r.betEnd; m = Math.min(CRASH_MAX, Math.floor(Math.exp(CRASH_GROWTH * t) * 100) / 100); seenRun.current = r.id; }
+        else if (now >= r.betEnd) { t = now - r.betEnd; if (runT.current.id === r.id && t < runT.current.t) t = runT.current.t; runT.current = { id: r.id, t }; m = Math.min(CRASH_MAX, Math.floor(Math.exp(CRASH_GROWTH * t) * 100) / 100); seenRun.current = r.id; }
         else if (r.betEnd - now < 3200 && Math.floor((r.betEnd - now) / 1000) !== lastTick.current) { lastTick.current = Math.floor((r.betEnd - now) / 1000); sfx.tick(); }
-        setMult(m);
+        if (multEl.current) multEl.current.textContent = fmtX(m);
+        if (crashed || nowPerf - lastSet.current > 120) { lastSet.current = nowPerf; setMult(m); }
         if (!crashed && now >= r.betEnd) { sfx.engineStart(); sfx.engineSet(m); } else sfx.engineStop();
         const dpr = window.devicePixelRatio || 1; const W = c.clientWidth, H = c.clientHeight;
         if (c.width !== W * dpr) { c.width = W * dpr; c.height = H * dpr; }
@@ -4653,7 +4663,7 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
             <div className="text-[46px] font-black tabular-nums text-white">{secs.toFixed(1)}s</div>
             <div className="mt-1 w-[160px] h-[6px] rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#2481cc]" style={{ width: `${Math.min(100, (secs / 7) * 100)}%` }}></div></div>
           </>) : localPhase === 'loading' ? <div className="text-[15px] font-bold text-[#8794a8]">Loading…</div> : (<>
-            <div className="text-[56px] font-black tabular-nums leading-none drop-shadow-[0_3px_12px_rgba(0,0,0,.5)]" style={{ color: bigColor }}>{fmtX(mult)}</div>
+            <div className="text-[56px] font-black tabular-nums leading-none drop-shadow-[0_3px_12px_rgba(0,0,0,.5)]" style={{ color: bigColor }} ref={multEl}>{fmtX(mult)}</div>
             {localPhase === 'crashed' && <div className="mt-2 text-[15px] font-extrabold text-[#ff8a8a]">Crashed!</div>}
           </>)}
         </div>
