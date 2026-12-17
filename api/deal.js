@@ -294,7 +294,9 @@ export default async function handler(req, res) {
 
     // ---- My Gifts (deposits held by MRKT): config / list / add / check / actions ----
     if (action === 'config') {
-      return res.status(200).json({ adminUsername: adminUser(), escrowWallet: ESCROW_WALLET, botUsername: (process.env.BOT_USERNAME || '').replace(/^@/, ''), appShortName: process.env.APP_SHORT_NAME || '' });
+      let botUsername = (process.env.BOT_USERNAME || '').trim().replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '');
+      if (!botUsername) { const r = await tg('getMe', {}); botUsername = r?.result?.username || ''; }
+      return res.status(200).json({ adminUsername: adminUser(), escrowWallet: ESCROW_WALLET, botUsername, appShortName: (process.env.APP_SHORT_NAME || '').trim() });
     }
     if (['gifts', 'giftAddTg', 'giftAddReq', 'giftCheck', 'giftAction'].includes(action)) {
       const gkey = 'user:' + me.id + ':gifts';

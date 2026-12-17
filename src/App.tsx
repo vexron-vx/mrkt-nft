@@ -1,4 +1,4 @@
-// MRKT NFT v66: nicer Provably fair shield, profile pictures for the Crash players (owner phone), live bets list (under 800) in the other games (owner phone), own link for every gift (t.me/bot?startapp=gift_Slug opens that gift) + Copy/Share link button; v65: TON logo instead of the word TON on every amount, solid Provably fair shield, smaller Crash players text, min bet/deposit 0.01; v64: Crash players always on for the owner's phone (no button), bare MRKT labels renamed to Portals; v63: Crash plane stays on the line and flies flatter as it climbs (no steep nose-up), plain shield icon, load-test players with real-looking names and no TEST tags (still only on the owner's phone); v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v67: gift link buttons always shown, bot name fetched after Telegram is ready (retry), server falls back to getMe; v66: nicer Provably fair shield, profile pictures for the Crash players (owner phone), live bets list (under 800) in the other games (owner phone), own link for every gift (t.me/bot?startapp=gift_Slug opens that gift) + Copy/Share link button; v65: TON logo instead of the word TON on every amount, solid Provably fair shield, smaller Crash players text, min bet/deposit 0.01; v64: Crash players always on for the owner's phone (no button), bare MRKT labels renamed to Portals; v63: Crash plane stays on the line and flies flatter as it climbs (no steep nose-up), plain shield icon, load-test players with real-looking names and no TEST tags (still only on the owner's phone); v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { createPortal } from 'react-dom';
@@ -1714,24 +1714,36 @@ function MarketplaceContent() {
   }, [tgReady]);
   // Own link for every gift: t.me/<bot>/<app>?startapp=gift_<Slug> (bot + app name come from /api/deal config)
   const [linkCfg, setLinkCfg] = useState<{ bot: string; app: string }>(() => { try { return JSON.parse(localStorage.getItem('mrkt_linkcfg') || '') || { bot: '', app: '' }; } catch { return { bot: '', app: '' }; } });
-  useEffect(() => {
-    escApi('config').then(j => {
-      const v = { bot: String(j.botUsername || '').replace(/^@/, ''), app: String(j.appShortName || '') };
-      if (v.bot) { setLinkCfg(v); try { localStorage.setItem('mrkt_linkcfg', JSON.stringify(v)); } catch (_) {} }
-    }).catch(() => {});
-  }, []);
-  const giftLink = (it: Item | null) => {
-    if (!it?.slug || !linkCfg.bot) return '';
-    return `https://t.me/${linkCfg.bot}${linkCfg.app ? '/' + linkCfg.app : ''}?startapp=gift_${it.slug}`;
+  const loadLinkCfg = async (): Promise<{ bot: string; app: string }> => {
+    if (!(window as any).Telegram?.WebApp?.initData) return linkCfg;
+    try {
+      const j = await escApi('config');
+      const v = { bot: String(j.botUsername || '').replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '').trim(), app: String(j.appShortName || '').trim() };
+      if (v.bot) { setLinkCfg(v); try { localStorage.setItem('mrkt_linkcfg', JSON.stringify(v)); } catch (_) {} return v; }
+    } catch (_) {}
+    return linkCfg;
+  };
+  useEffect(() => { loadLinkCfg(); }, [tgReady]);
+  useEffect(() => { if (selectedItem?.slug && !linkCfg.bot) loadLinkCfg(); }, [selectedItem?.slug]);
+  const giftLink = (it: Item | null, c = linkCfg) => {
+    if (!it?.slug || !c.bot) return '';
+    return `https://t.me/${c.bot}${c.app ? '/' + c.app : ''}?startapp=gift_${it.slug}`;
   };
   const [giftLinkCopied, setGiftLinkCopied] = useState(false);
-  const copyGiftLink = (it: Item) => {
-    const l = giftLink(it); if (!l) return;
-    try { navigator.clipboard?.writeText(l); } catch (_) {}
+  const getGiftLink = async (it: Item) => {
+    let l = giftLink(it); if (l) return l;
+    l = giftLink(it, await loadLinkCfg()); if (l) return l;
+    const tg = (window as any).Telegram?.WebApp;
+    try { tg?.showAlert ? tg.showAlert('Link not ready: set BOT_USERNAME in Vercel and redeploy.') : alert('Link not ready'); } catch (_) {}
+    return '';
+  };
+  const copyGiftLink = async (it: Item) => {
+    const l = await getGiftLink(it); if (!l) return;
+    try { await navigator.clipboard?.writeText(l); } catch (_) { try { const ta = document.createElement('textarea'); ta.value = l; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } catch (_) {} }
     setGiftLinkCopied(true); setTimeout(() => setGiftLinkCopied(false), 1400);
   };
-  const shareGiftLink = (it: Item) => {
-    const l = giftLink(it); if (!l) return;
+  const shareGiftLink = async (it: Item) => {
+    const l = await getGiftLink(it); if (!l) return;
     const url = `https://t.me/share/url?url=${encodeURIComponent(l)}&text=${encodeURIComponent(`${it.name} ${it.subtext || ''} on Portals`)}`;
     const tg = (window as any).Telegram?.WebApp;
     if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
@@ -3431,7 +3443,7 @@ function MarketplaceContent() {
               <span>{inCart(selectedItem.id) ? 'Remove from Cart' : 'Add to Cart'}</span>
             </button>
 
-            {giftLink(selectedItem) && (
+            {selectedItem.slug && (
               <div className="flex gap-2">
                 <button onClick={() => copyGiftLink(selectedItem)} className="flex-1 h-10 rounded-[12px] bg-[#1a2230] border border-[#1e293b] text-[13px] font-bold text-white active:scale-98 transition-all flex items-center justify-center gap-1.5 outline-none">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
