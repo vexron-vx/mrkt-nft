@@ -1,4 +1,4 @@
-// MRKT NFT v67: gift link buttons always shown, bot name fetched after Telegram is ready (retry), server falls back to getMe; v66: nicer Provably fair shield, profile pictures for the Crash players (owner phone), live bets list (under 800) in the other games (owner phone), own link for every gift (t.me/bot?startapp=gift_Slug opens that gift) + Copy/Share link button; v65: TON logo instead of the word TON on every amount, solid Provably fair shield, smaller Crash players text, min bet/deposit 0.01; v64: Crash players always on for the owner's phone (no button), bare MRKT labels renamed to Portals; v63: Crash plane stays on the line and flies flatter as it climbs (no steep nose-up), plain shield icon, load-test players with real-looking names and no TEST tags (still only on the owner's phone); v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v68: stays full screen after coming back (retries + on resume), bottom bar never drops to the floor after a long pause, auto-reload when an old cached version opens, smoother Crash (cached sky, lighter players list, no FPS meter); v67: gift link buttons always shown, bot name fetched after Telegram is ready (retry), server falls back to getMe; v66: nicer Provably fair shield, profile pictures for the Crash players (owner phone), live bets list (under 800) in the other games (owner phone), own link for every gift (t.me/bot?startapp=gift_Slug opens that gift) + Copy/Share link button; v65: TON logo instead of the word TON on every amount, solid Provably fair shield, smaller Crash players text, min bet/deposit 0.01; v64: Crash players always on for the owner's phone (no button), bare MRKT labels renamed to Portals; v63: Crash plane stays on the line and flies flatter as it climbs (no steep nose-up), plain shield icon, load-test players with real-looking names and no TEST tags (still only on the owner's phone); v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { createPortal } from 'react-dom';
@@ -1221,24 +1221,47 @@ function MarketplaceContent() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const isField = (el: any) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
-    let maxH = window.innerHeight;
+    const curH = () => (window as any).visualViewport?.height || window.innerHeight;
+    let maxH = curH();
+    let lastW = window.innerWidth;
     const check = () => {
-      const h = (window as any).visualViewport?.height || window.innerHeight;
+      const h = curH();
+      // screen turned or Telegram changed size: start measuring again
+      if (Math.abs(window.innerWidth - lastW) > 40) { lastW = window.innerWidth; maxH = h; }
       if (h > maxH) maxH = h;
+      const field = isField(document.activeElement);
+      // no text field in focus = no keyboard: the full height is whatever we have now
+      if (!field) maxH = h;
       setKbBase(maxH);
-      setKbOpen(isField(document.activeElement) || h < maxH - 150);
+      setKbOpen(field && h < maxH - 150);
     };
-    const onIn = (e: any) => { if (isField(e.target)) { setKbBase(maxH); setKbOpen(true); } };
+    // back from the background (after hours or days): forget old sizes, drop a stuck keyboard focus
+    const reset = () => {
+      const a: any = document.activeElement;
+      if (document.hidden) { try { if (isField(a)) a.blur(); } catch (_) {} setKbOpen(false); return; }
+      maxH = curH(); lastW = window.innerWidth; setKbBase(maxH); setKbOpen(false);
+      setTimeout(check, 250); setTimeout(check, 900);
+    };
+    const onIn = (e: any) => { if (isField(e.target)) { setKbBase(maxH); setTimeout(check, 350); } };
     const onOut = () => setTimeout(check, 120);
+    const tgw = (window as any).Telegram?.WebApp;
     document.addEventListener('focusin', onIn);
     document.addEventListener('focusout', onOut);
+    document.addEventListener('visibilitychange', reset);
+    window.addEventListener('pageshow', reset);
     window.addEventListener('resize', check);
+    window.addEventListener('orientationchange', reset);
     (window as any).visualViewport?.addEventListener('resize', check);
+    try { tgw?.onEvent?.('activated', reset); tgw?.onEvent?.('deactivated', reset); } catch (_) {}
     return () => {
       document.removeEventListener('focusin', onIn);
       document.removeEventListener('focusout', onOut);
+      document.removeEventListener('visibilitychange', reset);
+      window.removeEventListener('pageshow', reset);
       window.removeEventListener('resize', check);
+      window.removeEventListener('orientationchange', reset);
       (window as any).visualViewport?.removeEventListener('resize', check);
+      try { tgw?.offEvent?.('activated', reset); tgw?.offEvent?.('deactivated', reset); } catch (_) {}
     };
   }, []);
 
@@ -1256,11 +1279,25 @@ function MarketplaceContent() {
       const tg = (window as any).Telegram.WebApp;
       tg.ready();
       setTgUser(tg.initDataUnsafe?.user || null);
-      tg.expand();
-      try { if (["android","ios"].includes(tg.platform) && tg.isVersionAtLeast?.("8.0") && !tg.isFullscreen) tg.requestFullscreen(); } catch (_) {}
-      // Like Telegram's own Market: pulling down won't close the Mini App
-      try { tg.disableVerticalSwipes?.(); } catch (_) {}
-      tg.isVerticalSwipesEnabled = false;
+      // Full screen that stays: asked again after loading, when Telegram brings the app back, and on the first tap
+      let fsFails = 0;
+      const goFull = () => {
+        try { tg.expand?.(); } catch (_) {}
+        try { if (["android","ios"].includes(tg.platform) && tg.isVersionAtLeast?.("8.0") && !tg.isFullscreen && fsFails < 4) tg.requestFullscreen(); } catch (_) {}
+        // Like Telegram's own Market: pulling down won't close the Mini App
+        try { tg.disableVerticalSwipes?.(); } catch (_) {}
+        try { tg.isVerticalSwipesEnabled = false; } catch (_) {}
+      };
+      const onFsFail = () => { fsFails++; };
+      const onBack = () => { if (!document.hidden) { goFull(); setTimeout(goFull, 400); setTimeout(updateSafeTopRef, 600); } };
+      const onTap = () => { if (!tg.isFullscreen || !tg.isExpanded) goFull(); };
+      goFull(); setTimeout(goFull, 350); setTimeout(goFull, 1200);
+      tg.onEvent?.('fullscreenFailed', onFsFail);
+      tg.onEvent?.('activated', onBack);
+      document.addEventListener('visibilitychange', onBack);
+      window.addEventListener('pageshow', onBack);
+      document.addEventListener('pointerdown', onTap, { passive: true });
+      const updateSafeTopRef = () => updateSafeTop();
       tg.headerColor = '#121820';
       tg.backgroundColor = '#121820';
 
@@ -1285,6 +1322,11 @@ function MarketplaceContent() {
       tg.onEvent?.('fullscreenChanged', updateSafeTop);
       tg.onEvent?.('viewportChanged', updateSafeTop);
       return () => {
+        tg.offEvent?.('fullscreenFailed', onFsFail);
+        tg.offEvent?.('activated', onBack);
+        document.removeEventListener('visibilitychange', onBack);
+        window.removeEventListener('pageshow', onBack);
+        document.removeEventListener('pointerdown', onTap);
         tg.offEvent?.('safeAreaChanged', updateSafeTop);
         tg.offEvent?.('contentSafeAreaChanged', updateSafeTop);
         tg.offEvent?.('fullscreenChanged', updateSafeTop);
@@ -1292,6 +1334,40 @@ function MarketplaceContent() {
       };
     }
   }, [tgReady]);
+
+  // Old copy kept by the phone: if a newer version is on the server, load it (also after a long pause)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mineSrc = () => (Array.from(document.querySelectorAll('script[src]')).map((x: any) => x.getAttribute('src') || '').find(x => /\/assets\/[^/]+\.js/.test(x)) || '');
+    const reloadFresh = () => {
+      try {
+        const last = Number(sessionStorage.getItem('mrkt_reload_at') || 0);
+        if (Date.now() - last < 120000) return; // at most once every 2 minutes, never a loop
+        sessionStorage.setItem('mrkt_reload_at', String(Date.now()));
+        const u = new URL(location.href); u.searchParams.set('_v', String(Date.now()));
+        location.replace(u.toString()); // keeps Telegram's data in the # part
+      } catch (_) { location.reload(); }
+    };
+    const check = async () => {
+      const mine = mineSrc(); if (!mine) return;
+      try {
+        const r = await fetch('/?_=' + Date.now(), { cache: 'no-store' });
+        const t = await r.text();
+        const m = t.match(/\/assets\/[^"'\s]+\.js/);
+        if (m && !mine.endsWith(m[0])) reloadFresh();
+      } catch (_) {}
+    };
+    let hiddenAt = 0;
+    const onVis = () => {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000) check();
+    };
+    const onChunkFail = (e: any) => { try { e?.preventDefault?.(); } catch (_) {} reloadFresh(); };
+    const first = setTimeout(check, 2500);
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('vite:preloadError', onChunkFail as any);
+    return () => { clearTimeout(first); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('vite:preloadError', onChunkFail as any); };
+  }, []);
 
   const handleWalletClick = async () => {
     try {
@@ -2925,7 +3001,7 @@ function MarketplaceContent() {
       )}
 
       {/* Bottom Navigation */}
-      <div className="fixed left-0 right-0 bottom-0 z-40 px-3 flex items-center gap-2.5" style={{ paddingBottom: `max(calc(env(safe-area-inset-bottom) + 2px), ${safeBottom + 2}px, 8px)`, ...(kbOpen && kbBase ? { top: kbBase, bottom: 'auto', transform: 'translateY(-100%)' } : {}) }}>
+      <div className="fixed left-0 right-0 bottom-0 z-40 px-3 flex items-center gap-2.5" style={{ paddingBottom: `max(calc(env(safe-area-inset-bottom) + 2px), ${safeBottom + 2}px, 8px)`, ...(kbOpen && kbBase > 300 && kbBase <= window.innerHeight + 2 ? { top: kbBase, bottom: 'auto', transform: 'translateY(-100%)' } : {}) }}>
         <div className="flex-1 h-[66px] rounded-full bg-[#1c1f24] border-[1.5px] border-white/25 flex items-center justify-around px-1">
           {([
             ['market', 'Market', <path key="m" fillRule="evenodd" d="M6 21V9a6 6 0 0 1 12 0v12h-4.3v-3.6a1.7 1.7 0 0 0-3.4 0V21zM10.4 8.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0z" />],
@@ -4081,18 +4157,26 @@ const CRASH_LIST_MAX = 100; // rows drawn in the players list (biggest bets firs
 // moving night sky behind the Crash plane
 const hillY = (x: number, sd: number) => Math.sin(x * 0.011 + sd) * 0.5 + Math.sin(x * 0.027 + sd * 2.3) * 0.3 + Math.sin(x * 0.061 + sd * 5.1) * 0.2;
 const wrap = (v: number, n: number) => ((v % n) + n) % n;
+let skyCache: { W: number; H: number; c: HTMLCanvasElement } | null = null;
 function drawCrashSky(g: CanvasRenderingContext2D, W: number, H: number, off: number) {
-  const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#0a1330'); sky.addColorStop(0.6, '#152a5e'); sky.addColorStop(1, '#24407e');
-  g.fillStyle = sky; g.fillRect(0, 0, W, H);
-  const glow = g.createRadialGradient(W * 0.82, H * 0.95, 0, W * 0.82, H * 0.95, H * 0.9); glow.addColorStop(0, 'rgba(120,180,255,.22)'); glow.addColorStop(1, 'rgba(120,180,255,0)');
-  g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  // the still part of the sky is painted once and reused every frame (much less work per frame)
+  if (!skyCache || skyCache.W !== W || skyCache.H !== H) {
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(W)); c.height = Math.max(1, Math.round(H));
+    const s = c.getContext('2d')!;
+    const sky = s.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#0a1330'); sky.addColorStop(0.6, '#152a5e'); sky.addColorStop(1, '#24407e');
+    s.fillStyle = sky; s.fillRect(0, 0, W, H);
+    const glow = s.createRadialGradient(W * 0.82, H * 0.95, 0, W * 0.82, H * 0.95, H * 0.9); glow.addColorStop(0, 'rgba(120,180,255,.22)'); glow.addColorStop(1, 'rgba(120,180,255,0)');
+    s.fillStyle = glow; s.fillRect(0, 0, W, H);
+    skyCache = { W, H, c };
+  }
+  g.drawImage(skyCache.c, 0, 0, W, H);
   for (let i = 0; i < 38; i++) {
     const x = wrap(i * 97.3 - off * 0.05, W), y = (i * 53.7) % (H * 0.6);
     g.fillStyle = `rgba(255,255,255,${0.25 + ((i * 7) % 5) / 8})`; g.fillRect(x, y, i % 4 ? 1.2 : 2, i % 4 ? 1.2 : 2);
   }
   const layer = (color: string, base: number, amp: number, speed: number, sd: number) => {
     g.fillStyle = color; g.beginPath(); g.moveTo(0, H);
-    for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, base - amp * (0.5 + 0.5 * hillY(x + off * speed, sd)));
+    for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, base - amp * (0.5 + 0.5 * hillY(x + off * speed, sd)));
     g.lineTo(W, H); g.closePath(); g.fill();
   };
   layer('#1d3168', H * 0.72, H * 0.2, 0.12, 1.7);
@@ -4484,6 +4568,7 @@ function LiveBets({ ctx, game }: { ctx: GameCtx; game: string }) {
     const push = () => { setRows(list.slice()); setCount(n); setTotal(Math.round(sum * 100) / 100); };
     push();
     const t = setInterval(() => {
+      if (document.hidden) return;
       const k = 1 + Math.floor(Math.random() * 3);
       for (let i = 0; i < k; i++) { const b = one(); list = [b, ...list].slice(0, LIVE_LIST_MAX); sum += b.amount; }
       n = Math.min(799, Math.max(100, n + Math.floor(Math.random() * 9) - 4));
@@ -4650,18 +4735,21 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
   // ---- Load test (owner only, local simulation) ----
   const canLoadTest = LOAD_TEST_IDS.includes(Number(myId));
   const loadTest = canLoadTest;
-  const [simBets, setSimBets] = useState<any[]>([]);
-  const [, setFps] = useState(0);
+  const [simBets, setSimBets] = useState<any[]>([]); // only the biggest joined bets (top rows)
+  const [simCount, setSimCount] = useState(0);
+  const [simTotal, setSimTotal] = useState(0);
   const sim = useRef<{ id: number; all: any[] }>({ id: 0, all: [] });
   useEffect(() => {
-    if (!loadTest) { setSimBets([]); sim.current = { id: 0, all: [] }; return; }
+    if (!loadTest) { setSimBets([]); setSimCount(0); setSimTotal(0); sim.current = { id: 0, all: [] }; return; }
     const make = (n: number) => Array.from({ length: n }, (_, i) => {
       const u = Math.random();
       const amount = Math.max(CRASH_MIN_BET, Math.round((u < 0.55 ? 0.01 + Math.random() * 0.5 : u < 0.9 ? 0.5 + Math.random() * 3 : 3 + Math.random() * 7) * 100) / 100);
       const target = Math.random() < 0.15 ? 999 : Math.round((1.05 + -Math.log(1 - Math.random() * 0.97) * 1.6) * 100) / 100;
       return { uid: 'sim' + i, name: simName(), photo: '', av: simAv(), amount, target, joinAt: Math.random(), cashed: false, win: 0, sim: true };
-    });
+    }).sort((a, b) => b.amount - a.amount); // sorted once, biggest first
+    let lastSig = '';
     const t = setInterval(() => {
+      if (document.hidden) return;
       const r = roundRef.current; if (!r) return;
       const now = Date.now() + offset.current;
       if (sim.current.id !== r.id) sim.current = { id: r.id, all: make(1000 + Math.floor(Math.random() * 1001)) };
@@ -4670,19 +4758,28 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
       if (r.phase === 'crashed') m = r.crash;
       else if (now >= r.betEnd) m = Math.min(CRASH_MAX, Math.exp(CRASH_GROWTH * (now - r.betEnd)));
       const betProg = r.phase === 'betting' && now < r.betEnd ? Math.max(0, 1 - (r.betEnd - now) / 7000) : 1;
-      for (const b of all) if (!b.cashed && b.target <= m && (r.phase !== 'crashed' || b.target < r.crash)) { b.cashed = true; b.win = Math.round(b.amount * b.target * 100) / 100; }
-      setSimBets(all.filter(b => b.joinAt <= betProg).map(b => ({ ...b })));
-    }, 300);
-    let raf = 0, frames = 0, t0 = performance.now();
-    const loop = (tm: number) => { frames++; if (tm - t0 >= 1000) { setFps(Math.round(frames * 1000 / (tm - t0))); frames = 0; t0 = tm; } raf = requestAnimationFrame(loop); };
-    raf = requestAnimationFrame(loop);
-    return () => { clearInterval(t); cancelAnimationFrame(raf); };
+      let count = 0, total = 0, cashedN = 0; const top: any[] = [];
+      for (const b of all) {
+        if (b.joinAt > betProg) continue;
+        if (!b.cashed && b.target <= m && (r.phase !== 'crashed' || b.target < r.crash)) { b.cashed = true; b.win = Math.round(b.amount * b.target * 100) / 100; }
+        count++; total += b.amount; if (b.cashed) cashedN++;
+        if (top.length < CRASH_LIST_MAX) top.push(b);
+      }
+      const sig = r.id + ':' + r.phase + ':' + count + ':' + cashedN;
+      if (sig === lastSig) return; // nothing new = no redraw
+      lastSig = sig;
+      setSimBets(top.map(b => ({ ...b }))); setSimCount(count); setSimTotal(Math.round(total * 100) / 100);
+    }, 400);
+    return () => clearInterval(t);
   }, [loadTest]);
-  const allBets = loadTest ? [...bets, ...simBets] : bets;
-  const listBets = allBets.length > CRASH_LIST_MAX
-    ? [...(myBet ? [myBet] : []), ...allBets.filter(b => b.uid !== myId).sort((a, b) => b.amount - a.amount).slice(0, CRASH_LIST_MAX - (myBet ? 1 : 0))]
-    : allBets;
-  const allTotal = Math.round(allBets.reduce((a, b) => a + Number(b.amount || 0), 0) * 100) / 100;
+  const allCount = bets.length + (loadTest ? simCount : 0);
+  const listBets = React.useMemo(() => {
+    const all = loadTest ? [...bets, ...simBets] : bets;
+    if (all.length <= CRASH_LIST_MAX && allCount <= CRASH_LIST_MAX) return all;
+    const mine = all.find(b => b.uid === myId);
+    return [...(mine ? [mine] : []), ...all.filter(b => b.uid !== myId).sort((a, b) => b.amount - a.amount).slice(0, CRASH_LIST_MAX - (mine ? 1 : 0))];
+  }, [bets, simBets, loadTest, myId, allCount]);
+  const allTotal = Math.round((bets.reduce((a, b) => a + Number(b.amount || 0), 0) + (loadTest ? simTotal : 0)) * 100) / 100;
   const serverNow = () => Date.now() + offset.current;
   const apply = (j: any) => {
     const cur = roundRef.current;
@@ -4755,6 +4852,7 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
   useEffect(() => {
     let raf = 0; let lastT = performance.now();
     const draw = (nowPerf: number) => {
+      if (document.hidden) { lastT = nowPerf; raf = requestAnimationFrame(draw); return; }
       const dt = Math.min(0.05, (nowPerf - lastT) / 1000); lastT = nowPerf;
       const r0 = roundRef.current;
       // glide toward the newest server clock instead of jumping
@@ -4777,7 +4875,7 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
         }
         if (m !== lastMult.current && (crashed || m === 1 || nowPerf - lastSet.current > 120)) { lastSet.current = nowPerf; lastMult.current = m; setMult(m); }
         if (!crashed && now >= r.betEnd) { sfx.engineStart(); sfx.engineSet(m); } else sfx.engineStop();
-        const dpr = Math.min(2, window.devicePixelRatio || 1); const W = c.clientWidth, H = c.clientHeight;
+        const dpr = Math.min(1.5, window.devicePixelRatio || 1); const W = c.clientWidth, H = c.clientHeight;
         if (c.width !== W * dpr) { c.width = W * dpr; c.height = H * dpr; }
         const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
         const running = !crashed && now >= r.betEnd;
@@ -4850,6 +4948,14 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
   }, []);
 
   const localPhase = (() => { if (!round) return 'loading'; if (round.phase === 'betting' && serverNow() >= round.betEnd) return 'running'; return round.phase; })();
+  const playerRows = React.useMemo(() => listBets.map(b => (
+          <div key={b.uid} className="flex items-center gap-2 px-3 py-[7px] border-b border-white/5 last:border-0">
+            {b.sim ? <SimPic b={b} s={24} /> : <SafePic src={b.photo} className="w-[24px] h-[24px] rounded-full object-cover" fallback={<div className="w-[24px] h-[24px] rounded-full bg-[#2481cc] flex items-center justify-center text-[11px] font-extrabold">{(b.name || 'P').charAt(0)}</div>} />}
+            <div className="flex-1 min-w-0 text-[12.5px] font-bold truncate">{b.uid === myId ? 'You' : b.name}</div>
+            <div className="text-[12px] font-bold tabular-nums text-[#c3cbd6] flex items-center">{b.amount}<TI s={11} /></div>
+            <div className="w-[70px] text-right text-[12px] font-extrabold tabular-nums" style={{ color: b.cashed ? '#3ddc84' : localPhase === 'crashed' ? '#ff8a8a' : '#8794a8' }}>{b.cashed ? `+${b.win.toFixed(2)}` : localPhase === 'crashed' ? 'lost' : '—'}</div>
+          </div>
+        )), [listBets, localPhase, myId]);
   const autoHit = myBet && !myBet.cashed && myBet.auto && localPhase === 'running' && mult >= myBet.auto;
   const cashedAt = myBet?.cashed || (autoHit ? myBet.auto : 0);
   const autoSounded = useRef(0);
@@ -4914,20 +5020,13 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
       <div className="mt-2.5 [&>*]:!h-[48px]">{btn}</div>
       <ErrLine err={err} />
       <div className="mt-3 flex items-center justify-between gap-2 whitespace-nowrap">
-        <div className="min-w-0 flex items-center text-[13.5px] font-extrabold">Players <span className="ml-1 text-[#8794a8]">{allBets.length}</span>{allBets.length > 0 && <span className="ml-1.5 text-[11.5px] font-bold text-[#c3cbd6]">{allTotal}<TI s={11} /></span>}{online > 0 && <span className="ml-1.5 text-[11px] font-bold text-[#3ddc84]">● {online}</span>}</div>
+        <div className="min-w-0 flex items-center text-[13.5px] font-extrabold">Players <span className="ml-1 text-[#8794a8]">{allCount}</span>{allCount > 0 && <span className="ml-1.5 text-[11.5px] font-bold text-[#c3cbd6]">{allTotal}<TI s={11} /></span>}{online > 0 && <span className="ml-1.5 text-[11px] font-bold text-[#3ddc84]">● {online}</span>}</div>
         <button onClick={() => setFair(true)} className="mk-press shrink-0 h-[26px] px-2 rounded-full bg-[#1a2230] text-[11px] font-bold text-[#8fc4ff] border-0 inline-flex items-center gap-1 whitespace-nowrap"><FairIcon size={13} /> Provably fair</button>
       </div>
       <div className="mt-2 rounded-[16px] bg-[#1a2230] overflow-hidden">
-        {allBets.length === 0 && <div className="py-6 text-center text-[13px] text-[#8794a8]">No bets yet this round</div>}
-        {listBets.map(b => (
-          <div key={b.uid} className="flex items-center gap-2 px-3 py-[7px] border-b border-white/5 last:border-0">
-            {b.sim ? <SimPic b={b} s={24} /> : <SafePic src={b.photo} className="w-[24px] h-[24px] rounded-full object-cover" fallback={<div className="w-[24px] h-[24px] rounded-full bg-[#2481cc] flex items-center justify-center text-[11px] font-extrabold">{(b.name || 'P').charAt(0)}</div>} />}
-            <div className="flex-1 min-w-0 text-[12.5px] font-bold truncate">{b.uid === myId ? 'You' : b.name}</div>
-            <div className="text-[12px] font-bold tabular-nums text-[#c3cbd6] flex items-center">{b.amount}<TI s={11} /></div>
-            <div className="w-[70px] text-right text-[12px] font-extrabold tabular-nums" style={{ color: b.cashed ? '#3ddc84' : localPhase === 'crashed' ? '#ff8a8a' : '#8794a8' }}>{b.cashed ? `+${b.win.toFixed(2)}` : localPhase === 'crashed' ? 'lost' : '—'}</div>
-          </div>
-        ))}
-        {allBets.length > listBets.length && <div className="py-2.5 text-center text-[12px] font-bold text-[#8794a8]">+{allBets.length - listBets.length} more players</div>}
+        {allCount === 0 && <div className="py-6 text-center text-[13px] text-[#8794a8]">No bets yet this round</div>}
+        {playerRows}
+        {allCount > listBets.length && <div className="py-2.5 text-center text-[12px] font-bold text-[#8794a8]">+{allCount - listBets.length} more players</div>}
       </div>
       {fair && createPortal(
         <div className="fixed inset-0 z-[70] bg-black/60 flex items-end justify-center mk-fade" onClick={() => setFair(false)}>
