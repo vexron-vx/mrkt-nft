@@ -1,4 +1,4 @@
-// MRKT NFT v65: TON logo instead of the word TON on every amount, solid Provably fair shield, smaller Crash players text, min bet/deposit 0.01; v64: Crash players always on for the owner's phone (no button), bare MRKT labels renamed to Portals; v63: Crash plane stays on the line and flies flatter as it climbs (no steep nose-up), plain shield icon, load-test players with real-looking names and no TEST tags (still only on the owner's phone); v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v66: nicer Provably fair shield, profile pictures for the Crash players (owner phone), live bets list (under 800) in the other games (owner phone), own link for every gift (t.me/bot?startapp=gift_Slug opens that gift) + Copy/Share link button; v65: TON logo instead of the word TON on every amount, solid Provably fair shield, smaller Crash players text, min bet/deposit 0.01; v64: Crash players always on for the owner's phone (no button), bare MRKT labels renamed to Portals; v63: Crash plane stays on the line and flies flatter as it climbs (no steep nose-up), plain shield icon, load-test players with real-looking names and no TEST tags (still only on the owner's phone); v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { createPortal } from 'react-dom';
@@ -1691,12 +1691,51 @@ function MarketplaceContent() {
     }, 6000);
     return () => clearInterval(escPollRef.current);
   }, [escDeal?.id, escDeal?.status, escView, activeTab]);
-  // Opened from a deal link (t.me/bot?startapp=DEAL-XXXXXX)
+  // Opened from a deal link (t.me/bot?startapp=DEAL-XXXXXX) or a gift link (t.me/bot?startapp=gift_PlushPepe-123)
+  const startDone = useRef(false);
   useEffect(() => {
+    if (startDone.current) return;
     const tg = (window as any).Telegram?.WebApp;
-    const sp = tg?.initDataUnsafe?.start_param || new URLSearchParams(window.location.search).get('deal') || '';
-    if (/^DEAL-[A-Z0-9]{6}$/i.test(sp)) { setPage('market'); setActiveTab('escrow'); escOpen(sp); }
+    const q = new URLSearchParams(window.location.search);
+    const sp = tg?.initDataUnsafe?.start_param || q.get('tgWebAppStartParam') || q.get('deal') || (q.get('gift') ? 'gift_' + q.get('gift') : '') || '';
+    if (!sp) return;
+    startDone.current = true;
+    if (/^DEAL-[A-Z0-9]{6}$/i.test(sp)) { setPage('market'); setActiveTab('escrow'); escOpen(sp); return; }
+    const g = /^gift_([A-Za-z0-9]+-\d+)$/.exec(sp);
+    if (g) {
+      const slug = g[1].toLowerCase();
+      setPage('market'); setActiveTab('gifts');
+      loadGiftsList().then(list => {
+        const it = list.find(x => (x.slug || '').toLowerCase() === slug);
+        if (it) { setSelectedItem(it); setBidAmount(it.priceTon.toString()); }
+        else { try { tg?.showAlert ? tg.showAlert('This gift is not for sale right now.') : alert('This gift is not for sale right now.'); } catch (_) {} }
+      }).catch(() => {});
+    }
   }, [tgReady]);
+  // Own link for every gift: t.me/<bot>/<app>?startapp=gift_<Slug> (bot + app name come from /api/deal config)
+  const [linkCfg, setLinkCfg] = useState<{ bot: string; app: string }>(() => { try { return JSON.parse(localStorage.getItem('mrkt_linkcfg') || '') || { bot: '', app: '' }; } catch { return { bot: '', app: '' }; } });
+  useEffect(() => {
+    escApi('config').then(j => {
+      const v = { bot: String(j.botUsername || '').replace(/^@/, ''), app: String(j.appShortName || '') };
+      if (v.bot) { setLinkCfg(v); try { localStorage.setItem('mrkt_linkcfg', JSON.stringify(v)); } catch (_) {} }
+    }).catch(() => {});
+  }, []);
+  const giftLink = (it: Item | null) => {
+    if (!it?.slug || !linkCfg.bot) return '';
+    return `https://t.me/${linkCfg.bot}${linkCfg.app ? '/' + linkCfg.app : ''}?startapp=gift_${it.slug}`;
+  };
+  const [giftLinkCopied, setGiftLinkCopied] = useState(false);
+  const copyGiftLink = (it: Item) => {
+    const l = giftLink(it); if (!l) return;
+    try { navigator.clipboard?.writeText(l); } catch (_) {}
+    setGiftLinkCopied(true); setTimeout(() => setGiftLinkCopied(false), 1400);
+  };
+  const shareGiftLink = (it: Item) => {
+    const l = giftLink(it); if (!l) return;
+    const url = `https://t.me/share/url?url=${encodeURIComponent(l)}&text=${encodeURIComponent(`${it.name} ${it.subtext || ''} on Portals`)}`;
+    const tg = (window as any).Telegram?.WebApp;
+    if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+  };
 
   const CartIcon = ({ size = 18 }: { size?: number }) => (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
@@ -3391,6 +3430,19 @@ function MarketplaceContent() {
               <CartIcon size={17} />
               <span>{inCart(selectedItem.id) ? 'Remove from Cart' : 'Add to Cart'}</span>
             </button>
+
+            {giftLink(selectedItem) && (
+              <div className="flex gap-2">
+                <button onClick={() => copyGiftLink(selectedItem)} className="flex-1 h-10 rounded-[12px] bg-[#1a2230] border border-[#1e293b] text-[13px] font-bold text-white active:scale-98 transition-all flex items-center justify-center gap-1.5 outline-none">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+                  <span>{giftLinkCopied ? 'Copied' : 'Copy link'}</span>
+                </button>
+                <button onClick={() => shareGiftLink(selectedItem)} className="flex-1 h-10 rounded-[12px] bg-[#1a2230] border border-[#1e293b] text-[13px] font-bold text-white active:scale-98 transition-all flex items-center justify-center gap-1.5 outline-none">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>
+                  <span>Share</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -4002,6 +4054,16 @@ const LOAD_TEST_IDS = [8410951796];
 const SIM_FIRST = ['Alex','Max','Leo','Mia','Emma','Noah','Liam','Sofia','Daniel','Arman','Sara','Reza','Ali','Nika','Omid','Dima','Ivan','Olga','Kate','Lucas','Mateo','Yuki','Kenji','Ahmed','Omar','Lina','Zara','Ethan','Adam','Elif','Mehmet','Anna','Pavel','Artem','Milan','Hugo','Nina','Tara','Kian','Sam'];
 const SIM_LAST = ['', '', '', ' K.', ' M.', ' R.', ' S.', ' T.', ' 💎', ' ✨', '_ton', '777', '.eth', ' 🐸', ' V.', ' A.'];
 const simName = () => SIM_FIRST[Math.floor(Math.random() * SIM_FIRST.length)] + SIM_LAST[Math.floor(Math.random() * SIM_LAST.length)];
+// Profile pictures for the simulated players: drawn on the phone (no downloads, no cost)
+const SIM_AV_BG = [['#ff9a8b','#ff6a88'],['#a1c4fd','#5b8def'],['#84fab0','#2bb673'],['#fbc2eb','#a66bff'],['#fddb92','#f5a623'],['#89f7fe','#2e9cf0'],['#f6d365','#fda085'],['#c2e9fb','#6a8dff'],['#d4fc79','#61c26b'],['#ffecd2','#fc9f7c'],['#e0c3fc','#8e6bff'],['#43e97b','#1fb5a3'],['#30cfd0','#33508a'],['#ff758c','#c2185b'],['#5ee7df','#5b7cfa'],['#434343','#1a1a1a']];
+const SIM_AV_EMO = ['🐸','🐱','🦊','🐼','🐻','🐯','🐵','🐶','🐰','🐨','🦁','🐧','🐙','🦄','🐲','👽','🤖','😎','🥷','🧑‍🚀','💎','🔥','🍀','⚡️','🌙','🎩','👑','🐳','🦋','🍕'];
+const simAv = () => { const r = Math.random(); return { g: Math.floor(Math.random() * SIM_AV_BG.length), e: r < 0.62 ? SIM_AV_EMO[Math.floor(Math.random() * SIM_AV_EMO.length)] : '' }; };
+const SimPic = ({ b, s }: { b: any; s: number }) => {
+  const [c1, c2] = SIM_AV_BG[(b.av?.g || 0) % SIM_AV_BG.length];
+  return <div className="rounded-full shrink-0 flex items-center justify-center overflow-hidden" style={{ width: s, height: s, background: `linear-gradient(135deg, ${c1}, ${c2})`, fontSize: b.av?.e ? s * 0.58 : s * 0.46, lineHeight: 1 }}>
+    {b.av?.e ? <span>{b.av.e}</span> : <span className="font-extrabold text-white" style={{ textShadow: '0 1px 2px rgba(0,0,0,.25)' }}>{(b.name || 'P').charAt(0)}</span>}
+  </div>;
+};
 const CRASH_LIST_MAX = 100; // rows drawn in the players list (biggest bets first); the header still shows the full count
 
 // moving night sky behind the Crash plane
@@ -4384,8 +4446,52 @@ function GameShell({ ctx, title, children }: { ctx: GameCtx; title: string; chil
         <BalancePill ctx={ctx} />
       </div>
       {children}
+      {title !== 'Crash' && <LiveBets ctx={ctx} game={title} />}
     </div>
   );
+}
+// Live bets list for the other games: simulated players (100–799), only on the owner's phone like in Crash; nothing goes to the server
+const LIVE_LIST_MAX = 40;
+function LiveBets({ ctx, game }: { ctx: GameCtx; game: string }) {
+  const on = LOAD_TEST_IDS.includes(Number(ctx.me?.id));
+  const [rows, setRows] = useState<any[]>([]);
+  const [count, setCount] = useState(0);
+  const [total, setTotal] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    let seq = 0;
+    const one = () => {
+      const u = Math.random();
+      const amount = Math.max(0.01, Math.round((u < 0.6 ? 0.01 + Math.random() * 0.5 : u < 0.92 ? 0.5 + Math.random() * 3 : 3 + Math.random() * 6) * 100) / 100);
+      const mult = Math.random() < 0.47 ? 0 : Math.round((game === 'Coinflip' ? 1.96 : 1.1 + -Math.log(1 - Math.random() * 0.95) * 1.2) * 100) / 100;
+      return { uid: 'lv' + (seq++), name: simName(), av: simAv(), amount, mult, win: Math.round(amount * mult * 100) / 100, sim: true };
+    };
+    let n = 100 + Math.floor(Math.random() * 700);
+    let list = Array.from({ length: LIVE_LIST_MAX }, one);
+    let sum = Math.round(n * (0.7 + Math.random() * 0.6) * 100) / 100;
+    const push = () => { setRows(list.slice()); setCount(n); setTotal(Math.round(sum * 100) / 100); };
+    push();
+    const t = setInterval(() => {
+      const k = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < k; i++) { const b = one(); list = [b, ...list].slice(0, LIVE_LIST_MAX); sum += b.amount; }
+      n = Math.min(799, Math.max(100, n + Math.floor(Math.random() * 9) - 4));
+      push();
+    }, 1400);
+    return () => clearInterval(t);
+  }, [on, game]);
+  if (!on) return null;
+  return <>
+    <div className="mt-4 flex items-center text-[13.5px] font-extrabold">Live bets <span className="ml-1 text-[#8794a8]">{count}</span><span className="ml-1.5 text-[11.5px] font-bold text-[#c3cbd6] inline-flex items-center">{total}<TI s={11} /></span></div>
+    <div className="mt-2 rounded-[16px] bg-[#1a2230] overflow-hidden">
+      {rows.map(b => <div key={b.uid} className="flex items-center gap-2 px-3 py-[7px] border-b border-white/5 last:border-0">
+        <SimPic b={b} s={24} />
+        <div className="flex-1 min-w-0 text-[12.5px] font-bold truncate">{b.name}</div>
+        <div className="text-[12px] font-bold tabular-nums text-[#c3cbd6] flex items-center">{b.amount}<TI s={11} /></div>
+        <div className="w-[70px] text-right text-[12px] font-extrabold tabular-nums" style={{ color: b.win > 0 ? '#3ddc84' : '#ff8a8a' }}>{b.win > 0 ? `+${b.win.toFixed(2)}` : 'lost'}</div>
+      </div>)}
+      {count > rows.length && <div className="py-2.5 text-center text-[12px] font-bold text-[#8794a8]">+{count - rows.length} more players</div>}
+    </div>
+  </>;
 }
 const fieldCls = 'w-full h-[46px] rounded-[12px] bg-[#1a2230] border border-white/10 px-3 text-[16px] font-bold text-white outline-none focus:border-[#2481cc] disabled:opacity-60';
 function BetInput({ ctx, amount, setAmount, disabled, label = <span className="inline-flex items-center">Bet<TI s={11} /></span> }: { ctx: GameCtx; amount: string; setAmount: (s: string) => void; disabled?: boolean; label?: React.ReactNode }) {
@@ -4412,10 +4518,16 @@ function ResultBar({ res }: { res: { win: number; mult: number; amount?: number 
 }
 const ErrLine = ({ err }: { err: string }) => err ? <div className="mt-2 text-center text-[13px] font-semibold text-[#ff8a8a]">{err}</div> : null;
 const FairIcon = ({ size = 14 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <defs><linearGradient id="mkShield" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#6cc2ff" /><stop offset="1" stopColor="#2481cc" /></linearGradient></defs>
-    <path d="M12 2.5 4.5 5.3v6.1c0 4.6 3.1 8.6 7.5 10.1 4.4-1.5 7.5-5.5 7.5-10.1V5.3L12 2.5Z" fill="url(#mkShield)" />
-    <path d="M12 4.3 6.2 6.5v4.9c0 3.6 2.4 6.8 5.8 8.1V4.3Z" fill="#fff" fillOpacity=".18" />
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ filter: 'drop-shadow(0 1px 1.5px rgba(36,129,204,.45))' }}>
+    <defs>
+      <linearGradient id="mkShO" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8fd3ff" /><stop offset="1" stopColor="#1769b8" /></linearGradient>
+      <linearGradient id="mkShI" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#5fb8ff" /><stop offset=".55" stopColor="#2f8fe6" /><stop offset="1" stopColor="#1f6fc4" /></linearGradient>
+      <linearGradient id="mkShG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+    </defs>
+    <path d="M12 1.6c2.6 1.5 5.3 2.3 8.2 2.5.3 0 .5.3.5.6v6.6c0 5.3-3.5 9.6-8.4 11.1a1 1 0 0 1-.6 0C6.8 20.9 3.3 16.6 3.3 11.3V4.7c0-.3.2-.6.5-.6 2.9-.2 5.6-1 8.2-2.5Z" fill="url(#mkShO)" />
+    <path d="M12 3.5c2.2 1.2 4.5 1.9 6.9 2.1v5.7c0 4.4-2.8 8-6.9 9.4-4.1-1.4-6.9-5-6.9-9.4V5.6c2.4-.2 4.7-.9 6.9-2.1Z" fill="url(#mkShI)" />
+    <path d="M12 3.5c-2.2 1.2-4.5 1.9-6.9 2.1v4.3c2.3.6 4.6.2 6.9-1.3V3.5Z" fill="url(#mkShG)" />
+    <path d="M12 3.5v17.2c4.1-1.4 6.9-5 6.9-9.4V5.6c-2.4-.2-4.7-.9-6.9-2.1Z" fill="#0b3f7a" fillOpacity=".16" />
   </svg>
 );
 const FairNote = () => <div className="mt-4 text-center text-[11.5px] leading-[16px] text-[#6f7c90] flex items-center justify-center gap-1"><FairIcon size={13} /> Results are made on the Portals server, never on your phone.</div>;
@@ -4535,7 +4647,7 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
       const u = Math.random();
       const amount = Math.max(CRASH_MIN_BET, Math.round((u < 0.55 ? 0.01 + Math.random() * 0.5 : u < 0.9 ? 0.5 + Math.random() * 3 : 3 + Math.random() * 7) * 100) / 100);
       const target = Math.random() < 0.15 ? 999 : Math.round((1.05 + -Math.log(1 - Math.random() * 0.97) * 1.6) * 100) / 100;
-      return { uid: 'sim' + i, name: simName(), photo: '', amount, target, joinAt: Math.random(), cashed: false, win: 0, sim: true };
+      return { uid: 'sim' + i, name: simName(), photo: '', av: simAv(), amount, target, joinAt: Math.random(), cashed: false, win: 0, sim: true };
     });
     const t = setInterval(() => {
       const r = roundRef.current; if (!r) return;
@@ -4797,7 +4909,7 @@ function CrashGame({ ctx }: { ctx: GameCtx }) {
         {allBets.length === 0 && <div className="py-6 text-center text-[13px] text-[#8794a8]">No bets yet this round</div>}
         {listBets.map(b => (
           <div key={b.uid} className="flex items-center gap-2 px-3 py-[7px] border-b border-white/5 last:border-0">
-            <SafePic src={b.photo} className="w-[24px] h-[24px] rounded-full object-cover" fallback={<div className="w-[24px] h-[24px] rounded-full bg-[#2481cc] flex items-center justify-center text-[11px] font-extrabold">{(b.name || 'P').charAt(0)}</div>} />
+            {b.sim ? <SimPic b={b} s={24} /> : <SafePic src={b.photo} className="w-[24px] h-[24px] rounded-full object-cover" fallback={<div className="w-[24px] h-[24px] rounded-full bg-[#2481cc] flex items-center justify-center text-[11px] font-extrabold">{(b.name || 'P').charAt(0)}</div>} />}
             <div className="flex-1 min-w-0 text-[12.5px] font-bold truncate">{b.uid === myId ? 'You' : b.name}</div>
             <div className="text-[12px] font-bold tabular-nums text-[#c3cbd6] flex items-center">{b.amount}<TI s={11} /></div>
             <div className="w-[70px] text-right text-[12px] font-extrabold tabular-nums" style={{ color: b.cashed ? '#3ddc84' : localPhase === 'crashed' ? '#ff8a8a' : '#8794a8' }}>{b.cashed ? `+${b.win.toFixed(2)}` : localPhase === 'crashed' ? 'lost' : '—'}</div>
