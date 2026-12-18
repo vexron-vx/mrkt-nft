@@ -1,4 +1,4 @@
-// MRKT NFT — Crash game API (v62: min bet 0.01 TON; v61: longer parked requests + faster crash answer; v60: instant crash news via short wait, real online count; v59: max 127x) (Vercel serverless function), file: api/crash.js
+// MRKT NFT — Crash game API (v71: in-memory cache of the current round/history/online = far fewer database calls on the free plan; v70: shared cached GET for round/bets/online + cached crash news, light 'me' ping; v62: min bet 0.01 TON; v61: longer parked requests + faster crash answer; v60: instant crash news via short wait, real online count; v59: max 127x) (Vercel serverless function), file: api/crash.js
 // Uses the same env vars as api/deal.js: BOT_TOKEN, OWNER_CHAT_ID, KV_REST_API_URL, KV_REST_API_TOKEN (Upstash)
 // Optional: CRASH_MAX_BET (TON, default 10), CRASH_MIN_BET (TON, default 0.01), TONCENTER_API_KEY
 //
@@ -19,6 +19,7 @@ const PAUSE_MS = 3500;        // pause after a crash before the next round
 const GROWTH = 0.00006;       // multiplier = e^(GROWTH * ms)  -> 2x ≈ 11.5s, 10x ≈ 38s
 const MAX_CRASH = 127;          // the plane never goes above 127x
 const NANO = 1e9;
+const ONLINE_MS = 70000; // phones ping every ~30s
 const MIN_BET = Number(process.env.CRASH_MIN_BET || 0.01);
 const MAX_BET = Number(process.env.CRASH_MAX_BET || 10);
 
@@ -57,9 +58,28 @@ const toNano = (ton) => Math.round(ton * NANO);
 const fromNano = (n) => Number(n || 0) / NANO;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
+// v71: a round never changes during its life (until crashAt + PAUSE_MS), so each server copy keeps it in memory
+// and only asks the database again when it has ended. Same answers, far fewer database calls.
+let RC = null;
 async function getRound() {
+  if (RC && Date.now() < RC.crashAt + PAUSE_MS) return RC;
   const s = await db(['GET', 'crash:cur']);
-  return s ? JSON.parse(s) : null;
+  RC = s ? JSON.parse(s) : null;
+  return RC;
+}
+let HC = { id: -1, v: [] };
+async function histFor(r) {
+  if (HC.id === r.id) return HC.v; // history only changes when a new round starts
+  const v = ((await db(['LRANGE', 'crash:hist', 0, 19])) || []).map(x => JSON.parse(x));
+  HC = { id: r.id, v };
+  return v;
+}
+let OC = { t: 0, n: 0 };
+async function onlineCount(at) {
+  if (at - OC.t < 15000) return OC.n; // count refreshed every 15s
+  await db(['ZREMRANGEBYSCORE', 'crash:online', 0, at - ONLINE_MS]);
+  OC = { t: at, n: Number(await db(['ZCARD', 'crash:online'])) || 0 };
+  return OC.n;
 }
 
 // Pay one bet once (manual cash-out or auto cash-out). Returns the multiplier paid or 0.
@@ -101,6 +121,7 @@ async function advance() {
       const betEnd = Date.now() + BET_MS;
       const round = { id: (again?.id || 0) + 1, seed, hash: sha256(seed), crash, betEnd, crashAt: betEnd + Math.ceil(msFor(crash)) };
       await db(['SET', 'crash:cur', JSON.stringify(round)]);
+      RC = round;
       return round;
     } finally {
       await db(['DEL', 'crash:lock']);
@@ -147,7 +168,47 @@ async function findPayment(code) {
   return null;
 }
 
+
+// v70: public, shared answers. Vercel's CDN caches them, so 1000 phones asking the same thing
+// cost about one server/database call instead of 1000. No secrets here: the crash point is
+// only sent after the crash has happened.
+async function handleGet(req, res) {
+  if (!DB_URL || !DB_TOKEN) { res.setHeader('Cache-Control', 'no-store'); return res.status(500).json({ error: 'Database not connected' }); }
+  const q = req.query || {};
+  try {
+    let r = await advance();
+    if (q.v === 'crash') {
+      // Crash news: wait (max 8s) until this round crashes. Once crashed, the answer never changes,
+      // so the CDN keeps it and every other phone gets it instantly.
+      const id = Number(q.id) || 0;
+      let at = Date.now();
+      if (r.id === id && at < r.crashAt) {
+        await sleep(Math.max(0, Math.min(r.crashAt, at + 8000) - at) + 2);
+        at = Date.now();
+      }
+      const round = publicRound(r, at);
+      if (r.id === id && round.phase === 'crashed') res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600');
+      else res.setHeader('Cache-Control', 'no-store');
+      return res.json({ now: at, round });
+    }
+    // Round + bets + history + online, shared by everyone for one second (the phone adds k = current second).
+    const at = Date.now();
+    const out = { now: at, round: publicRound(r, at) };
+    await Promise.all([
+      publicBets(r, at).then(v => { out.bets = v; }),
+      histFor(r).then(v => { out.hist = v; }),
+      onlineCount(at).then(v => { out.online = v; }),
+    ]);
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=2');
+    return res.json(out);
+  } catch (e) {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(500).json({ error: e.message || 'Server error' });
+  }
+}
+
 export default async function handler(req, res) {
+  if (req.method === 'GET') return handleGet(req, res);
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   if (!process.env.BOT_TOKEN) return res.status(500).json({ error: 'BOT_TOKEN not set' });
   if (!DB_URL || !DB_TOKEN) return res.status(500).json({ error: 'Database not connected' });
@@ -160,6 +221,12 @@ export default async function handler(req, res) {
 
   try {
     const action = b.action || 'state';
+    if (action === 'me') {
+      // v70 light ping: online mark + balance + server time (2 database calls)
+      const t = Date.now();
+      const [, bal] = await Promise.all([db(['ZADD', 'crash:online', t, uid]), balanceOf(uid)]);
+      return res.json({ now: Date.now(), balance: bal });
+    }
     const r = await advance();
     const now = Date.now();
 
@@ -179,10 +246,9 @@ export default async function handler(req, res) {
       const jobs = [publicBets(r, at).then(v => { out.bets = v; })];
       if (b.ping) jobs.push((async () => {
         await db(['ZADD', 'crash:online', at, uid]);
-        await db(['ZREMRANGEBYSCORE', 'crash:online', 0, at - 20000]);
-        out.online = Number(await db(['ZCARD', 'crash:online'])) || 1;
+        out.online = Math.max(1, await onlineCount(at));
       })());
-      if (b.withHist) jobs.push(db(['LRANGE', 'crash:hist', 0, 19]).then(v => { out.hist = (v || []).map(s => JSON.parse(s)); }));
+      if (b.withHist) jobs.push(histFor(r).then(v => { out.hist = v; }));
       if (b.withBal) jobs.push(balanceOf(uid).then(v => { out.balance = v; }));
       await Promise.all(jobs);
       return res.json(out);
