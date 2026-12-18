@@ -1,4 +1,4 @@
-// MRKT NFT v70: shared deal/gift links show the gift or NFT picture (rich card via Telegram shareMessage, falls back to the plain link on old Telegram); v69: Games split into src/Games.tsx and loaded only when opened (lighter, faster start); v68: stays full screen after coming back (retries + on resume), bottom bar never drops to the floor after a long pause, auto-reload when an old cached version opens, smoother Crash (cached sky, lighter players list, no FPS meter); v67: gift link buttons always shown, bot name fetched after Telegram is ready (retry), server falls back to getMe; v66: nicer Provably fair shield, profile pictures for the Crash players (owner phone), live bets list (under 800) in the other games (owner phone), own link for every gift (t.me/bot?startapp=gift_Slug opens that gift) + Copy/Share link button; v65: TON logo instead of the word TON on every amount, solid Provably fair shield, smaller Crash players text, min bet/deposit 0.01; v64: Crash players always on for the owner's phone (no button), bare MRKT labels renamed to Portals; v63: Crash plane stays on the line and flies flatter as it climbs (no steep nose-up), plain shield icon, load-test players with real-looking names and no TEST tags (still only on the owner's phone); v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// MRKT NFT v71: Share opens instantly (picture message prepared in the background when the gift/deal opens), only the picture share + Copy link, no plain-link share; v70: shared deal/gift links show the gift or NFT picture (rich card via Telegram shareMessage, falls back to the plain link on old Telegram); v69: Games split into src/Games.tsx and loaded only when opened (lighter, faster start); v68: stays full screen after coming back (retries + on resume), bottom bar never drops to the floor after a long pause, auto-reload when an old cached version opens, smoother Crash (cached sky, lighter players list, no FPS meter); v67: gift link buttons always shown, bot name fetched after Telegram is ready (retry), server falls back to getMe; v66: nicer Provably fair shield, profile pictures for the Crash players (owner phone), live bets list (under 800) in the other games (owner phone), own link for every gift (t.me/bot?startapp=gift_Slug opens that gift) + Copy/Share link button; v65: TON logo instead of the word TON on every amount, solid Provably fair shield, smaller Crash players text, min bet/deposit 0.01; v64: Crash players always on for the owner's phone (no button), bare MRKT labels renamed to Portals; v63: Crash plane stays on the line and flies flatter as it climbs (no steep nose-up), plain shield icon, load-test players with real-looking names and no TEST tags (still only on the owner's phone); v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { createPortal } from 'react-dom';
 import { 
@@ -1742,26 +1742,47 @@ function MarketplaceContent() {
     try { navigator.clipboard?.writeText(text); } catch (_) {}
     setEscCopied(key); setTimeout(() => setEscCopied(''), 1400);
   };
-  // Rich share: a message with the gift/NFT picture and an Open button (Telegram 8.0+). Returns false if not possible.
-  const shareRich = async (payload: any) => {
+  // Rich share: a message with the gift/NFT picture and an Open button (Telegram 8.0+).
+  // v71: the message is prepared in the background as soon as the gift/deal opens, so tapping Share opens instantly.
+  const shareCache = useRef<Record<string, { id?: string; t: number; p?: Promise<string> }>>({});
+  const canRich = () => { const tg = (window as any).Telegram?.WebApp; return !!(tg?.shareMessage && tg.initData && tg.isVersionAtLeast?.('8.0')); };
+  const prepShare = (key: string, payload: any): Promise<string> => {
+    const c = shareCache.current[key];
+    if (c?.id && Date.now() - c.t < 10 * 60 * 1000) return Promise.resolve(c.id);
+    if (c?.p && Date.now() - c.t < 20000) return c.p;
     const tg = (window as any).Telegram?.WebApp;
-    if (!tg?.shareMessage || !tg.initData || !(tg.isVersionAtLeast?.('8.0'))) return false;
-    try {
-      const r = await fetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: tg.initData, ...payload }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.id) return false;
-      tg.shareMessage(j.id);
-      return true;
-    } catch { return false; }
+    if (!canRich()) return Promise.resolve('');
+    const p = fetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: tg.initData, ...payload }) })
+      .then(r => r.json().then(j => (r.ok && j.id ? String(j.id) : '')).catch(() => ''))
+      .catch(() => '')
+      .then(id => { if (id) shareCache.current[key] = { id, t: Date.now() }; else delete shareCache.current[key]; return id; });
+    shareCache.current[key] = { t: Date.now(), p };
+    return p;
   };
+  const [sharing, setSharing] = useState('');
+  const doShare = async (key: string, payload: any) => {
+    const tg = (window as any).Telegram?.WebApp;
+    const say = (m: string) => { try { tg?.showAlert ? tg.showAlert(m) : alert(m); } catch (_) {} };
+    if (!canRich()) { say('Update Telegram to share. You can use Copy link for now.'); return; }
+    const c = shareCache.current[key];
+    if (c?.id && Date.now() - c.t < 10 * 60 * 1000) { tg.shareMessage(c.id); return; }
+    setSharing(key);
+    const id = await prepShare(key, payload);
+    setSharing('');
+    if (id) { delete shareCache.current[key]; tg.shareMessage(id); } else say('Could not prepare the share. Try again.');
+  };
+  const dealSharePayload = (d: any) => ({ kind: 'deal', id: d.id });
+  const giftSharePayload = (it: Item) => ({ kind: 'gift', slug: it.slug, name: it.name, subtext: it.subtext || '', priceTon: it.priceTon });
   const escShare = async () => {
-    if (!escDeal?.link) { escCopy(escDeal?.id || '', 'id'); return; }
-    if (await shareRich({ kind: 'deal', id: escDeal.id })) return;
-    const text = `Portals secure deal ${escDeal.id}: ${escDeal.title} for ${escDeal.priceTon} TON`;
-    const url = `https://t.me/share/url?url=${encodeURIComponent(escDeal.link)}&text=${encodeURIComponent(text)}`;
-    const tg = (window as any).Telegram?.WebApp;
-    if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+    if (!escDeal?.id) return;
+    const key = 'deal:' + escDeal.id;
+    await doShare(key, dealSharePayload(escDeal));
+    prepShare(key, dealSharePayload(escDeal)); // ready again for the next tap
   };
+  // Prepare the deal share card while the deal page is open
+  useEffect(() => {
+    if (escView === 'deal' && escDeal?.id && escDeal.status === 'open') prepShare('deal:' + escDeal.id, dealSharePayload(escDeal));
+  }, [escDeal?.id, escDeal?.status, escView, tgReady]);
   // Load my deals when the tab opens
   useEffect(() => {
     if (activeTab === 'escrow' && escView === 'home' && escDeals === null) escLoadMine();
@@ -1831,12 +1852,15 @@ function MarketplaceContent() {
     setGiftLinkCopied(true); setTimeout(() => setGiftLinkCopied(false), 1400);
   };
   const shareGiftLink = async (it: Item) => {
-    if (await shareRich({ kind: 'gift', slug: it.slug, name: it.name, subtext: it.subtext || '', priceTon: it.priceTon })) return;
-    const l = await getGiftLink(it); if (!l) return;
-    const url = `https://t.me/share/url?url=${encodeURIComponent(l)}&text=${encodeURIComponent(`${it.name} ${it.subtext || ''} on Portals`)}`;
-    const tg = (window as any).Telegram?.WebApp;
-    if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+    if (!it.slug) return;
+    const key = 'gift:' + it.slug;
+    await doShare(key, giftSharePayload(it));
+    prepShare(key, giftSharePayload(it)); // ready again for the next tap
   };
+  // Prepare the gift share card as soon as the gift opens
+  useEffect(() => {
+    if (selectedItem?.slug) prepShare('gift:' + selectedItem.slug, giftSharePayload(selectedItem));
+  }, [selectedItem?.slug, tgReady]);
 
   const CartIcon = ({ size = 18 }: { size?: number }) => (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
@@ -2566,7 +2590,7 @@ function MarketplaceContent() {
                     <span className="text-[12px] font-bold text-[#3b9cf0] shrink-0">{escCopied === 'link' ? 'Copied ✓' : 'Copy'}</span>
                   </button>
                 )}
-                <Btn k="share" onClick={escShare}>Share Deal Link</Btn>
+                <Btn k="share" onClick={escShare}>{sharing === 'deal:' + d.id ? 'Preparing…' : 'Share Deal Link'}</Btn>
                 <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
               </>)}
 
@@ -3540,7 +3564,7 @@ function MarketplaceContent() {
                 </button>
                 <button onClick={() => shareGiftLink(selectedItem)} className="flex-1 h-10 rounded-[12px] bg-[#1a2230] border border-[#1e293b] text-[13px] font-bold text-white active:scale-98 transition-all flex items-center justify-center gap-1.5 outline-none">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>
-                  <span>Share</span>
+                  <span>{sharing === 'gift:' + selectedItem.slug ? 'Preparing…' : 'Share'}</span>
                 </button>
               </div>
             )}
