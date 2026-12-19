@@ -1,4 +1,4 @@
-// MRKT NFT — rich share card (v70): the message shows the gift/NFT picture instead of the bot's picture. File: api/share.js
+// Vexo MRKT — rich share card (v72): the message shows the gift/NFT picture instead of the bot's picture. File: api/share.js
 // Uses Telegram Bot API savePreparedInlineMessage + WebApp.shareMessage (Telegram 8.0+).
 // Env vars: same as api/deal.js (BOT_TOKEN, BOT_USERNAME, APP_SHORT_NAME optional, KV_REST_API_URL, KV_REST_API_TOKEN)
 import crypto from 'node:crypto';
@@ -43,15 +43,15 @@ export default async function handler(req, res) {
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
   b = b || {};
   const me = verifyInitData(b.initData);
-  if (!me) return res.status(401).json({ error: 'Open Portals inside Telegram' });
+  if (!me) return res.status(401).json({ error: 'Open Vexo inside Telegram' });
 
-  let photo = '', caption = '', link = '', btn = 'Open in Portals';
+  let photo = '', caption = '', link = '', btn = 'Open in Vexo MRKT';
   if (b.kind === 'deal') {
     const d = await getDeal(String(b.id || '').toUpperCase());
     if (!d) return res.status(404).json({ error: 'Deal not found' });
     if (d.seller?.id !== me.id && d.buyer?.id !== me.id) return res.status(403).json({ error: 'Not your deal' });
     photo = d.type === 'gift' ? (giftSlugFrom(d.itemRef) ? giftPhoto(giftSlugFrom(d.itemRef)) : '') : await nftPhoto(d.itemRef);
-    caption = `🤝 <b>Portals secure deal</b>\n<b>${esc(d.title)}</b>\nPrice: <b>${d.priceTon} TON</b>\nDeal: <code>${esc(d.id)}</code>`;
+    caption = `🤝 <b>Vexo MRKT secure deal</b>\n<b>${esc(d.title)}</b>\nPrice: <b>${d.priceTon} TON</b>\nDeal: <code>${esc(d.id)}</code>`;
     link = dealLink(d.id); btn = 'Open deal';
   } else if (b.kind === 'gift') {
     const slug = String(b.slug || '');
@@ -59,7 +59,7 @@ export default async function handler(req, res) {
     photo = giftPhoto(slug);
     const name = esc(String(b.name || slug).slice(0, 60)), sub = esc(String(b.subtext || '').slice(0, 30));
     const price = Number(b.priceTon) > 0 ? `\nPrice: <b>${Math.round(Number(b.priceTon) * 100) / 100} TON</b>` : '';
-    caption = `🎁 <b>${name}</b> ${sub}${price}\nOn Portals`;
+    caption = `🎁 <b>${name}</b> ${sub}${price}\nOn Vexo MRKT`;
     link = dealLink('gift_' + slug); btn = 'Open gift';
   } else return res.status(400).json({ error: 'Unknown share' });
 
@@ -67,7 +67,7 @@ export default async function handler(req, res) {
   const markup = { inline_keyboard: [[{ text: btn, url: link }]] };
   const result = photo
     ? { type: 'photo', id: crypto.randomBytes(8).toString('hex'), photo_url: photo, thumbnail_url: photo, caption, parse_mode: 'HTML', reply_markup: markup }
-    : { type: 'article', id: crypto.randomBytes(8).toString('hex'), title: 'Portals', input_message_content: { message_text: caption, parse_mode: 'HTML' }, reply_markup: markup };
+    : { type: 'article', id: crypto.randomBytes(8).toString('hex'), title: 'Vexo', input_message_content: { message_text: caption, parse_mode: 'HTML' }, reply_markup: markup };
   const r = await tg('savePreparedInlineMessage', {
     user_id: me.id, result, allow_user_chats: true, allow_bot_chats: true, allow_group_chats: true, allow_channel_chats: true
   });

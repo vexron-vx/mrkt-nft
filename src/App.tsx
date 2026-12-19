@@ -1,4 +1,4 @@
-// MRKT NFT v71: Share opens instantly (picture message prepared in the background when the gift/deal opens), only the picture share + Copy link, no plain-link share; v70: shared deal/gift links show the gift or NFT picture (rich card via Telegram shareMessage, falls back to the plain link on old Telegram); v69: Games split into src/Games.tsx and loaded only when opened (lighter, faster start); v68: stays full screen after coming back (retries + on resume), bottom bar never drops to the floor after a long pause, auto-reload when an old cached version opens, smoother Crash (cached sky, lighter players list, no FPS meter); v67: gift link buttons always shown, bot name fetched after Telegram is ready (retry), server falls back to getMe; v66: nicer Provably fair shield, profile pictures for the Crash players (owner phone), live bets list (under 800) in the other games (owner phone), own link for every gift (t.me/bot?startapp=gift_Slug opens that gift) + Copy/Share link button; v65: TON logo instead of the word TON on every amount, solid Provably fair shield, smaller Crash players text, min bet/deposit 0.01; v64: Crash players always on for the owner's phone (no button), bare MRKT labels renamed to Portals; v63: Crash plane stays on the line and flies flatter as it climbs (no steep nose-up), plain shield icon, load-test players with real-looking names and no TEST tags (still only on the owner's phone); v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
+// Vexo MRKT v72: new name Vexo MRKT (header, splash, escrow, gifts; logo unchanged); v71: Share opens instantly (picture message prepared in the background when the gift/deal opens), only the picture share + Copy link, no plain-link share; v70: shared deal/gift links show the gift or NFT picture (rich card via Telegram shareMessage, falls back to the plain link on old Telegram); v69: Games split into src/Games.tsx and loaded only when opened (lighter, faster start); v68: stays full screen after coming back (retries + on resume), bottom bar never drops to the floor after a long pause, auto-reload when an old cached version opens, smoother Crash (cached sky, lighter players list, no FPS meter); v67: gift link buttons always shown, bot name fetched after Telegram is ready (retry), server falls back to getMe; v66: nicer Provably fair shield, profile pictures for the Crash players (owner phone), live bets list (under 800) in the other games (owner phone), own link for every gift (t.me/bot?startapp=gift_Slug opens that gift) + Copy/Share link button; v65: TON logo instead of the word TON on every amount, solid Provably fair shield, smaller Crash players text, min bet/deposit 0.01; v64: Crash players always on for the owner's phone (no button), bare MRKT labels renamed to Portals; v63: Crash plane stays on the line and flies flatter as it climbs (no steep nose-up), plain shield icon, load-test players with real-looking names and no TEST tags (still only on the owner's phone); v62: Crash load test (owner only, 1000–2000 simulated players, FPS meter, never shown to other players), min bet 0.01 TON, players list shows top 100 for speed; v61: Crash: smooth countdown, explodes the moment it crashes (server holds the answer until the crash), higher FPS, compact controls side by side, real online players count; v60: Crash plane moves smoothly (no jumps from server clock updates, fewer re-renders), clearer propeller engine sound; v59: Crash: cartoon propeller plane in Portals blue with Pepe pilot in an open cockpit, spinning propeller + smoke puffs, moving night background (stars, mountains, clouds), propeller engine sound, deep realistic explosion sound, max 127x; v58: custom vector art for every game card, Portals jet + natural explosion + engine sound in Crash, all 10 other games playable (server-side results); v57: Portals-style Games hub (all game cards) + live Crash game with server-side provably fair rounds, deposits and withdrawals; v56: Portals Pepe in Add gift Item circle, Portals-exact action icons, bottom bar stays in place with the keyboard, empty state above the bottom bar, no grey gap under TON Connect; v55: shorter My Gifts tabs + action bar, bottom bar stays put when the keyboard opens and sits lower, TON Connect footer without extra bottom space; v54: My Gifts title, Portals-style action bar, Portals ✓ label in Add gift card, swipe down to close sheets; v53: Add gift sheet starts below Telegram's top buttons; Telegram add without a gift link (open MRKT chat, send gift, auto-credit); v52: Add gift / gift sheets open above the app header and bottom bar; v51: Add gift sheet like Portals (blue header, Item › MRKT card with MRKT logo, fits the screen, pinned button), animated heart; v50: Portals-style My Gifts page (Unlisted/Listed, Add via Telegram or Blockchain, Withdraw/Send/Sell); v49: pay-first escrow again (buyer pays, then seller sends the item); v48: Portals MRKT logo in a bigger middle circle, dark-check badge; v47: Portales MRKT name + BotFather-style verified badge; v46: smaller deal circles + longer lines, verified tick on Escrow, tidy TON decimals; v45: gift transfer opens the MRKT chat; one-tap item transfer + auto item check; NFT-first escrow (seller sends item after accept, then buyer pays) + safe profile photos
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { createPortal } from 'react-dom';
 import { 
@@ -58,7 +58,7 @@ function nftTransferPayload(newOwner: string, responseTo: string): string {
   const addr = (a: { wc: number; hash: number[] }) => { put(2, 2); put(0, 1); put(a.wc & 0xff, 8); a.hash.forEach(h => put(h, 8)); };
   put(0x5fcc3d14, 32);                 // op: transfer
   put(BigInt(Date.now()), 64);         // query_id
-  addr(to);                            // new_owner = Portals escrow
+  addr(to);                            // new_owner = Vexo escrow
   addr(back);                          // response_destination = seller (gets the extra TON back)
   put(0, 1);                           // no custom_payload
   put(1, 4); put(1, 8);                // forward_amount = 1 nanoton
@@ -699,7 +699,7 @@ const ESC_STATUS: Record<string, { label: string; cls: string }> = {
   open: { label: 'Waiting', cls: 'bg-white/10 text-[#c3cbd6]' },
   accepted: { label: 'Waiting for Payment', cls: 'bg-amber-400/15 text-amber-300' },
   item_sent: { label: 'Item in Transit', cls: 'bg-[#2481cc]/20 text-[#5fb1f5]' },
-  item_received: { label: 'Item at Portals · Delivering', cls: 'bg-emerald-500/15 text-emerald-300' },
+  item_received: { label: 'Item at Vexo · Delivering', cls: 'bg-emerald-500/15 text-emerald-300' },
   paid: { label: 'Paid · Waiting for Item', cls: 'bg-[#2481cc]/20 text-[#5fb1f5]' },
   completed: { label: 'Completed', cls: 'bg-emerald-500/15 text-emerald-300' },
   disputed: { label: 'Dispute', cls: 'bg-red-500/15 text-red-300' },
@@ -1706,7 +1706,7 @@ function MarketplaceContent() {
     try { const j = await escApi('checkItem', { id: escDeal.id, wallet: escWallet() }); setEscItem({ owned: j.owned, ownerName: j.ownerName }); if (j.deal) setEscDeal(j.deal); }
     catch (_) { setEscItem({ owned: 'unknown' }); }
   };
-  // Seller: one tap transfer to Portals
+  // Seller: one tap transfer to Vexo
   const escTransfer = async () => {
     const d = escDeal;
     if (!d) return;
@@ -1728,7 +1728,7 @@ function MarketplaceContent() {
       finally { setEscBusy(''); }
       return;
     }
-    if (!d.adminUsername) { setEscErr('Portals username is not set yet. Try again later.'); return; }
+    if (!d.adminUsername) { setEscErr('Vexo username is not set yet. Try again later.'); return; }
     setEscBusy('transfer');
     try { const j = await escApi('itemSent', { id: d.id }); setEscDeal(j.deal); } catch (_) {}
     finally { setEscBusy(''); }
@@ -1933,7 +1933,7 @@ function MarketplaceContent() {
               <path d="M4 5h16L12 21z" fill="#2481cc"></path>
               <path d="M12 5v16M4 5l8 7 8-7" stroke="#fff" strokeWidth="1.5" fill="none" opacity=".8"></path>
             </svg>
-            <span className="font-extrabold tracking-tight text-[18px]">MRKT NFT</span>
+            <span className="font-extrabold tracking-tight text-[18px]">Vexo MRKT</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -2268,11 +2268,11 @@ function MarketplaceContent() {
         {escView === 'home' && (<>
           <h1 className="text-[20px] leading-[26px] font-extrabold tracking-tight text-center">Secure Escrow Trading</h1>
           <p className="mt-1 text-[13px] leading-[18px] text-[#8794a8] text-center font-medium">
-            Buy and sell TON NFTs and Telegram Gifts safely with Portals as the middleman.
+            Buy and sell TON NFTs and Telegram Gifts safely with Vexo as the middleman.
           </p>
           <div className="mt-4 flex items-start gap-2.5 rounded-[12px] bg-[#1a2230] border border-[#1e293b] px-3.5 py-3">
             <span className="mt-[5px] w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-            <span className="text-[12.5px] leading-[18px] text-[#aab4c3] font-medium">The buyer's <TI s={12} /> is held by Portals until the seller's item arrives. Seller pays a 3% fee.</span>
+            <span className="text-[12.5px] leading-[18px] text-[#aab4c3] font-medium">The buyer's <TI s={12} /> is held by Vexo until the seller's item arrives. Seller pays a 3% fee.</span>
           </div>
 
           <div className="mt-4 flex items-center gap-2">
@@ -2374,7 +2374,7 @@ function MarketplaceContent() {
             return (
               <div className="mt-3 rounded-[10px] bg-[#1a2230] border border-[#1e293b] px-3.5 py-2.5 flex flex-col gap-1.5 text-[13px] font-semibold">
                 <div className="flex justify-between"><span className="text-[#8794a8]">Buyer pays</span><span className="flex items-center gap-1 text-white"><TonIcon size={12} /><TonFrac v={p} /></span></div>
-                <div className="flex justify-between"><span className="text-[#8794a8]">Portals fee (3%, seller)</span><span className="flex items-center gap-1 text-white"><TonIcon size={12} /><TonFrac v={fee} /></span></div>
+                <div className="flex justify-between"><span className="text-[#8794a8]">Vexo fee (3%, seller)</span><span className="flex items-center gap-1 text-white"><TonIcon size={12} /><TonFrac v={fee} /></span></div>
                 <div className="flex justify-between"><span className="text-[#8794a8]">Seller gets</span><span className="flex items-center gap-1 text-white font-bold"><TonIcon size={12} /><TonFrac v={Math.max(0, Math.round((p - fee) * 10000) / 10000)} /></span></div>
               </div>
             );
@@ -2393,7 +2393,7 @@ function MarketplaceContent() {
         {escView === 'deal' && escDeal && (() => {
           const d = escDeal;
           const me = d.myRole;
-          const steps = ['Created', 'Accepted', 'Paid', 'Item at Portals', 'Completed'];
+          const steps = ['Created', 'Accepted', 'Paid', 'Item at Vexo', 'Completed'];
           const stepIdx = ({ open: 0, accepted: 1, paid: 2, item_sent: 2, item_received: 3, completed: 4, disputed: 2 } as any)[d.status] ?? 0;
           const ended = ['cancelled', 'refunded'].includes(d.status);
           const busy = (k: string) => escBusy === k;
@@ -2434,14 +2434,14 @@ function MarketplaceContent() {
                     <span className="text-[11.5px] font-bold flex items-center gap-1.5">
                       <span className={`w-2 h-2 rounded-full ${isCompleted ? 'bg-emerald-400 animate-pulse' : buyerPaid ? 'bg-emerald-400' : itemArrived ? 'bg-emerald-400' : 'bg-[#2481cc]'}`}></span>
                       <span className={isCompleted ? 'text-emerald-400' : buyerPaid ? 'text-emerald-400' : itemArrived ? 'text-emerald-400' : 'text-[#3eb8f5]'}>
-                        {isCompleted ? 'Deal Complete' : itemArrived ? 'Item at Portals · Delivering' : d.status === 'item_sent' ? 'Item in Transit' : buyerPaid ? 'Paid · Waiting for Item' : d.status === 'accepted' ? 'Waiting for Payment' : 'Deal Created'}
+                        {isCompleted ? 'Deal Complete' : itemArrived ? 'Item at Vexo · Delivering' : d.status === 'item_sent' ? 'Item in Transit' : buyerPaid ? 'Paid · Waiting for Item' : d.status === 'accepted' ? 'Waiting for Payment' : 'Deal Created'}
                       </span>
                     </span>
                   </div>
 
                   {/* 3 Capsules Flow (compact circular capsules so text never wraps) */}
                   <div className="flex items-start justify-between gap-0.5 py-1 px-0">
-                    {/* Circle 1: Seller (First Step: Seller deposits item to Portals) */}
+                    {/* Circle 1: Seller (First Step: Seller deposits item to Vexo) */}
                     <div className="flex flex-col items-center gap-1 z-10 mt-[11px] w-[70px] shrink-0 text-center">
                       <div className="relative">
                         <div className={`w-[36px] h-[36px] rounded-full p-[2px] transition-all duration-300 ${itemArrived ? 'ring-2 ring-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.35)]' : d.status === 'item_sent' ? 'ring-2 ring-[#2481cc]' : 'ring-1 ring-white/20'}`}>
@@ -2465,7 +2465,7 @@ function MarketplaceContent() {
                       </span>
                     </div>
 
-                    {/* Connecting Line 1: Seller -> Portals */}
+                    {/* Connecting Line 1: Seller -> Vexo */}
                     <div className="flex-1 min-w-[32px] mt-[28px] relative flex flex-col items-center">
                       <div className={`w-full h-[2.5px] rounded-full transition-all duration-500 ${itemArrived ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]' : d.status === 'item_sent' ? 'bg-[#2481cc]' : 'bg-[#2a3444]'}`}></div>
                       <span className={`text-[8px] font-bold mt-1 tracking-tight text-center ${itemArrived ? 'text-emerald-400' : 'text-[#6b778c]'}`}>
@@ -2473,11 +2473,11 @@ function MarketplaceContent() {
                       </span>
                     </div>
 
-                    {/* Circle 2: Portals Escrow (Center, Middleman) */}
+                    {/* Circle 2: Vexo Escrow (Center, Middleman) */}
                     <div className="flex flex-col items-center gap-1 z-10 w-[104px] shrink-0 text-center">
                       <div className="relative">
                         <div className={`w-[58px] h-[58px] rounded-full p-[2px] transition-all duration-300 ${isCompleted ? 'ring-2 ring-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.4)]' : buyerPaid ? 'ring-2 ring-emerald-400' : itemArrived ? 'ring-2 ring-[#2481cc] shadow-[0_0_12px_rgba(36,129,204,0.35)]' : 'ring-1 ring-white/20'}`}>
-                          <img src={PORTALS_LOGO} alt="Portals MRKT" className="w-full h-full rounded-full object-cover bg-[#0a1230]" draggable={false} />
+                          <img src={PORTALS_LOGO} alt="Vexo MRKT" className="w-full h-full rounded-full object-cover bg-[#0a1230]" draggable={false} />
                         </div>
                         {isCompleted ? (
                           <span className="absolute -bottom-1 -right-1 w-4.5 h-4.5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[10px] font-black shadow-md border-2 border-[#141b26]">
@@ -2489,11 +2489,11 @@ function MarketplaceContent() {
                           </span>
                         ) : null}
                       </div>
-                      <span className="text-[11px] font-black text-white flex items-center gap-[3px] whitespace-nowrap">Portals MRKT<VerifiedTick size={12} /></span>
+                      <span className="text-[11px] font-black text-white flex items-center gap-[3px] whitespace-nowrap">Vexo MRKT<VerifiedTick size={12} /></span>
                       <span className="text-[9px] font-semibold text-[#8794a8]">Verified Hub</span>
                     </div>
 
-                    {/* Connecting Line 2: Portals -> Buyer */}
+                    {/* Connecting Line 2: Vexo -> Buyer */}
                     <div className="flex-1 min-w-[32px] mt-[28px] relative flex flex-col items-center">
                       <div className={`w-full h-[2.5px] rounded-full transition-all duration-500 ${buyerPaid ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]' : 'bg-[#2a3444]'}`}></div>
                       <span className={`text-[8px] font-bold mt-1 tracking-tight text-center ${buyerPaid ? 'text-emerald-400' : 'text-[#6b778c]'}`}>
@@ -2566,7 +2566,7 @@ function MarketplaceContent() {
                   <div className="flex justify-between text-[11px]"><span className="text-[#8794a8]">Payment Time</span><span className="text-[#c3cbd6]">{new Date(d.paidAt).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' })}</span></div>
                 )}
                 <div className="pt-2 mt-1 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-[#8794a8]">
-                  <span>Secured by Portals Escrow</span>
+                  <span>Secured by Vexo Escrow</span>
                   <button onClick={() => escCopy(`PORTALS ESCROW RECEIPT\nDeal: ${d.id}\nItem: ${d.title}\nAmount: ${d.paidTon || d.priceTon} TON\nTx: ${d.payTx}\nStatus: ${d.status}`, 'receipt')} className="text-[#3eb8f5] font-bold outline-none">
                     {escCopied === 'receipt' ? 'Copied ✓' : 'Copy Receipt'}
                   </button>
@@ -2576,9 +2576,9 @@ function MarketplaceContent() {
 
             {/* ACTION BUTTONS, PAY-FIRST FLOW:
                 1. open: share link, accept
-                2. accepted: BUYER pays TON to Portals. SELLER waits.
-                3. paid / item_sent: SELLER sends item to Portals. BUYER waits.
-                4. item_received: Portals delivers item to buyer & TON to seller.
+                2. accepted: BUYER pays TON to Vexo. SELLER waits.
+                3. paid / item_sent: SELLER sends item to Vexo. BUYER waits.
+                4. item_received: Vexo delivers item to buyer & TON to seller.
                 5. completed: done!
             */}
             <div className="mt-3 flex flex-col gap-2">
@@ -2595,7 +2595,7 @@ function MarketplaceContent() {
               </>)}
 
               {d.status === 'open' && me === 'guest' && (<>
-                <Note>You're invited as the <b className="text-white">{d.creatorRole === 'seller' ? 'buyer' : 'seller'}</b>. {d.creatorRole === 'seller' ? <>After you accept, you pay <TI s={12} /> to Portals Escrow. Portals holds it while the seller sends the item, then delivers the item to you.</> : <>After you accept, the buyer pays <TI s={12} /> to Portals Escrow first. Once the payment is confirmed, you send the item to Portals and get your payout.</>}</Note>
+                <Note>You're invited as the <b className="text-white">{d.creatorRole === 'seller' ? 'buyer' : 'seller'}</b>. {d.creatorRole === 'seller' ? <>After you accept, you pay <TI s={12} /> to Vexo Escrow. Vexo holds it while the seller sends the item, then delivers the item to you.</> : <>After you accept, the buyer pays <TI s={12} /> to Vexo Escrow first. Once the payment is confirmed, you send the item to Vexo and get your payout.</>}</Note>
                 <Btn k="accept" onClick={escAccept}>{d.creatorRole === 'buyer' && !escWallet() ? 'Connect Wallet to Accept' : 'Accept Deal'}</Btn>
               </>)}
 
@@ -2613,7 +2613,7 @@ function MarketplaceContent() {
                     ) : escItem.owned === 'yes' ? (
                       <span className="text-[12px] font-bold text-emerald-400">✓ Found in your {d.type === 'nft' ? 'wallet' : 'account'}</span>
                     ) : escItem.owned === 'escrow' ? (
-                      <span className="text-[12px] font-bold text-emerald-400">✓ Already at Portals</span>
+                      <span className="text-[12px] font-bold text-emerald-400">✓ Already at Vexo</span>
                     ) : escItem.owned === 'no' ? (
                       <span className="text-[12px] font-bold text-red-400">Not in your {d.type === 'nft' ? (escWallet() ? 'connected wallet' : 'wallet') : 'account'}</span>
                     ) : (
@@ -2623,10 +2623,10 @@ function MarketplaceContent() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[12px] font-semibold text-[#8794a8]">Send to</span>
                     {d.type === 'nft' ? (
-                      <span className="text-[12.5px] font-bold text-white">Portals Escrow wallet</span>
+                      <span className="text-[12.5px] font-bold text-white">Vexo Escrow wallet</span>
                     ) : (
                       <button onClick={() => d.adminUsername && escCopy(d.adminUsername, 'admin')} className="mk-press text-[12.5px] font-bold text-[#3b9cf0] outline-none">
-                        {d.adminUsername ? <>@{d.adminUsername} {escCopied === 'admin' ? '✓' : ''}</> : 'Portals (not set)'}
+                        {d.adminUsername ? <>@{d.adminUsername} {escCopied === 'admin' ? '✓' : ''}</> : 'Vexo (not set)'}
                       </button>
                     )}
                   </div>
@@ -2643,12 +2643,12 @@ function MarketplaceContent() {
                 {d.status === 'item_sent' ? (
                   <div className="rounded-[10px] bg-blue-500/10 border border-blue-400/20 p-2.5 text-center text-[12px] font-medium text-blue-300 flex items-center justify-center gap-2">
                     <span className="w-3 h-3 rounded-full border-2 border-blue-300 border-t-transparent animate-spin"></span>
-                    Waiting for the item to reach Portals. This updates by itself.
+                    Waiting for the item to reach Vexo. This updates by itself.
                   </div>
                 ) : (
                   <Note>{d.type === 'nft'
-                    ? <>Tap <b className="text-white">Transfer NFT</b> and confirm in your wallet. It goes straight to Portals Escrow.</>
-                    : <>Tap <b className="text-white">Transfer gift</b>. The chat with <b className="text-white">@{d.adminUsername || 'Portals'}</b> opens: tap <b className="text-white">🎁 Gift</b>, pick this gift from your collectibles and confirm.</>}
+                    ? <>Tap <b className="text-white">Transfer NFT</b> and confirm in your wallet. It goes straight to Vexo Escrow.</>
+                    : <>Tap <b className="text-white">Transfer gift</b>. The chat with <b className="text-white">@{d.adminUsername || 'Vexo'}</b> opens: tap <b className="text-white">🎁 Gift</b>, pick this gift from your collectibles and confirm.</>}
                   </Note>
                 )}
 
@@ -2661,35 +2661,35 @@ function MarketplaceContent() {
                 )}
               </>)}
 
-              {/* STEP 1: Deal accepted -> Buyer pays TON to Portals Escrow first */}
+              {/* STEP 1: Deal accepted -> Buyer pays TON to Vexo Escrow first */}
               {d.status === 'accepted' && me === 'buyer' && (<>
-                <Note>Pay <b className="text-white">{d.priceTon}<TI s={12} /></b> to Portals Escrow. Portals holds your <TI s={12} /> until the seller's item arrives, then delivers it to you. If the item never comes, you get a refund.</Note>
+                <Note>Pay <b className="text-white">{d.priceTon}<TI s={12} /></b> to Vexo Escrow. Vexo holds your <TI s={12} /> until the seller's item arrives, then delivers it to you. If the item never comes, you get a refund.</Note>
                 {d._checking && <div className="flex items-center justify-center gap-2 text-[12.5px] font-semibold text-[#8794a8]"><span className="w-3.5 h-3.5 rounded-full border-2 border-[#2481cc] border-t-transparent animate-spin"></span>Checking payment on <TI s={12} />…</div>}
                 <Btn k="pay" onClick={escPay}>{escWallet() ? <>Pay <TonIcon size={13} /> {d.priceTon}</> : 'Connect Wallet to Pay'}</Btn>
                 <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
               </>)}
 
               {d.status === 'accepted' && me === 'seller' && (<>
-                <Note>Waiting for the buyer to pay <b className="text-white">{d.priceTon}<TI s={12} /></b> to Portals Escrow. <b className="text-white">Don't send the item yet</b> — you'll be asked to send it once the payment is confirmed.</Note>
+                <Note>Waiting for the buyer to pay <b className="text-white">{d.priceTon}<TI s={12} /></b> to Vexo Escrow. <b className="text-white">Don't send the item yet</b> — you'll be asked to send it once the payment is confirmed.</Note>
                 <Btn k="cancel" kind="danger" onClick={() => escAct('cancel')}>Cancel Deal</Btn>
               </>)}
 
               {/* STEP 2: Paid -> seller sends the item (section above); buyer waits */}
               {(d.status === 'paid' || d.status === 'item_sent') && me === 'buyer' && (
-                <Note>✅ Your payment is held by Portals Escrow. Waiting for the seller to send the item to Portals — this updates by itself.</Note>
+                <Note>✅ Your payment is held by Vexo Escrow. Waiting for the seller to send the item to Vexo — this updates by itself.</Note>
               )}
 
-              {/* STEP 3: Item at Portals -> Portals delivers the item and pays the seller */}
+              {/* STEP 3: Item at Vexo -> Vexo delivers the item and pays the seller */}
               {d.status === 'item_received' && me === 'buyer' && (
-                <Note>🎉 The item arrived at Portals Escrow. Portals is delivering your {d.type === 'nft' ? 'NFT to your wallet' : 'gift to your Telegram account'}.</Note>
+                <Note>🎉 The item arrived at Vexo Escrow. Vexo is delivering your {d.type === 'nft' ? 'NFT to your wallet' : 'gift to your Telegram account'}.</Note>
               )}
 
               {d.status === 'item_received' && me === 'seller' && (
-                <Note>✅ Your item arrived at Portals Escrow. Your payout of <b className="text-white">{d.sellerGets}<TI s={12} /></b> is being sent to your wallet.</Note>
+                <Note>✅ Your item arrived at Vexo Escrow. Your payout of <b className="text-white">{d.sellerGets}<TI s={12} /></b> is being sent to your wallet.</Note>
               )}
 
               {d.status === 'completed' && <Note>Deal complete 🎉 {me === 'buyer' ? 'The item was delivered to you.' : <>Your <TI s={12} /> payout was sent to your wallet.</>}</Note>}
-              {d.status === 'disputed' && <Note>A dispute is open. Portals will contact both sides{d.adminUsername ? <> — or message <b className="text-white">@{d.adminUsername}</b></> : ''}.</Note>}
+              {d.status === 'disputed' && <Note>A dispute is open. Vexo will contact both sides{d.adminUsername ? <> — or message <b className="text-white">@{d.adminUsername}</b></> : ''}.</Note>}
               {d.status === 'cancelled' && <Note>This deal was cancelled.</Note>}
               {d.status === 'refunded' && <Note>This deal was refunded to the buyer.</Note>}
 
@@ -2990,7 +2990,7 @@ function MarketplaceContent() {
         </div>
       )}
 
-      {/* My Gifts page (Portals style) */}
+      {/* My Gifts page (Vexo style) */}
       {page === 'gifts' && <MyGiftsPage activeAddress={activeAddress} onConnect={handleWalletClick} tgUser={tgUser} />}
 
       {/* Event page */}
@@ -3022,7 +3022,7 @@ function MarketplaceContent() {
                 <path d="M4 5h16L12 21z" fill="#2481cc"></path>
                 <path d="M12 5v16M4 5l8 7 8-7" stroke="#fff" strokeWidth="1.5" fill="none" opacity=".8"></path>
               </svg>
-              <span className="font-extrabold tracking-tight text-[32px] text-white">MRKT NFT</span>
+              <span className="font-extrabold tracking-tight text-[32px] text-white">Vexo MRKT</span>
             </div>
             <div className="mt-8 w-full max-w-[260px]">
               <div className="h-[10px] rounded-full bg-white/10 border border-white/20 overflow-hidden">
@@ -3691,7 +3691,7 @@ export function SafePic({ src, className, fallback }: { src?: string; className?
   return <img src={src} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} className={className} />;
 }
 
-// ---- My Gifts (Portals-style): gifts the user deposited to Portals — Unlisted / Listed, Add (Telegram / Blockchain), Withdraw, Send, Sell ----
+// ---- My Gifts (Vexo-style): gifts the user deposited to Vexo — Unlisted / Listed, Add (Telegram / Blockchain), Withdraw, Send, Sell ----
 const PEPE_ITEM = 'data:image/webp;base64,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';
 
 function GiftHeart({ size = 132 }: { size?: number }) {
@@ -3860,7 +3860,7 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
   };
 
   const addTelegram = async () => {
-    if (!cfg.adminUsername) { setErr('Portals account is not set yet. Try again later.'); return; }
+    if (!cfg.adminUsername) { setErr('Vexo account is not set yet. Try again later.'); return; }
     setErr(''); setBusy('tg');
     try { const j = await api('giftAddReq', {}); if (j.gifts) setGifts(j.gifts); } catch (_) {}
     setBusy(''); setTab('unlisted');
@@ -3882,7 +3882,7 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
     try {
       const j = await api('giftAction', { key: sel.key, kind, price, to: sendTo, wallet: activeAddress });
       setGifts(j.gifts || []);
-      flash(kind === 'sell' ? 'Listed for sale' : kind === 'unlist' ? 'Removed from sale' : kind === 'cancel' ? 'Removed' : 'Request sent to Portals');
+      flash(kind === 'sell' ? 'Listed for sale' : kind === 'unlist' ? 'Removed from sale' : kind === 'cancel' ? 'Removed' : 'Request sent to Vexo');
       if (kind === 'sell') setTab('listed'); if (kind === 'unlist') setTab('unlisted');
       closeSel();
     } catch (e: any) { setErr(e.message); }
@@ -3939,7 +3939,7 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
         ))}
       </div>
 
-      {/* Actions (Portals style) */}
+      {/* Actions (Vexo style) */}
       <div className="mt-2.5 rounded-[22px] bg-[#1f2023] border border-white/[0.07] grid grid-cols-4 pt-2 pb-1.5">
         {([
           ['Add', () => openAdd(), <svg key="a" width="21" height="21" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor" /><path d="M12 7.5v9M7.5 12h9" stroke="#1f2023" strokeWidth="2.4" strokeLinecap="round" /></svg>],
@@ -3982,7 +3982,7 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
           <GiftHeart size={104} />
           {tab === 'unlisted' && !q && !col ? (<>
             <div className="mt-2 text-[21px] font-bold text-white">Any Telegram gifts?</div>
-            <div className="mt-1.5 text-[15.5px] text-[#8a8f98]">You can add them through Portals</div>
+            <div className="mt-1.5 text-[15.5px] text-[#8a8f98]">You can add them through Vexo</div>
             <button onClick={() => openAdd()} className="mk-press mt-4 h-[46px] px-6 rounded-full bg-white text-black text-[16px] font-semibold outline-none">How do I add gifts?</button>
           </>) : (<>
             <div className="mt-6 text-[20px] font-bold text-white">{q || col ? 'Nothing found' : 'Nothing listed yet'}</div>
@@ -4007,13 +4007,13 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
       )}
       {err && !showAdd && !sel && <div className="mt-4 text-center text-[13px] text-[#ff6b6b] font-medium">{err}</div>}
 
-      {/* Add gift sheet: Telegram / Blockchain (Portals style) */}
+      {/* Add gift sheet: Telegram / Blockchain (Vexo style) */}
       {showAdd && createPortal(
         <div className={`fixed inset-0 z-[1000] bg-black/60 flex items-end justify-center ${addClosing ? 'mk-fade-out' : 'mk-fade'}`} style={{ height: vh, top: 'auto', bottom: 0 }} onClick={closeAdd}>
           <div onClick={e => e.stopPropagation()} className={`relative w-full max-w-md bg-[#1c1f24] rounded-t-[30px] border-t border-white/10 overflow-hidden flex flex-col ${addClosing ? 'mk-sheet-out' : 'mk-sheet-in'}`} style={{ height: Math.max(420, vh - sheetTop), ...addDrag.style }} {...addDrag.bind}>
             <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-white/50 z-10"></div>
             <div data-sheet-scroll className="flex-1 min-h-0 overflow-y-auto px-2.5 pt-3.5" style={{ overscrollBehavior: 'contain' }}>
-              {/* Blue header with Item › Portals card */}
+              {/* Blue header with Item › Vexo card */}
               <div className="relative h-[176px] rounded-[30px] overflow-hidden" style={{ background: 'linear-gradient(180deg,#2b8ff8 0%,#5aaefc 60%,#7cc6ff 100%)' }}>
                 {([['8%', '50%', 26, 1], ['92%', '50%', 26, 1], ['18%', '18%', 18, .75], ['80%', '14%', 18, .75], ['16%', '80%', 24, .5], ['82%', '84%', 24, .5]] as const).map(([x, y, sz, o], i) => (
                   <svg key={i} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: x, top: y, opacity: o }} width={sz} height={sz} viewBox="0 0 24 24" fill="#fff"><path d="M12 2.5c.7 4.6 2.9 6.8 9.5 9.5-6.6 2.7-8.8 4.9-9.5 9.5-.7-4.6-2.9-6.8-9.5-9.5 6.6-2.7 8.8-4.9 9.5-9.5z" /></svg>
@@ -4028,8 +4028,8 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
                     </div>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#b5bac2" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="-mt-6"><path d="M9 5l7 7-7 7" /></svg>
                     <div className="flex flex-col items-center w-[84px]">
-                      <img src={PORTALS_LOGO} alt="Portals MRKT" draggable={false} className="w-[70px] h-[70px] rounded-full object-cover bg-[#0a1230]" />
-                      <div className="mt-2 text-[15px] font-semibold text-[#6b7078] flex items-center gap-1 whitespace-nowrap">Portals<VerifiedTick size={15} /></div>
+                      <img src={PORTALS_LOGO} alt="Vexo MRKT" draggable={false} className="w-[70px] h-[70px] rounded-full object-cover bg-[#0a1230]" />
+                      <div className="mt-2 text-[15px] font-semibold text-[#6b7078] flex items-center gap-1 whitespace-nowrap">Vexo<VerifiedTick size={15} /></div>
                     </div>
                   </div>
                 </div>
@@ -4045,9 +4045,9 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
               {addMode === 'telegram' ? (
                 <div key="tg" className="mk-up mt-4 space-y-3">
                   <Step color="#2aa3f0" icon={plane} title="Open the chat below">
-                    Username of Portals {cfg.adminUsername ? <button onClick={() => openTg('https://t.me/' + cfg.adminUsername)} className="text-[#3b9cf0] font-semibold outline-none">@{cfg.adminUsername}</button> : null}
+                    Username of Vexo {cfg.adminUsername ? <button onClick={() => openTg('https://t.me/' + cfg.adminUsername)} className="text-[#3b9cf0] font-semibold outline-none">@{cfg.adminUsername}</button> : null}
                   </Step>
-                  <Step color="#a259e6" icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M3 8h8v4H3zM13 8h8v4h-8zM4 13.5h7V21H5a1 1 0 0 1-1-1zM13 13.5h7V20a1 1 0 0 1-1 1h-6zM11 7.4C9.3 3.8 5.4 4.2 5.8 6.3c.3 1.2 2.2 1.3 5.2 1.3zM13 7.4c1.7-3.6 5.6-3.2 5.2-1.1-.3 1.2-2.2 1.3-5.2 1.3z" /></svg>} title="Send your gift to Portals">
+                  <Step color="#a259e6" icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M3 8h8v4H3zM13 8h8v4h-8zM4 13.5h7V21H5a1 1 0 0 1-1-1zM13 13.5h7V20a1 1 0 0 1-1 1h-6zM11 7.4C9.3 3.8 5.4 4.2 5.8 6.3c.3 1.2 2.2 1.3 5.2 1.3zM13 7.4c1.7-3.6 5.6-3.2 5.2-1.1-.3 1.2-2.2 1.3-5.2 1.3z" /></svg>} title="Send your gift to Vexo">
                     Quantity unlimited
                   </Step>
                   <Step color="#2fbf5b" icon={tick} title="The gift will appear in Unlisted">
@@ -4058,7 +4058,7 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
                 </div>
               ) : (
                 <div key="chain" className="mk-up mt-4 space-y-3">
-                  <Step color="#2aa3f0" icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="8" width="13" height="13" rx="3" /><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1" fill="none" stroke="currentColor" strokeWidth="2.2" /></svg>} title="Copy the Portals address">
+                  <Step color="#2aa3f0" icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="8" width="13" height="13" rx="3" /><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1" fill="none" stroke="currentColor" strokeWidth="2.2" /></svg>} title="Copy the Vexo address">
                     <button onClick={() => { try { navigator.clipboard?.writeText(cfg.escrowWallet); } catch (_) {} setCopied(true); setTimeout(() => setCopied(false), 1400); }} className="mk-press mt-2.5 w-full flex items-center gap-3 p-3.5 rounded-[16px] bg-[#1c1f24] text-left outline-none">
                       <span className="flex-1 min-w-0 font-mono text-[14px] text-white break-all leading-relaxed">{cfg.escrowWallet}</span>
                       <span className="shrink-0 text-[#3b9cf0]">{copied ? tick : <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="8" width="13" height="13" rx="3" /><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1" fill="none" stroke="currentColor" strokeWidth="2.2" /></svg>}</span>
@@ -4106,14 +4106,14 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
                   <div className="text-[19px] font-extrabold text-white truncate">{g.name}</div>
                   <div className="text-[13.5px] text-[#8a8f98] font-medium truncate">{g.num ? '#' + g.num + ' · ' : ''}{g.type === 'nft' ? 'TON NFT' : 'Telegram Gift'}</div>
                   <div className="mt-1 text-[13px] font-bold" style={{ color: ready ? '#4cd17a' : '#f5b84a' }}>
-                    {g.status === 'pending' ? 'Waiting for the gift to arrive' : g.status === 'withdrawing' ? 'Withdraw in progress' : g.status === 'sending' ? `Sending to ${g.to}` : g.status === 'listed' ? <>Listed · {g.price}<TI s={11} /></> : 'In Portals · Unlisted'}
+                    {g.status === 'pending' ? 'Waiting for the gift to arrive' : g.status === 'withdrawing' ? 'Withdraw in progress' : g.status === 'sending' ? `Sending to ${g.to}` : g.status === 'listed' ? <>Listed · {g.price}<TI s={11} /></> : 'In Vexo · Unlisted'}
                   </div>
                 </div>
               </div>
 
               {g.status === 'pending' && (
                 <div className="mt-5 space-y-2.5">
-                  <div className="text-[13.5px] text-[#9aa0a8] leading-snug">Send this gift to {cfg.adminUsername ? <b className="text-white">@{cfg.adminUsername}</b> : 'Portals'}. It moves to Unlisted by itself once it arrives.</div>
+                  <div className="text-[13.5px] text-[#9aa0a8] leading-snug">Send this gift to {cfg.adminUsername ? <b className="text-white">@{cfg.adminUsername}</b> : 'Vexo'}. It moves to Unlisted by itself once it arrives.</div>
                   {cfg.adminUsername && <button onClick={() => openTg('https://t.me/' + cfg.adminUsername)} className="mk-press w-full h-[52px] rounded-full bg-white text-black text-[16px] font-semibold outline-none">Open chat</button>}
                   <button disabled={!!busy} onClick={() => check()} className="mk-press w-full h-[48px] rounded-full bg-[#2a2d33] text-white text-[15px] font-semibold outline-none">Check now</button>
                   <button disabled={!!busy} onClick={() => doAction('cancel')} className="mk-press w-full h-[44px] text-[#ff6b6b] text-[14px] font-semibold outline-none">Remove</button>
@@ -4136,21 +4136,21 @@ function MyGiftsPage({ activeAddress, onConnect, tgUser }: { activeAddress: stri
                     <TonIcon size={16} />
                   </div>
                   <div className="mt-2 flex justify-between text-[13px] text-[#8a8f98] font-medium px-1">
-                    <span>Portals fee 3%</span><span>You get <b className="text-white">{Math.max(0, Math.round(((Number(price) || 0) - fee) * 100) / 100)}<TI s={12} /></b></span>
+                    <span>Vexo fee 3%</span><span>You get <b className="text-white">{Math.max(0, Math.round(((Number(price) || 0) - fee) * 100) / 100)}<TI s={12} /></b></span>
                   </div>
                 </div>
               )}
               {ready && selMode === 'withdraw' && (
                 <div className="mt-5 text-[14px] text-[#9aa0a8] leading-snug">
                   {g.type === 'nft'
-                    ? (activeAddress ? <>Portals sends it back to <b className="text-white">{activeAddress.slice(0, 6)}…{activeAddress.slice(-4)}</b>.</> : <>Connect your wallet to withdraw. <button onClick={onConnect} className="text-[#3b9cf0] font-semibold outline-none">Connect wallet</button></>)
-                    : (tgUser?.username ? <>Portals sends it back to <b className="text-white">@{tgUser.username}</b>.</> : <>Set a Telegram username to receive the gift back.</>)}
+                    ? (activeAddress ? <>Vexo sends it back to <b className="text-white">{activeAddress.slice(0, 6)}…{activeAddress.slice(-4)}</b>.</> : <>Connect your wallet to withdraw. <button onClick={onConnect} className="text-[#3b9cf0] font-semibold outline-none">Connect wallet</button></>)
+                    : (tgUser?.username ? <>Vexo sends it back to <b className="text-white">@{tgUser.username}</b>.</> : <>Set a Telegram username to receive the gift back.</>)}
                 </div>
               )}
               {ready && selMode === 'send' && (
                 <div className="mt-5">
                   <input value={sendTo} onChange={e => setSendTo(e.target.value.trim())} placeholder={g.type === 'nft' ? 'TON wallet address' : '@username'} className="w-full h-[54px] rounded-[16px] bg-[#2a2d33] px-4 text-[16px] text-white placeholder:text-[#6b7078] outline-none" />
-                  <div className="mt-2 px-1 text-[13px] text-[#8a8f98]">Portals sends this {g.type === 'nft' ? 'NFT' : 'gift'} to them.</div>
+                  <div className="mt-2 px-1 text-[13px] text-[#8a8f98]">Vexo sends this {g.type === 'nft' ? 'NFT' : 'gift'} to them.</div>
                 </div>
               )}
               {ready && selMode !== '' && (
